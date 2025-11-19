@@ -1,11 +1,11 @@
 import Foundation
 
-public struct PlacementValidationResult: Equatable {
+public struct PlacementValidationResult: Equatable, Sendable {
     public let isValid: Bool
     public let errors: [PlacementValidationError]
 }
 
-public enum PlacementValidationError: Equatable {
+public enum PlacementValidationError: Equatable, Sendable {
     case tileAlreadyPlaced
     case noAdjacentTile
     case edgeMismatch(Direction)

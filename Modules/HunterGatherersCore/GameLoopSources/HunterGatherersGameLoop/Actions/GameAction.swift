@@ -1,0 +1,20 @@
+import Foundation
+import Relux
+import HunterGatherersCore
+
+public enum GameAction: Relux.Action {
+    case setPhase(GamePhase)
+    case setPlayers([Player])
+    case setActivePlayerIndex(Int)
+    case setDeckState(DeckState)
+    case setCurrentTile(TileDefinition?)
+    case updateBoard(BoardSnapshot)
+    case updateTopology(TopologySnapshot)
+    case markFeaturesScored(Set<FeatureID>)
+    case applyScore(player: PlayerColor, delta: Int)
+}
+
+public struct GameActionLog: Relux.Action {
+    public let message: String
+    public init(_ message: String) { self.message = message }
+}

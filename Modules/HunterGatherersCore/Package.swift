@@ -11,19 +11,41 @@ let package = Package(
         .library(
             name: "HunterGatherersCore",
             targets: ["HunterGatherersCore"]
+        ),
+        .library(
+            name: "HunterGatherersGameLoop",
+            targets: ["HunterGatherersGameLoop"]
         )
     ],
-    dependencies: [],
+    dependencies: [
+        .package(name: "darwin-relux", path: "../../.packages/darwin-relux")
+    ],
     targets: [
         .target(
             name: "HunterGatherersCore",
             dependencies: [],
             path: "Sources"
         ),
+        .target(
+            name: "HunterGatherersGameLoop",
+            dependencies: [
+                "HunterGatherersCore",
+                .product(name: "Relux", package: "darwin-relux")
+            ],
+            path: "GameLoopSources"
+        ),
         .testTarget(
             name: "HunterGatherersCoreTests",
             dependencies: ["HunterGatherersCore"],
             path: "Tests"
+        ),
+        .testTarget(
+            name: "HunterGatherersGameLoopTests",
+            dependencies: [
+                "HunterGatherersGameLoop",
+                .product(name: "Relux", package: "darwin-relux")
+            ],
+            path: "GameLoopTests"
         )
     ]
 )
