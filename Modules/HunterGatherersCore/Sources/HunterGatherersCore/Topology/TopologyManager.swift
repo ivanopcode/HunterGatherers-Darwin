@@ -68,6 +68,24 @@ public actor TopologyManager {
         return snapshot()
     }
 
+    @discardableResult
+    public func occupy(feature featureID: FeatureID, with occupant: PieceOccupant) -> TopologySnapshot {
+        let root = find(featureID)
+        guard var data = featureData[root] else { return snapshot() }
+        data.occupants.append(occupant)
+        featureData[root] = data
+        return snapshot()
+    }
+
+    @discardableResult
+    public func removeOccupant(feature featureID: FeatureID, at index: Int) -> TopologySnapshot {
+        let root = find(featureID)
+        guard var data = featureData[root], data.occupants.indices.contains(index) else { return snapshot() }
+        data.occupants.remove(at: index)
+        featureData[root] = data
+        return snapshot()
+    }
+
     public func snapshot() -> TopologySnapshot {
         var featureSnapshot: [FeatureID: Feature] = [:]
         for (id, accumulator) in featureData {

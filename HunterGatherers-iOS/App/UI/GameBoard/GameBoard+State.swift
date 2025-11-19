@@ -13,6 +13,8 @@ extension UI.GameBoard {
         @Published var currentTile: TileDefinition?
         @Published var draftRotation: Rotation = .degrees0
         @Published var placementMessage: String?
+        @Published var meepleOptions: MeeplePlacementOptions?
+        @Published var meepleHighlights: MeepleHighlights = .empty
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
 
@@ -28,6 +30,10 @@ extension UI.GameBoard {
                 draftRotation = rotation
             case let .setPlacementMessage(message):
                 placementMessage = message
+            case let .setMeepleOptions(options):
+                meepleOptions = options
+            case let .setMeepleHighlights(highlights):
+                meepleHighlights = highlights
             case let .setPlayers(players):
                 self.players = players
             case let .setActivePlayerIndex(index):
@@ -55,6 +61,8 @@ extension UI.GameBoard {
             currentTile = nil
             draftRotation = .degrees0
             placementMessage = nil
+            meepleOptions = nil
+            meepleHighlights = .empty
             players = []
             activePlayerIndex = 0
         }

@@ -1,0 +1,102 @@
+import Foundation
+import HunterGatherersCore
+
+public struct MeeplePlacementOptions: Sendable {
+    public let tileCoordinate: Coordinate
+    public let meepleTargets: [MeepleTarget]
+    public let hutTargets: [MeepleTarget]
+    public let shamanTargets: [ShamanTarget]
+    public let inventory: PlayerInventory
+
+    public init(
+        tileCoordinate: Coordinate,
+        meepleTargets: [MeepleTarget],
+        hutTargets: [MeepleTarget],
+        shamanTargets: [ShamanTarget],
+        inventory: PlayerInventory
+    ) {
+        self.tileCoordinate = tileCoordinate
+        self.meepleTargets = meepleTargets
+        self.hutTargets = hutTargets
+        self.shamanTargets = shamanTargets
+        self.inventory = inventory
+    }
+
+    public var hasActions: Bool {
+        (!meepleTargets.isEmpty && inventory.meepleCount > 0) ||
+        (!hutTargets.isEmpty && inventory.hutCount > 0) ||
+        !shamanTargets.isEmpty
+    }
+}
+
+public struct MeepleTarget: Identifiable, Sendable {
+    public let id: FeatureID
+    public let featureType: FeatureType
+    public let pose: MeeplePose?
+
+    public init(featureID: FeatureID, featureType: FeatureType, pose: MeeplePose?) {
+        self.id = featureID
+        self.featureType = featureType
+        self.pose = pose
+    }
+}
+
+public struct ShamanTarget: Identifiable, Sendable {
+    public let featureID: FeatureID
+    public let occupantIndex: Int
+    public let player: PlayerColor
+    public let piece: Piece
+
+    public init(featureID: FeatureID, occupantIndex: Int, player: PlayerColor, piece: Piece) {
+        self.featureID = featureID
+        self.occupantIndex = occupantIndex
+        self.player = player
+        self.piece = piece
+    }
+
+    public var id: String {
+        "\(featureID.rawValue)-\(occupantIndex)-\(player.rawValue)-\(piece.description)"
+    }
+}
+
+public struct MeepleHighlights: Sendable {
+    public struct AnchorHighlight: Identifiable, Sendable {
+        public enum Kind: Sendable {
+            case meeple(MeeplePose)
+            case hut
+        }
+
+        public let id: Int
+        public let featureID: FeatureID
+        public let anchor: VisualAnchor
+        public let kind: Kind
+
+        public init(id: Int, featureID: FeatureID, anchor: VisualAnchor, kind: Kind) {
+            self.id = id
+            self.featureID = featureID
+            self.anchor = anchor
+            self.kind = kind
+        }
+    }
+
+    public let tileCoordinate: Coordinate
+    public let anchors: [AnchorHighlight]
+
+    public init(tileCoordinate: Coordinate, anchors: [AnchorHighlight]) {
+        self.tileCoordinate = tileCoordinate
+        self.anchors = anchors
+    }
+
+    public static let empty = MeepleHighlights(tileCoordinate: .init(x: 0, y: 0), anchors: [])
+}
+
+private extension Piece {
+    var description: String {
+        switch self {
+        case let .tribeMember(pose):
+            return "tribe_\(pose.rawValue)"
+        case .hut:
+            return "hut"
+        }
+    }
+}

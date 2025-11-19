@@ -11,19 +11,26 @@ public actor GameLoopSaga: Relux.Saga {
     private var currentRotation: Rotation = .degrees0
     private var scoredFeatures: Set<FeatureID> = []
     private var playerCount: Int = 1
+    private var players: [Player] = []
+    private var pendingClosedFeatures: [Feature] = []
+    private var currentMeepleOptions: MeeplePlacementOptions?
+    private var lastPlacedTile: BoardTile?
 
     private let placementValidator: PlacementValidator
     private let topologyManager: TopologyManager
     private let scorer: FeatureScorer
+    private let menhirResolver: MenhirActionResolver
 
     public init(
         placementValidator: PlacementValidator = .init(),
         topologyManager: TopologyManager = .init(),
-        scorer: FeatureScorer = .init()
+        scorer: FeatureScorer = .init(),
+        menhirResolver: MenhirActionResolver = .init()
     ) {
         self.placementValidator = placementValidator
         self.topologyManager = topologyManager
         self.scorer = scorer
+        self.menhirResolver = menhirResolver
     }
 
     public func apply(_ effect: any Relux.Effect) async {
@@ -37,16 +44,28 @@ public actor GameLoopSaga: Relux.Saga {
             await setDraftRotation(rotation)
         case let .placeTile(request):
             await placeTile(request)
+        case let .placeMeeple(request):
+            await placeMeeple(request)
+        case let .placeHut(request):
+            await placeHut(request)
+        case .passMeepleAction:
+            await resolveMeeplePhase()
+        case let .returnMeeple(target):
+            await returnMeeple(target)
         }
     }
 
     private func startGame(_ setup: GameSetup) async {
         board = .init()
         scoredFeatures.removeAll()
+        pendingClosedFeatures.removeAll()
+        currentMeepleOptions = nil
+        lastPlacedTile = nil
         definitions = Dictionary(uniqueKeysWithValues: setup.tileDefinitions.map { ($0.id, $0) })
         deck = setup.decks
         activePlayerIndex = 0
-        playerCount = max(1, setup.players.count)
+        players = setup.players
+        playerCount = max(1, players.count)
         currentRotation = .degrees0
         await topologyManager.reset()
 
@@ -157,37 +176,19 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPlacementMessage(nil)
         }
 
-        let newlyClosed = topologySnapshot.features.values.filter { feature in
+        pendingClosedFeatures = topologySnapshot.features.values.filter { feature in
             feature.openConnectors == 0 && !scoredFeatures.contains(feature.id)
         }
+        lastPlacedTile = boardTile
 
-        if !newlyClosed.isEmpty {
-            var scoredNow: Set<FeatureID> = []
-            for feature in newlyClosed {
-                if let outcome = scorer.score(feature: feature) {
-                    scoredNow.insert(feature.id)
-                    for assignment in outcome.assignments {
-                        await actions {
-                            GameAction.applyScore(player: assignment.player, delta: assignment.points)
-                        }
-                    }
-                }
-            }
-            if !scoredNow.isEmpty {
-                scoredFeatures.formUnion(scoredNow)
-                let scoredBatch = scoredNow
-                await actions {
-                    GameAction.markFeaturesScored(scoredBatch)
-                }
-            }
-        }
-
-        await advanceTurn()
+        await prepareMeeplePhase(tile: boardTile, topology: topologySnapshot)
     }
 
     private func advanceTurn() async {
         activePlayerIndex = (activePlayerIndex + 1) % playerCount
         let index = activePlayerIndex
+        lastPlacedTile = nil
+        currentMeepleOptions = nil
         await actions {
             GameAction.setActivePlayerIndex(index)
             GameAction.setPhase(.draft)
@@ -201,6 +202,288 @@ public actor GameLoopSaga: Relux.Saga {
         return definitions[nextID]
     }
 
+    private func prepareMeeplePhase(tile: BoardTile, topology: TopologySnapshot) async {
+        let inventory = players.indices.contains(activePlayerIndex)
+            ? players[activePlayerIndex].inventory
+            : players.first?.inventory ?? PlayerInventory()
+        let options = buildMeeplePlacementOptions(tile: tile, topology: topology, inventory: inventory)
+        let highlights = buildMeepleHighlights(tile: tile, topology: topology, options: options)
+        currentMeepleOptions = options
+
+        guard options.hasActions else {
+            await actions {
+                GameAction.setMeepleOptions(nil)
+                GameAction.setMeepleHighlights(.empty)
+            }
+            await resolveMeeplePhase()
+            return
+        }
+
+        await actions {
+            GameAction.setMeepleOptions(options)
+            GameAction.setMeepleHighlights(highlights)
+            GameAction.setPhase(.meepleAction)
+        }
+    }
+
+    private func resolveMeeplePhase() async {
+        currentMeepleOptions = nil
+        await actions {
+            GameAction.setMeepleOptions(nil)
+            GameAction.setMeepleHighlights(.empty)
+            GameAction.setPlacementMessage(nil)
+            GameAction.setPhase(.scoring)
+        }
+        await scorePendingFeatures()
+        await advanceTurn()
+    }
+
+    private func scorePendingFeatures() async {
+        guard !pendingClosedFeatures.isEmpty else { return }
+        var scoredNow: Set<FeatureID> = []
+
+        for feature in pendingClosedFeatures {
+            guard let outcome = scorer.score(feature: feature) else { continue }
+            scoredNow.insert(feature.id)
+            for assignment in outcome.assignments {
+                if let idx = players.firstIndex(where: { $0.id == assignment.player }) {
+                    players[idx].score += assignment.points
+                }
+                await actions {
+                    GameAction.applyScore(player: assignment.player, delta: assignment.points)
+                }
+            }
+        }
+
+        pendingClosedFeatures.removeAll()
+
+        if !scoredNow.isEmpty {
+            scoredFeatures.formUnion(scoredNow)
+            let scoredBatch = scoredNow
+            await actions {
+                GameAction.markFeaturesScored(scoredBatch)
+            }
+        }
+    }
+
+    private func placeMeeple(_ request: MeeplePlacementRequest) async {
+        guard let options = currentMeepleOptions else {
+            await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            return
+        }
+
+        guard options.meepleTargets.contains(where: { $0.id == request.featureID && $0.pose == request.pose }) else {
+            await actions { GameAction.setPlacementMessage("Cannot place on that feature.") }
+            return
+        }
+
+        guard players.indices.contains(activePlayerIndex) else { return }
+        guard players[activePlayerIndex].inventory.meepleCount > 0 else {
+            await actions { GameAction.setPlacementMessage("No meeples remaining.") }
+            return
+        }
+
+        let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .tribeMember(request.pose))
+        let snapshot = await topologyManager.occupy(feature: request.featureID, with: occupant)
+        players[activePlayerIndex].inventory.meepleCount -= 1
+
+        let updatedPlayers = players
+        await actions {
+            GameAction.setPlayers(updatedPlayers)
+            GameAction.updateTopology(snapshot)
+            GameAction.setPlacementMessage(nil)
+        }
+
+        await resolveMeeplePhase()
+    }
+
+    private func placeHut(_ request: HutPlacementRequest) async {
+        guard let options = currentMeepleOptions else {
+            await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            return
+        }
+
+        guard options.hutTargets.contains(where: { $0.id == request.featureID }) else {
+            await actions { GameAction.setPlacementMessage("Cannot place a hut there.") }
+            return
+        }
+
+        guard players.indices.contains(activePlayerIndex) else { return }
+        guard players[activePlayerIndex].inventory.hutCount > 0 else {
+            await actions { GameAction.setPlacementMessage("No huts remaining.") }
+            return
+        }
+
+        let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .hut)
+        let snapshot = await topologyManager.occupy(feature: request.featureID, with: occupant)
+        players[activePlayerIndex].inventory.hutCount -= 1
+
+        let updatedPlayers = players
+        await actions {
+            GameAction.setPlayers(updatedPlayers)
+            GameAction.updateTopology(snapshot)
+            GameAction.setPlacementMessage(nil)
+        }
+
+        await resolveMeeplePhase()
+    }
+
+    private func returnMeeple(_ target: ShamanTarget) async {
+        guard let options = currentMeepleOptions else { return }
+        guard options.shamanTargets.contains(where: { $0.id == target.id }) else { return }
+
+        let snapshot = await topologyManager.removeOccupant(feature: target.featureID, at: target.occupantIndex)
+
+        if players.indices.contains(activePlayerIndex) {
+            switch target.piece {
+            case .tribeMember:
+                players[activePlayerIndex].inventory.meepleCount += 1
+            case .hut:
+                players[activePlayerIndex].inventory.hutCount += 1
+            }
+        }
+
+        let updatedOptions = MeeplePlacementOptions(
+            tileCoordinate: options.tileCoordinate,
+            meepleTargets: options.meepleTargets,
+            hutTargets: options.hutTargets,
+            shamanTargets: options.shamanTargets.filter { $0.id != target.id },
+            inventory: players.indices.contains(activePlayerIndex) ? players[activePlayerIndex].inventory : options.inventory
+        )
+        currentMeepleOptions = updatedOptions
+
+        let updatedPlayers = players
+        await actions {
+            GameAction.setPlayers(updatedPlayers)
+            GameAction.updateTopology(snapshot)
+            GameAction.setMeepleOptions(updatedOptions)
+        }
+    }
+
+    private func buildMeeplePlacementOptions(
+        tile: BoardTile,
+        topology: TopologySnapshot,
+        inventory: PlayerInventory
+    ) -> MeeplePlacementOptions {
+        guard let connectionMap = topology.tileFeatures[tile.instance.coordinate] else {
+            return MeeplePlacementOptions(
+                tileCoordinate: tile.instance.coordinate,
+                meepleTargets: [],
+                hutTargets: [],
+                shamanTargets: [],
+                inventory: inventory
+            )
+        }
+
+        var meepleTargets: [FeatureID: MeepleTarget] = [:]
+        var hutTargets: [FeatureID: MeepleTarget] = [:]
+
+        for connection in tile.definition.connections {
+            guard let featureID = connectionMap[connection.id],
+                  let feature = topology.features[featureID],
+                  feature.memberTiles.contains(tile.instance.coordinate),
+                  feature.occupants.isEmpty
+            else { continue }
+
+            switch feature.type {
+            case .grassland:
+                if meepleTargets[feature.id] == nil {
+                    meepleTargets[feature.id] = MeepleTarget(
+                        featureID: feature.id,
+                        featureType: feature.type,
+                        pose: .lying
+                    )
+                }
+            case .forest, .riverSegment:
+                if meepleTargets[feature.id] == nil {
+                    meepleTargets[feature.id] = MeepleTarget(
+                        featureID: feature.id,
+                        featureType: feature.type,
+                        pose: .standing
+                    )
+                }
+            case .riverSystem:
+                if hutTargets[feature.id] == nil {
+                    hutTargets[feature.id] = MeepleTarget(
+                        featureID: feature.id,
+                        featureType: feature.type,
+                        pose: nil
+                    )
+                }
+            }
+        }
+
+        let shaman = shamanTargets(for: topology)
+
+        return MeeplePlacementOptions(
+            tileCoordinate: tile.instance.coordinate,
+            meepleTargets: Array(meepleTargets.values),
+            hutTargets: Array(hutTargets.values),
+            shamanTargets: shaman,
+            inventory: inventory
+        )
+    }
+
+    private func buildMeepleHighlights(
+        tile: BoardTile,
+        topology: TopologySnapshot,
+        options: MeeplePlacementOptions
+    ) -> MeepleHighlights {
+        guard let connectionMap = topology.tileFeatures[tile.instance.coordinate] else {
+            return .empty
+        }
+
+        let anchorLookup = Dictionary(uniqueKeysWithValues: tile.definition.visualAnchors?.features.map { ($0.connectionID, $0) } ?? [])
+        let meepleSet = Set(options.meepleTargets.map { $0.id })
+        let hutSet = Set(options.hutTargets.map { $0.id })
+        var anchors: [MeepleHighlights.AnchorHighlight] = []
+
+        for connection in tile.definition.connections {
+            guard let featureID = connectionMap[connection.id],
+                  let feature = topology.features[featureID],
+                  feature.memberTiles.contains(tile.instance.coordinate),
+                  feature.occupants.isEmpty
+            else { continue }
+
+            guard let anchor = anchorLookup[connection.id] ?? fallbackAnchor(for: connection) else { continue }
+
+            if meepleSet.contains(feature.id),
+               let pose = options.meepleTargets.first(where: { $0.id == feature.id })?.pose {
+                anchors.append(.init(id: connection.id, featureID: feature.id, anchor: anchor, kind: .meeple(pose)))
+            } else if hutSet.contains(feature.id) {
+                anchors.append(.init(id: connection.id, featureID: feature.id, anchor: anchor, kind: .hut))
+            }
+        }
+
+        guard !anchors.isEmpty else { return .empty }
+        return MeepleHighlights(tileCoordinate: tile.instance.coordinate, anchors: anchors)
+    }
+
+    private func shamanTargets(for topology: TopologySnapshot) -> [ShamanTarget] {
+        guard currentTile?.special == .shaman,
+              players.indices.contains(activePlayerIndex)
+        else { return [] }
+
+        let playerColor = players[activePlayerIndex].id
+        var targets: [ShamanTarget] = []
+
+        for feature in topology.features.values {
+            for (index, occupant) in feature.occupants.enumerated() {
+                guard occupant.player == playerColor else { continue }
+                if case .tribeMember = occupant.piece {
+                    targets.append(ShamanTarget(
+                        featureID: feature.id,
+                        occupantIndex: index,
+                        player: occupant.player,
+                        piece: occupant.piece
+                    ))
+                }
+            }
+        }
+
+        return targets
+    }
+
     private func placementMessage(for errors: [PlacementValidationError]) -> String {
         guard !errors.isEmpty else { return "Invalid placement." }
         if errors.count == 1, let first = errors.first {
@@ -209,6 +492,24 @@ public actor GameLoopSaga: Relux.Saga {
         let descriptions = errors
             .map(describe)
         return descriptions.joined(separator: "\n")
+    }
+
+    private func fallbackAnchor(for connection: TileConnection) -> VisualAnchor? {
+        let direction = connection.from.direction ?? connection.to.direction
+        let point: (Double, Double)
+        switch direction {
+        case .north:
+            point = (0.5, 0.1)
+        case .south:
+            point = (0.5, 0.9)
+        case .east:
+            point = (0.9, 0.5)
+        case .west:
+            point = (0.1, 0.5)
+        case .center, .none:
+            point = (0.5, 0.5)
+        }
+        return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: point.0, y: point.1)
     }
 
     private func describe(_ error: PlacementValidationError) -> String {

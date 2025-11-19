@@ -7,4 +7,8 @@ public enum GameEffect: Relux.Effect {
     case drawTile
     case setDraftRotation(Rotation)
     case placeTile(TilePlacementRequest)
+    case placeMeeple(MeeplePlacementRequest)
+    case placeHut(HutPlacementRequest)
+    case passMeepleAction
+    case returnMeeple(ShamanTarget)
 }

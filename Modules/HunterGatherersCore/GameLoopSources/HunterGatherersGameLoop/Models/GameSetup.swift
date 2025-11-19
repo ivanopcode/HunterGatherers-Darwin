@@ -30,6 +30,24 @@ public struct TilePlacementRequest: Sendable {
     }
 }
 
+public struct MeeplePlacementRequest: Sendable {
+    public let featureID: FeatureID
+    public let pose: MeeplePose
+
+    public init(featureID: FeatureID, pose: MeeplePose) {
+        self.featureID = featureID
+        self.pose = pose
+    }
+}
+
+public struct HutPlacementRequest: Sendable {
+    public let featureID: FeatureID
+
+    public init(featureID: FeatureID) {
+        self.featureID = featureID
+    }
+}
+
 public struct DeckState: Equatable, Sendable {
     public var regularDeckCount: Int
     public var menhirDeckCount: Int

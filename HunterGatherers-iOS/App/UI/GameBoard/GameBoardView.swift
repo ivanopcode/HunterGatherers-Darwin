@@ -55,6 +55,16 @@ extension UI.GameBoard {
                     placementMessageBanner
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+
+                    if let highlights = activeMeepleHighlights,
+                       let size = optionalBoardSize,
+                       state.phase == .meepleAction {
+                        meepleHighlightsOverlay(highlights: highlights, canvasSize: size)
+                    }
+
+                    meepleActionPanel
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
                 .onAppear {
                     boardSize = proxy.size
@@ -87,6 +97,11 @@ extension UI.GameBoard {
                     }
                     return lhs.key.y > rhs.key.y
                 }
+        }
+
+        private var activeMeepleHighlights: MeepleHighlights? {
+            let highlights = state.meepleHighlights
+            return highlights.anchors.isEmpty ? nil : highlights
         }
 
         private var panGesture: some Gesture {
@@ -176,6 +191,118 @@ extension UI.GameBoard {
                 }
             }
             .allowsHitTesting(false)
+        }
+
+        private var meepleActionPanel: some SwiftUI.View {
+            Group {
+                if state.phase == .meepleAction, let options = state.meepleOptions {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        HStack(spacing: 12) {
+                            Label("Meeples: \(options.inventory.meepleCount)", systemImage: "person.fill")
+                                .font(.footnote)
+                            Label("Huts: \(options.inventory.hutCount)", systemImage: "house.fill")
+                                .font(.footnote)
+                        }
+                        HStack(spacing: 8) {
+                            Button("Pass") {
+                                performAsync {
+                                    GameEffect.passMeepleAction
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+
+                            if !options.shamanTargets.isEmpty {
+                                Menu {
+                                    ForEach(options.shamanTargets) { target in
+                                        Button("Return \(target.player.displayName) meeple") {
+                                            performAsync {
+                                                GameEffect.returnMeeple(target)
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    Label("Shaman", systemImage: "person.crop.circle.badge.xmark")
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+
+        private func meepleHighlightsOverlay(highlights: MeepleHighlights, canvasSize: CGSize) -> some SwiftUI.View {
+            let origin = boardOrigin(for: canvasSize)
+            let center = point(for: highlights.tileCoordinate, in: canvasSize, origin: origin)
+            let size = tileSize * zoom
+            let rect = CGRect(
+                x: center.x - (size / 2),
+                y: center.y - (size / 2),
+                width: size,
+                height: size
+            )
+
+            return ZStack {
+                ForEach(highlights.anchors) { highlight in
+                    let position = CGPoint(
+                        x: rect.minX + CGFloat(highlight.anchor.x) * rect.width,
+                        y: rect.minY + CGFloat(highlight.anchor.y) * rect.height
+                    )
+                    Button(action: { handleHighlightTap(highlight) }) {
+                        Image(systemName: iconName(for: highlight))
+                            .font(.caption)
+                            .padding(8)
+                            .background(backgroundColor(for: highlight))
+                            .clipShape(Circle())
+                            .shadow(radius: 2)
+                    }
+                    .disabled(!isHighlightEnabled(highlight))
+                    .position(position)
+                }
+            }
+            .frame(width: canvasSize.width, height: canvasSize.height)
+        }
+
+        private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
+            switch highlight.kind {
+            case .hut: return "house.fill"
+            case let .meeple(pose):
+                switch pose {
+                case .standing: return "person.fill"
+                case .lying: return "figure.walk"
+                }
+            }
+        }
+
+        private func backgroundColor(for highlight: MeepleHighlights.AnchorHighlight) -> Color {
+            switch highlight.kind {
+            case .hut: return .orange
+            case .meeple: return .white
+            }
+        }
+
+        private func isHighlightEnabled(_ highlight: MeepleHighlights.AnchorHighlight) -> Bool {
+            guard let options = state.meepleOptions else { return false }
+            switch highlight.kind {
+            case .hut: return options.inventory.hutCount > 0
+            case .meeple: return options.inventory.meepleCount > 0
+            }
+        }
+
+        private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
+            switch highlight.kind {
+            case let .meeple(pose):
+                performAsync {
+                    GameEffect.placeMeeple(.init(featureID: highlight.featureID, pose: pose))
+                }
+            case .hut:
+                performAsync {
+                    GameEffect.placeHut(.init(featureID: highlight.featureID))
+                }
+            }
         }
 
         private func previewTile(for definition: TileDefinition) -> some SwiftUI.View {

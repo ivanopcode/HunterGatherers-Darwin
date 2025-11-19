@@ -29,9 +29,17 @@ struct GameLoopSagaTests {
         await actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
         }
-        let state = await MainActor.run { relux.store.getState(GameState.self) }
-        let snapshot = await state.snapshot()
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
         #expect(snapshot.board.tile(at: Coordinate(x: 0, y: 1)) != nil)
+        #expect(snapshot.phase == GamePhase.meepleAction)
+
+        await actions {
+            GameEffect.passMeepleAction
+        }
+
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
         #expect(snapshot.phase == GamePhase.finalScoring)
         #expect(snapshot.activePlayerIndex == 1 % snapshot.players.count)
     }
