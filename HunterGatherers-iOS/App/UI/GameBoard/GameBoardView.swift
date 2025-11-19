@@ -12,7 +12,6 @@ extension UI.GameBoard {
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
         @State private var boardFrame: CGRect = .zero
-        @State private var tileRotation: Rotation = .degrees0
         @State private var dragCoordinate: Coordinate?
         @State private var placementIsValid: Bool = false
 
@@ -64,11 +63,12 @@ extension UI.GameBoard {
                     boardFrame = newFrame
                 }
                 .onChange(of: state.currentTile?.id) { _ in
-                    tileRotation = .degrees0
                     resetDrag()
                 }
             }
         }
+
+        private var draftRotation: Rotation { state.draftRotation }
 
         private var optionalBoardSize: CGSize? {
             boardSize == .zero ? nil : boardSize
@@ -123,7 +123,7 @@ extension UI.GameBoard {
                     updateGhost(for: point)
                     guard placementIsValid, let coordinate = dragCoordinate else { return }
                     performAsync {
-                        GameEffect.placeTile(.init(coordinate: coordinate, rotation: tileRotation))
+                        GameEffect.placeTile(.init(coordinate: coordinate, rotation: draftRotation))
                     }
                 }
         }
@@ -162,7 +162,7 @@ extension UI.GameBoard {
                 Canvas { context, _ in
                     let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
                     let boardTile = BoardTile(
-                        instance: TileInstance(definitionID: definition.id, coordinate: .init(x: 0, y: 0), rotation: tileRotation),
+                        instance: TileInstance(definitionID: definition.id, coordinate: .init(x: 0, y: 0), rotation: draftRotation),
                         definition: definition
                     )
                     var mutableContext = context
@@ -271,7 +271,7 @@ extension UI.GameBoard {
             let validation = validator.validate(
                 definition: definition,
                 at: coordinate,
-                rotation: tileRotation,
+                rotation: draftRotation,
                 on: state.boardSnapshot
             )
             placementIsValid = validation.isValid
@@ -359,11 +359,17 @@ extension UI.GameBoard {
         }
 
         private func rotateClockwise() {
-            tileRotation = tileRotation.rotatedClockwise
+            let next = draftRotation.rotatedClockwise
+            performAsync {
+                GameEffect.setDraftRotation(next)
+            }
         }
 
         private func rotateCounterClockwise() {
-            tileRotation = tileRotation.rotatedCounterClockwise
+            let next = draftRotation.rotatedCounterClockwise
+            performAsync {
+                GameEffect.setDraftRotation(next)
+            }
         }
 
         private var infoPanel: some SwiftUI.View {

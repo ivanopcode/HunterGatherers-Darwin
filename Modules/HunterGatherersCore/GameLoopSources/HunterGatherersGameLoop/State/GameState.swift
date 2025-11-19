@@ -8,6 +8,7 @@ public actor GameState: Relux.BusinessState {
     public private(set) var activePlayerIndex: Int = 0
     public private(set) var deckState: DeckState = .init()
     public private(set) var currentTile: TileDefinition?
+    public private(set) var draftRotation: Rotation = .degrees0
     public private(set) var board: BoardSnapshot = .init()
     public private(set) var topology: TopologySnapshot?
     public private(set) var scoredFeatures: Set<FeatureID> = []
@@ -34,6 +35,8 @@ public actor GameState: Relux.BusinessState {
             self.deckState = state
         case let .setCurrentTile(tile):
             self.currentTile = tile
+        case let .setDraftRotation(rotation):
+            self.draftRotation = rotation
         case let .updateBoard(board):
             self.board = board
         case let .updateTopology(snapshot):
@@ -54,6 +57,7 @@ public actor GameState: Relux.BusinessState {
         activePlayerIndex = 0
         deckState = .init()
         currentTile = nil
+        draftRotation = .degrees0
         board = .init()
         topology = nil
         scoredFeatures.removeAll()
@@ -66,6 +70,7 @@ public actor GameState: Relux.BusinessState {
             activePlayerIndex: activePlayerIndex,
             deckState: deckState,
             currentTile: currentTile,
+            draftRotation: draftRotation,
             board: board,
             topology: topology,
             scoredFeatures: scoredFeatures
@@ -79,6 +84,7 @@ public struct GameStateSnapshot: Sendable {
     public let activePlayerIndex: Int
     public let deckState: DeckState
     public let currentTile: TileDefinition?
+    public let draftRotation: Rotation
     public let board: BoardSnapshot
     public let topology: TopologySnapshot?
     public let scoredFeatures: Set<FeatureID>

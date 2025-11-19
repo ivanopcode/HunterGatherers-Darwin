@@ -8,6 +8,7 @@ public actor GameLoopSaga: Relux.Saga {
     private var board: BoardSnapshot = .init()
     private var activePlayerIndex: Int = 0
     private var currentTile: TileDefinition?
+    private var currentRotation: Rotation = .degrees0
     private var scoredFeatures: Set<FeatureID> = []
     private var playerCount: Int = 1
 
@@ -32,6 +33,8 @@ public actor GameLoopSaga: Relux.Saga {
             await startGame(setup)
         case .drawTile:
             await drawNextTile()
+        case let .setDraftRotation(rotation):
+            await setDraftRotation(rotation)
         case let .placeTile(request):
             await placeTile(request)
         }
@@ -44,6 +47,7 @@ public actor GameLoopSaga: Relux.Saga {
         deck = setup.decks
         activePlayerIndex = 0
         playerCount = max(1, setup.players.count)
+        currentRotation = .degrees0
         await topologyManager.reset()
 
         if let startDefinition = definitions[deck.startTileID] {
@@ -86,6 +90,7 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
         currentTile = tile
+        currentRotation = .degrees0
         let deckState = DeckState(
             regularDeckCount: deck.regularDeck.count,
             menhirDeckCount: deck.menhirDeck.count
@@ -94,6 +99,15 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setCurrentTile(tile)
             GameAction.setDeckState(deckState)
             GameAction.setPhase(.placement)
+            GameAction.setDraftRotation(.degrees0)
+        }
+    }
+
+    private func setDraftRotation(_ rotation: Rotation) async {
+        guard currentTile != nil else { return }
+        currentRotation = rotation
+        await actions {
+            GameAction.setDraftRotation(rotation)
         }
     }
 
@@ -116,21 +130,25 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
 
+        let rotation = currentRotation
+
         let instance = TileInstance(
             definitionID: definition.id,
             coordinate: request.coordinate,
-            rotation: request.rotation
+            rotation: rotation
         )
         let boardTile = BoardTile(instance: instance, definition: definition)
         let topologySnapshot = await topologyManager.integrate(tile: boardTile, board: board)
         board.place(boardTile)
         currentTile = nil
+        currentRotation = .degrees0
 
         let boardCopy = board
         await actions {
             GameAction.updateBoard(boardCopy)
             GameAction.updateTopology(topologySnapshot)
             GameAction.setCurrentTile(nil)
+            GameAction.setDraftRotation(.degrees0)
         }
 
         let newlyClosed = topologySnapshot.features.values.filter { feature in

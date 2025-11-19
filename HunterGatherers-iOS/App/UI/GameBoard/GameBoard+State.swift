@@ -11,6 +11,7 @@ extension UI.GameBoard {
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
         @Published var currentTile: TileDefinition?
+        @Published var draftRotation: Rotation = .degrees0
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
 
@@ -22,6 +23,8 @@ extension UI.GameBoard {
                 deckState = state
             case let .setCurrentTile(tile):
                 currentTile = tile
+            case let .setDraftRotation(rotation):
+                draftRotation = rotation
             case let .setPlayers(players):
                 self.players = players
             case let .setActivePlayerIndex(index):
@@ -47,6 +50,7 @@ extension UI.GameBoard {
             phase = .setup
             deckState = .init()
             currentTile = nil
+            draftRotation = .degrees0
             players = []
             activePlayerIndex = 0
         }
