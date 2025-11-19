@@ -1,1 +1,0 @@
-extension UI { enum Dashboard { } }

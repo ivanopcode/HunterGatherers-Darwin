@@ -1,20 +1,10 @@
 import Relux
 
-// namespace
-extension UI.Dashboard { enum Navigation {} }
-extension UI.Profile { enum Navigation { } }
+// namespaceS
+extension UI { enum Navigation {} }
 
-extension UI.Dashboard.Navigation {
-	enum Page: Relux.Navigation.PathComponent {
-		case info
-		case details
-	}
+extension UI.Navigation {
+    enum ModalPage: Relux.Navigation.ModalCodableComponent {
+        case debugMenu
+    }
 }
-
-extension UI.Profile.Navigation {
-	enum Page: Relux.Navigation.PathComponent {
-		case info
-		case details
-	}
-}
-

@@ -1,77 +1,60 @@
 import SwiftUI
-import SwiftPlus
-import FoundationPlus
-import Relux
 import ReluxFeatureManagement
-import ConnectionMonitor
-import ReluxRouter
+import SwiftUIRelux
+import Relux
 import Logger
-import ReluxAnalytics
 
-@_exported import SwiftUIRelux
-
-
-@main @MainActor
+@main
+@MainActor
 struct HunterGatherers: App {
-	
-	@StateObject private var reluxContainer = HunterGatherers.reluxContainerInstance
-	
-	init() {
-		HunterGatherers.configureIoC()
-	}
-	
-	var body: some Scene {
-		WindowGroup {
-			EntryPoint.ContentContainer()
-				.passingObservableToEnvironment(fromStore: reluxContainer.relux.store)
-				.task {
-					await action {
-						FeatureManagement.Business.Effect.obtainEnabledFeatures
-					}
-				}
-				.task(priority: .low) {
-					await action {
-						ConnectionMonitor.SideEffect.startNetworkMonitor
-					}
-				}
-				.onAppear { log("HunterGatherers has been rendered") }
-		}
-	}
+    
+    
+    init() {
+        HunterGatherers.Registry.configure()
+    }
+    
+    var body: some Scene {
+        WindowGroup {
+            Relux.Resolver(
+                splash: splash,
+                content: appContent,
+                resolver: resolveModules
+            )
+            
+        }
+    }
+    
+    private func splash() -> some View {
+        UI.Splash()
+    }
+    
+    private func appContent(relux: Relux) -> some View {
+        // now relux is ready, we can use it strait forward
+        EntryPoint.ContentContainer()
+    }
+    
+    private func resolveModules() async -> Relux {
+        let relux = await Registry.resolveAsync(Relux.self)
+        await setupAppContext()
+        return relux
+    }
+    
+    /// Effects we want to process before main ui appears.
+    /// We should not dispatch any actions taking long to finish,
+    /// Only task which are absolutely necessary, and not from main business domain
+    private func setupAppContext() async {
+        await actions(.concurrently) {
+            FeatureManagement.Business.Effect.obtainEnabledFeatures
+        }
+    }
 }
 
-
-extension HunterGatherers {
-	private static func configureIoC() {
-		IoC.Registry.registerModules(
-			[
-				Relux.self,
-				FeatureManagement.self,
-				ConnectionMonitor.self,
-                Analytics.self,
-			]
-		)
-	}
-}
-
-extension HunterGatherers {
-	private static var reluxContainerInstance: ReluxContainer {
-		.init(
-			logger: IoC.get(type: (any Relux.Logger).self)!,
-			modules: .resolvedModules,
-			routers: [
-				Relux.Navigation.ProjectingRouter<UI.Dashboard.Navigation.Page>(),
-				Relux.Navigation.Router<UI.Profile.Navigation.Page>()
-			]
-		)
-	}
-}
-
-extension [any Relux.Module] {
-	static var resolvedModules: Self {
-		return [
-			IoC.get(type: (FeatureManagement.Module).self)!,
-			IoC.get(type: (ConnectionMonitor.Module).self)!,
-            IoC.get(type: (Analytics.Module).self)!
-		]
-	}
+extension UI {
+    struct Splash: View {
+        var body: some View {
+            ProgressView()
+                .navigationBarBackButtonHidden()
+                .navigationBarHidden(true)
+        }
+    }
 }
