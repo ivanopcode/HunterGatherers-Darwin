@@ -202,6 +202,12 @@ extension UI.GameBoard {
 
             let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
             context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
+
+            // Skeleton overlay legend (see Docs/architecture/...Rendering Specification §7.5):
+            //  - colored borders = edge terrain, white diagonals + #ID = connection graph
+            //  - white dots = visual anchor coordinates
+            drawConnections(for: tile, in: rect, context: &context)
+            drawVisualAnchors(for: tile, in: rect, context: &context)
         }
 
         private func edgeRect(for direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
@@ -224,6 +230,15 @@ extension UI.GameBoard {
             case .forest: return Color.green.opacity(0.7)
             case .grass: return Color.yellow.opacity(0.6)
             case .river: return Color.blue.opacity(0.7)
+            }
+        }
+
+        private func color(for feature: FeatureType) -> SwiftUI.Color {
+            switch feature {
+            case .forest: return .green
+            case .riverSegment: return .blue
+            case .riverSystem: return .cyan
+            case .grassland: return .yellow
             }
         }
 
@@ -273,6 +288,74 @@ extension UI.GameBoard {
                 x: globalPoint.x - boardFrame.minX,
                 y: globalPoint.y - boardFrame.minY
             )
+        }
+
+        private func drawConnections(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+            for connection in tile.definition.connections {
+                let start = anchorPoint(for: connection.from, in: rect, rotation: tile.instance.rotation)
+                let end = anchorPoint(for: connection.to, in: rect, rotation: tile.instance.rotation)
+
+                var path = Path()
+                path.move(to: start)
+                path.addLine(to: end)
+
+                let stroke = StrokeStyle(lineWidth: 2, lineCap: .round)
+                context.stroke(path,
+                               with: .color(color(for: connection.featureType).opacity(0.6)),
+                               style: stroke)
+
+                let midpoint = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+                let label = Text("#\(connection.id)")
+                    .font(.caption2)
+                    .foregroundStyle(Color.white)
+                context.draw(label, at: midpoint)
+            }
+        }
+
+        private func drawVisualAnchors(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+            guard let anchors = tile.definition.visualAnchors?.features else { return }
+            for anchor in anchors {
+                var point = CGPoint(
+                    x: rect.minX + CGFloat(anchor.x) * rect.width,
+                    y: rect.minY + CGFloat(anchor.y) * rect.height
+                )
+                point = rotate(point, around: rect.center, rotation: tile.instance.rotation)
+                var overlay = Path()
+                overlay.addEllipse(in: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6))
+                context.fill(overlay, with: .color(.white))
+            }
+        }
+
+        private func anchorPoint(for endpoint: ConnectionEndpoint, in rect: CGRect, rotation: Rotation) -> CGPoint {
+            let rotated = endpoint.rotated(by: rotation)
+            switch rotated {
+            case .north:
+                return CGPoint(x: rect.midX, y: rect.minY)
+            case .south:
+                return CGPoint(x: rect.midX, y: rect.maxY)
+            case .east:
+                return CGPoint(x: rect.maxX, y: rect.midY)
+            case .west:
+                return CGPoint(x: rect.minX, y: rect.midY)
+            case .center:
+                return rect.center
+            }
+        }
+
+        private func rotate(_ point: CGPoint, around pivot: CGPoint, rotation: Rotation) -> CGPoint {
+            let translated = CGPoint(x: point.x - pivot.x, y: point.y - pivot.y)
+            let angle: CGFloat
+            switch rotation {
+            case .degrees0: angle = 0
+            case .degrees90: angle = .pi / 2
+            case .degrees180: angle = .pi
+            case .degrees270: angle = 3 * .pi / 2
+            }
+            let rotated = CGPoint(
+                x: translated.x * cos(angle) - translated.y * sin(angle),
+                y: translated.x * sin(angle) + translated.y * cos(angle)
+            )
+            return CGPoint(x: rotated.x + pivot.x, y: rotated.y + pivot.y)
         }
 
         private func rotateClockwise() {
@@ -383,4 +466,16 @@ private extension Rotation {
         case .degrees270: return .degrees180
         }
     }
+}
+
+private extension ConnectionEndpoint {
+    func rotated(by rotation: Rotation) -> ConnectionEndpoint {
+        guard let direction = self.direction else { return self }
+        let rotatedDirection = direction.rotated(by: rotation)
+        return ConnectionEndpoint(rawValue: rotatedDirection.rawValue) ?? self
+    }
+}
+
+private extension CGRect {
+    var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
