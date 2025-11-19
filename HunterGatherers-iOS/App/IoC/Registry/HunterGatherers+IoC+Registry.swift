@@ -1,7 +1,6 @@
 import SwiftIoC
 import Foundation
 import Relux
-import ReluxFeatureManagement
 import ReluxRouter
 import Logger
 import SwiftUI
@@ -22,7 +21,6 @@ extension HunterGatherers {
             registerReluxRootSaga()
             registerLogger()
             
-            registerFeatureManagement()
             registerNavigationModule()
             registerRelux()
         }
@@ -72,7 +70,6 @@ internal extension HunterGatherers.Registry {
         )
         .register { @MainActor in
             await resolveAsync(HunterGatherers.Navigation.Module.self)
-            await resolveAsync(FeatureManagement.Module.self)
         }
     }
 }
@@ -105,26 +102,6 @@ private extension HunterGatherers.Registry {
 
 
 private extension HunterGatherers.Registry {
-    @MainActor
-    static func registerFeatureManagement() {
-        ioc.register((any FeatureManagement.Data.IStore).self, lifecycle: .container) {
-            FeatureManagement.Data.Store(keychain: .init())
-        }
-        
-        ioc.register([FeatureManagement.Business.Model.Feature].self, lifecycle: .container) {
-            FeatureManagement.Business.Model.HunterGatherersFeature
-                .allCases
-                .map { .init(key: $0.rawValue, label: $0.label) }
-        }
-        
-        ioc.register(FeatureManagement.Module.self, lifecycle: .container) {
-            await FeatureManagement.Module(
-                store: resolve((any FeatureManagement.Data.IStore).self),
-                allFeatures: resolve([FeatureManagement.Business.Model.Feature].self)
-            )
-        }
-    }
-    
     @MainActor
     static func registerNavigationModule() {
         ioc.register(HunterGatherers.Navigation.Module.self, lifecycle: .container) {

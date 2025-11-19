@@ -1,5 +1,4 @@
 import SwiftUI
-import ReluxFeatureManagement
 import Relux
 
 enum EntryPoint {}

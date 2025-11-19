@@ -38,9 +38,6 @@
     "local-hapticshelper-ios" : {
       "path" : ".packages\/hapticshelper-ios\/"
     },
-    "local-ios-featuremanagement" : {
-      "path" : ".packages\/ios-featuremanagement\/"
-    },
     "local-swift-algorithms" : {
       "path" : ".packages\/swift-algorithms\/"
     },
@@ -94,14 +91,14 @@
       "url" : "git@github.com:ivalx1s\/swift-ioc.git",
       "version" : "1.0.1"
     },
-        "remote-ios-featuremanagement": {
-            "url": "git@github.com:ivalx1s/ios-featuremanagement.git",
-            "version": "6.2.0"
-        },
     "remote-swiftui-relux" : {
       "url" : "git@github.com:ivalx1s\/swiftui-relux.git",
       "version" : "6.3.0"
-    }
+    },
+        "remote-darwin-foundationplus": {
+            "url": "git@github.com:ivalx1s/darwin-foundationplus.git",
+            "version": "3.0.5"
+        }
   },
   "schemes" : {
     "app-ios" : {
@@ -331,6 +328,10 @@
           "package" : "remote-swiftui-relux",
           "product" : "SwiftUIRelux"
         },
+                {
+                    "package": "remote-darwin-foundationplus",
+                    "product": "FoundationPlus"
+                },
         {
           "package" : "remote-swift-ioc",
           "product" : "SwiftIoC"
@@ -342,10 +343,6 @@
         {
           "package" : "remote-swift-async-algorithms",
           "product" : "AsyncAlgorithms"
-        },
-        {
-          "package" : "remote-ios-featuremanagement",
-          "product" : "ReluxFeatureManagement"
         },
         {
           "target" : "app-ios-share-extension"

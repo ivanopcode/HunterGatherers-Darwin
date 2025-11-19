@@ -1,5 +1,4 @@
 import SwiftUI
-import ReluxFeatureManagement
 import SwiftUIRelux
 import Relux
 import Logger
@@ -43,9 +42,7 @@ struct HunterGatherers: App {
     /// We should not dispatch any actions taking long to finish,
     /// Only task which are absolutely necessary, and not from main business domain
     private func setupAppContext() async {
-        await actions(.concurrently) {
-            FeatureManagement.Business.Effect.obtainEnabledFeatures
-        }
+
     }
 }
 

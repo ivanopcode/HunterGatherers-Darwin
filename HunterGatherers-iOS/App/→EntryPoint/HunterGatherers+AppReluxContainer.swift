@@ -1,6 +1,5 @@
 import SwiftUI
 import Relux
-import ReluxFeatureManagement
 
 @MainActor
 final class ReluxContainer: ObservableObject {
