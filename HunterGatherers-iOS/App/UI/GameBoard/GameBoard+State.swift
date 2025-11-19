@@ -5,7 +5,7 @@ import HunterGatherersGameLoop
 
 extension UI.GameBoard {
     @MainActor
-    final class State: Relux.HybridState, ObservableObject {
+    final class GameBoardState: Relux.HybridState, ObservableObject {
         @Published var tiles: [Coordinate: BoardTile] = [:]
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
@@ -51,12 +51,13 @@ extension UI.GameBoard {
 }
 
 extension UI.GameBoard {
+    @MainActor
     struct Module: Relux.Module {
         let states: [any Relux.AnyState]
         let sagas: [any Relux.Saga] = []
 
         init() {
-            self.states = [State()]
+            self.states = [GameBoardState()]
         }
     }
 }

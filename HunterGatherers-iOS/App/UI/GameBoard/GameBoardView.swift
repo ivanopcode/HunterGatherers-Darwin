@@ -3,7 +3,7 @@ import HunterGatherersCore
 
 extension UI.GameBoard {
     struct View: SwiftUI.View {
-        @ObservedObject var state: State
+        @ObservedObject var state: GameBoardState
         @State private var accumulatedOffset: CGSize = .zero
         @State private var dragOffset: CGSize = .zero
         @State private var zoom: CGFloat = 1.0

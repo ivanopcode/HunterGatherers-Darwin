@@ -72,11 +72,9 @@ internal extension HunterGatherers.Registry {
             rootSaga: .init()
         )
         .register { @MainActor in
-            [
-                resolve(HunterGatherers.Navigation.Module.self),
-                resolve(UI.GameBoard.Module.self),
+                resolve(HunterGatherers.Navigation.Module.self)
+                resolve(UI.GameBoard.Module.self)
                 resolve(GameLoopModule.self)
-            ]
         }
     }
 }

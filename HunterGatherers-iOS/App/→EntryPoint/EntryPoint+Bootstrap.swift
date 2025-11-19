@@ -6,9 +6,10 @@ import Relux
 extension EntryPoint {
     @MainActor
     static func bootstrapDemoGame() async {
-        guard DemoBootstrapper.shared.shouldBootstrap else { return }
+        guard await DemoBootstrapper.shared.shouldBootstrap else { return }
+        let demo = await DemoBootstrapper.shared.makeSetup()
         await actions {
-            GameEffect.startGame(DemoBootstrapper.shared.makeSetup())
+            GameEffect.startGame(demo)
         }
     }
 }
