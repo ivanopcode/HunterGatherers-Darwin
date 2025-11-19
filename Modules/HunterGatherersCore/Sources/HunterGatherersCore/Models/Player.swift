@@ -50,12 +50,24 @@ public enum Piece: Codable, Sendable {
     case hut
 }
 
+public struct PiecePlacement: Codable, Sendable {
+    public let coordinate: Coordinate
+    public let connectionID: Int?
+
+    public init(coordinate: Coordinate, connectionID: Int?) {
+        self.coordinate = coordinate
+        self.connectionID = connectionID
+    }
+}
+
 public struct PieceOccupant: Codable, Sendable {
     public let player: PlayerColor
     public let piece: Piece
+    public let placement: PiecePlacement?
 
-    public init(player: PlayerColor, piece: Piece) {
+    public init(player: PlayerColor, piece: Piece, placement: PiecePlacement? = nil) {
         self.player = player
         self.piece = piece
+        self.placement = placement
     }
 }

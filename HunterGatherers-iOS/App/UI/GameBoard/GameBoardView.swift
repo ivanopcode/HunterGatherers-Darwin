@@ -295,14 +295,23 @@ extension UI.GameBoard {
         }
 
         private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
+            guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else {
+                return
+            }
+            let coordinate = state.meepleHighlights.tileCoordinate
             switch highlight.kind {
             case let .meeple(pose):
                 performAsync {
-                    GameEffect.placeMeeple(.init(featureID: highlight.featureID, pose: pose))
+                    GameEffect.placeMeeple(.init(featureID: highlight.featureID,
+                                                 pose: pose,
+                                                 coordinate: coordinate,
+                                                 connectionID: highlight.connectionID))
                 }
             case .hut:
                 performAsync {
-                    GameEffect.placeHut(.init(featureID: highlight.featureID))
+                    GameEffect.placeHut(.init(featureID: highlight.featureID,
+                                              coordinate: coordinate,
+                                              connectionID: highlight.connectionID))
                 }
             }
         }
@@ -502,27 +511,81 @@ extension UI.GameBoard {
             else { return }
 
             let anchorLookup = Dictionary(uniqueKeysWithValues: tile.definition.visualAnchors?.features.map { ($0.connectionID, $0) } ?? [])
-            var renderedFeatures: Set<FeatureID> = []
+            var featureConnections: [FeatureID: [Int]] = [:]
+            for (connectionID, featureID) in connectionMap {
+                featureConnections[featureID, default: []].append(connectionID)
+            }
 
-            for connection in tile.definition.connections {
-                guard let featureID = connectionMap[connection.id],
-                      !renderedFeatures.contains(featureID),
-                      let feature = topology.features[featureID],
-                      !feature.occupants.isEmpty
+            var legacyRendered: Set<FeatureID> = []
+
+            for (featureID, connections) in featureConnections {
+                guard let feature = topology.features[featureID], !feature.occupants.isEmpty else { continue }
+
+                let occupantsOnTile = feature.occupants.filter { occupant in
+                    occupant.placement?.coordinate == tile.instance.coordinate
+                }
+
+                if !occupantsOnTile.isEmpty {
+                    for occupant in occupantsOnTile {
+                        let anchor = anchorForOccupant(occupant,
+                                                       fallbackConnectionID: connections.first,
+                                                       tile: tile,
+                                                       anchorLookup: anchorLookup)
+                        let point = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+                        draw(occupant: occupant, at: point, in: &context)
+                    }
+                    continue
+                }
+
+                guard !legacyRendered.contains(featureID),
+                      let connectionID = connections.first,
+                      let connection = tile.definition.connections.first(where: { $0.id == connectionID })
                 else { continue }
 
-                renderedFeatures.insert(featureID)
-                let anchor = anchorLookup[connection.id] ?? fallbackVisualAnchor(for: connection)
+                let anchor = anchorLookup[connectionID] ?? fallbackVisualAnchor(for: connection)
                 let basePoint = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-
                 draw(occupants: feature.occupants, at: basePoint, in: &context)
+                legacyRendered.insert(featureID)
             }
         }
 
-        private func draw(occupants: [PieceOccupant], at point: CGPoint, in context: inout GraphicsContext) {
+        private func anchorForOccupant(
+            _ occupant: PieceOccupant,
+            fallbackConnectionID: Int?,
+            tile: BoardTile,
+            anchorLookup: [Int: VisualAnchor]
+        ) -> VisualAnchor {
+            if let placement = occupant.placement,
+               let connectionID = placement.connectionID {
+                if let anchor = anchorLookup[connectionID] {
+                    return anchor
+                }
+                if let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
+                    return fallbackVisualAnchor(for: connection)
+                }
+            }
+
+            if let fallbackID = fallbackConnectionID,
+               let connection = tile.definition.connections.first(where: { $0.id == fallbackID }) {
+                return anchorLookup[fallbackID] ?? fallbackVisualAnchor(for: connection)
+            }
+
+            if let connection = tile.definition.connections.first {
+                return anchorLookup[connection.id] ?? fallbackVisualAnchor(for: connection)
+            }
+
+            return VisualAnchor(connectionID: -1, type: FeatureType.grassland.rawValue, x: 0.5, y: 0.5)
+        }
+
+        private func draw(occupant: PieceOccupant, at point: CGPoint, in context: inout GraphicsContext) {
+            draw(occupants: [occupant], at: point, spread: false, in: &context)
+        }
+
+        private func draw(occupants: [PieceOccupant], at point: CGPoint, spread: Bool = true, in context: inout GraphicsContext) {
             let total = max(1, occupants.count)
+            let baseline = spread ? CGFloat(total - 1) / 2.0 : 0
             for (index, occupant) in occupants.enumerated() {
-                let offsetX = CGFloat(index - total / 2) * 14
+                let offsetX = spread ? (CGFloat(index) - baseline) * 14 : 0
                 let position = CGPoint(x: point.x + offsetX, y: point.y)
                 let rect = CGRect(x: position.x - 8, y: position.y - 8, width: 16, height: 16)
 

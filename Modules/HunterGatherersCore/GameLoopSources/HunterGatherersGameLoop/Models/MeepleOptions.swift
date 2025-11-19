@@ -66,13 +66,15 @@ public struct MeepleHighlights: Sendable {
             case hut
         }
 
-        public let id: Int
         public let featureID: FeatureID
+        public let connectionID: Int
         public let anchor: VisualAnchor
         public let kind: Kind
 
-        public init(id: Int, featureID: FeatureID, anchor: VisualAnchor, kind: Kind) {
-            self.id = id
+        public var id: Int { connectionID }
+
+        public init(connectionID: Int, featureID: FeatureID, anchor: VisualAnchor, kind: Kind) {
+            self.connectionID = connectionID
             self.featureID = featureID
             self.anchor = anchor
             self.kind = kind

@@ -33,18 +33,26 @@ public struct TilePlacementRequest: Sendable {
 public struct MeeplePlacementRequest: Sendable {
     public let featureID: FeatureID
     public let pose: MeeplePose
+    public let coordinate: Coordinate
+    public let connectionID: Int
 
-    public init(featureID: FeatureID, pose: MeeplePose) {
+    public init(featureID: FeatureID, pose: MeeplePose, coordinate: Coordinate, connectionID: Int) {
         self.featureID = featureID
         self.pose = pose
+        self.coordinate = coordinate
+        self.connectionID = connectionID
     }
 }
 
 public struct HutPlacementRequest: Sendable {
     public let featureID: FeatureID
+    public let coordinate: Coordinate
+    public let connectionID: Int
 
-    public init(featureID: FeatureID) {
+    public init(featureID: FeatureID, coordinate: Coordinate, connectionID: Int) {
         self.featureID = featureID
+        self.coordinate = coordinate
+        self.connectionID = connectionID
     }
 }
 

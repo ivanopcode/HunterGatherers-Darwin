@@ -78,6 +78,16 @@ public actor TopologyManager {
     }
 
     @discardableResult
+    public func clearOccupants(feature featureID: FeatureID) -> TopologySnapshot {
+        let root = find(featureID)
+        guard var data = featureData[root] else { return snapshot() }
+        if data.occupants.isEmpty { return snapshot() }
+        data.occupants.removeAll()
+        featureData[root] = data
+        return snapshot()
+    }
+
+    @discardableResult
     public func removeOccupant(feature featureID: FeatureID, at index: Int) -> TopologySnapshot {
         let root = find(featureID)
         guard var data = featureData[root], data.occupants.indices.contains(index) else { return snapshot() }

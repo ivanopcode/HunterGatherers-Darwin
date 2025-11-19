@@ -12,8 +12,9 @@ public actor GameLoopSaga: Relux.Saga {
     private var scoredFeatures: Set<FeatureID> = []
     private var playerCount: Int = 1
     private var players: [Player] = []
-    private var pendingClosedFeatures: [Feature] = []
+    private var pendingClosedFeatures: [FeatureID] = []
     private var currentMeepleOptions: MeeplePlacementOptions?
+    private var currentMeepleHighlights: MeepleHighlights?
     private var lastPlacedTile: BoardTile?
     private var isBonusTurn: Bool = false
     private var menhirBonusPending: Bool = false
@@ -62,16 +63,25 @@ public actor GameLoopSaga: Relux.Saga {
         scoredFeatures.removeAll()
         pendingClosedFeatures.removeAll()
         currentMeepleOptions = nil
+        currentMeepleHighlights = nil
         lastPlacedTile = nil
         isBonusTurn = false
         menhirBonusPending = false
-        definitions = Dictionary(uniqueKeysWithValues: setup.tileDefinitions.map { ($0.id, $0) })
+        let deduplicated = deduplicateDefinitions(setup.tileDefinitions)
+        definitions = deduplicated.lookup
         deck = setup.decks
         activePlayerIndex = 0
         players = setup.players
         playerCount = max(1, players.count)
         currentRotation = .degrees0
         await topologyManager.reset()
+
+        if !deduplicated.duplicates.isEmpty {
+            let list = deduplicated.duplicates.joined(separator: ", ")
+            await actions {
+                GameActionLog("Duplicate tile IDs detected (\(list)). Using the first definition for each ID.")
+            }
+        }
 
         if let startDefinition = definitions[deck.startTileID] {
             let startInstance = TileInstance(
@@ -86,6 +96,11 @@ public actor GameLoopSaga: Relux.Saga {
             await actions {
                 GameAction.updateBoard(boardCopy)
                 GameAction.updateTopology(snapshot)
+            }
+        } else {
+            let startTileID = deck.startTileID
+            await actions {
+                GameActionLog("Start tile '\(startTileID)' not found in definitions. Board will remain empty.")
             }
         }
 
@@ -171,9 +186,9 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPlacementMessage(nil)
         }
 
-        pendingClosedFeatures = topologySnapshot.features.values.filter { feature in
-            feature.openConnectors == 0 && !scoredFeatures.contains(feature.id)
-        }
+        pendingClosedFeatures = topologySnapshot.features.values
+            .filter { $0.openConnectors == 0 && !scoredFeatures.contains($0.id) }
+            .map(\.id)
         lastPlacedTile = boardTile
 
         await prepareMeeplePhase(tile: boardTile, topology: topologySnapshot)
@@ -225,8 +240,10 @@ public actor GameLoopSaga: Relux.Saga {
         let options = buildMeeplePlacementOptions(tile: tile, topology: topology, inventory: inventory)
         let highlights = buildMeepleHighlights(tile: tile, topology: topology, options: options)
         currentMeepleOptions = options
+        currentMeepleHighlights = highlights.anchors.isEmpty ? nil : highlights
 
         guard options.hasActions else {
+            currentMeepleHighlights = nil
             await actions {
                 GameAction.setMeepleOptions(nil)
                 GameAction.setMeepleHighlights(.empty)
@@ -244,6 +261,7 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func resolveMeeplePhase() async {
         currentMeepleOptions = nil
+        currentMeepleHighlights = nil
         await actions {
             GameAction.setMeepleOptions(nil)
             GameAction.setMeepleHighlights(.empty)
@@ -256,10 +274,16 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func scorePendingFeatures() async {
         guard !pendingClosedFeatures.isEmpty else { return }
+        let topologySnapshot = await topologyManager.snapshot()
         var scoredNow: Set<FeatureID> = []
+        var inventoryChanged = false
+        var latestTopologySnapshot: TopologySnapshot?
+        var menhirTriggered = false
 
-        for feature in pendingClosedFeatures {
-            guard let outcome = scorer.score(feature: feature) else { continue }
+        for featureID in pendingClosedFeatures {
+            guard let feature = topologySnapshot.features[featureID],
+                  let outcome = scorer.score(feature: feature)
+            else { continue }
             scoredNow.insert(feature.id)
             for assignment in outcome.assignments {
                 if let idx = players.firstIndex(where: { $0.id == assignment.player }) {
@@ -279,10 +303,40 @@ public actor GameLoopSaga: Relux.Saga {
                 GameAction.didScoreFeature(event)
                 GameActionLog("Scored \(outcome.totalPoints) on \(outcome.featureType) for \(outcome.winners.map { $0.rawValue }.joined(separator: ", "))")
             }
+
+            if outcome.shouldReturnMeeples, !feature.occupants.isEmpty {
+                for occupant in feature.occupants {
+                    guard let idx = players.firstIndex(where: { $0.id == occupant.player }) else { continue }
+                    switch occupant.piece {
+                    case .tribeMember:
+                        players[idx].inventory.meepleCount += 1
+                        inventoryChanged = true
+                    case .hut:
+                        players[idx].inventory.hutCount += 1
+                        inventoryChanged = true
+                    }
+                }
+                latestTopologySnapshot = await topologyManager.clearOccupants(feature: feature.id)
+            }
+            if feature.type == .forest && feature.hasMenhir {
+                menhirTriggered = true
+            }
         }
 
-        let menhirTriggered = pendingClosedFeatures.contains { $0.type == .forest && $0.hasMenhir }
         pendingClosedFeatures.removeAll()
+
+        if let snapshot = latestTopologySnapshot {
+            await actions {
+                GameAction.updateTopology(snapshot)
+            }
+        }
+
+        if inventoryChanged {
+            let updatedPlayers = players
+            await actions {
+                GameAction.setPlayers(updatedPlayers)
+            }
+        }
 
         if !scoredNow.isEmpty {
             scoredFeatures.formUnion(scoredNow)
@@ -306,13 +360,33 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
 
+        guard options.tileCoordinate == request.coordinate else {
+            await actions { GameAction.setPlacementMessage("Meeple must be placed on the current tile.") }
+            return
+        }
+
+        guard let highlights = currentMeepleHighlights,
+              let highlight = highlights.anchors.first(where: {
+                  $0.connectionID == request.connectionID && $0.featureID == request.featureID
+              })
+        else {
+            await actions { GameAction.setPlacementMessage("Invalid meeple anchor.") }
+            return
+        }
+
+        guard case let .meeple(expectedPose) = highlight.kind, expectedPose == request.pose else {
+            await actions { GameAction.setPlacementMessage("Meeple pose mismatch for that anchor.") }
+            return
+        }
+
         guard players.indices.contains(activePlayerIndex) else { return }
         guard players[activePlayerIndex].inventory.meepleCount > 0 else {
             await actions { GameAction.setPlacementMessage("No meeples remaining.") }
             return
         }
 
-        let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .tribeMember(request.pose))
+        let placement = PiecePlacement(coordinate: request.coordinate, connectionID: request.connectionID)
+        let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .tribeMember(request.pose), placement: placement)
         let snapshot = await topologyManager.occupy(feature: request.featureID, with: occupant)
         players[activePlayerIndex].inventory.meepleCount -= 1
 
@@ -337,13 +411,29 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
 
+        guard options.tileCoordinate == request.coordinate else {
+            await actions { GameAction.setPlacementMessage("Hut must be placed on the current tile.") }
+            return
+        }
+
+        guard let highlights = currentMeepleHighlights,
+              let highlight = highlights.anchors.first(where: {
+                  $0.connectionID == request.connectionID && $0.featureID == request.featureID
+              }),
+              case .hut = highlight.kind
+        else {
+            await actions { GameAction.setPlacementMessage("Invalid hut anchor.") }
+            return
+        }
+
         guard players.indices.contains(activePlayerIndex) else { return }
         guard players[activePlayerIndex].inventory.hutCount > 0 else {
             await actions { GameAction.setPlacementMessage("No huts remaining.") }
             return
         }
 
-        let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .hut)
+        let placement = PiecePlacement(coordinate: request.coordinate, connectionID: request.connectionID)
+        let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .hut, placement: placement)
         let snapshot = await topologyManager.occupy(feature: request.featureID, with: occupant)
         players[activePlayerIndex].inventory.hutCount -= 1
 
@@ -499,9 +589,9 @@ public actor GameLoopSaga: Relux.Saga {
 
             if meepleSet.contains(feature.id),
                let pose = options.meepleTargets.first(where: { $0.id == feature.id })?.pose {
-                anchors.append(.init(id: connection.id, featureID: feature.id, anchor: anchor, kind: .meeple(pose)))
+                anchors.append(.init(connectionID: connection.id, featureID: feature.id, anchor: anchor, kind: .meeple(pose)))
             } else if hutSet.contains(feature.id) {
-                anchors.append(.init(id: connection.id, featureID: feature.id, anchor: anchor, kind: .hut))
+                anchors.append(.init(connectionID: connection.id, featureID: feature.id, anchor: anchor, kind: .hut))
             }
         }
 
@@ -560,6 +650,21 @@ public actor GameLoopSaga: Relux.Saga {
             point = (0.5, 0.5)
         }
         return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: point.0, y: point.1)
+    }
+
+    private func deduplicateDefinitions(_ definitions: [TileDefinition]) -> (lookup: [TileDefinition.ID: TileDefinition], duplicates: [TileDefinition.ID]) {
+        var lookup: [TileDefinition.ID: TileDefinition] = [:]
+        var duplicates = Set<TileDefinition.ID>()
+
+        for definition in definitions {
+            if lookup[definition.id] != nil {
+                duplicates.insert(definition.id)
+                continue
+            }
+            lookup[definition.id] = definition
+        }
+
+        return (lookup, Array(duplicates).sorted())
     }
 
     private func describe(_ error: PlacementValidationError) -> String {
