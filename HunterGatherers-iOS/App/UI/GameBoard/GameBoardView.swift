@@ -11,8 +11,8 @@ extension UI.GameBoard {
         @State private var baseZoom: CGFloat = 1.0
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
+        @State private var boardFrame: CGRect = .zero
         @State private var tileRotation: Rotation = .degrees0
-        @State private var dragPosition: CGPoint?
         @State private var dragCoordinate: Coordinate?
         @State private var placementIsValid: Bool = false
 
@@ -35,12 +35,9 @@ extension UI.GameBoard {
                     .coordinateSpace(name: "boardSpace")
 
                     if let coordinate = dragCoordinate,
-                       let tile = state.currentTile,
-                       let size = optionalBoardSize,
-                       let position = dragPosition {
-                        ghostOverlay(tile: tile,
-                                     coordinate: coordinate,
-                                     pointer: position,
+                       let _ = state.currentTile,
+                       let size = optionalBoardSize {
+                        ghostOverlay(coordinate: coordinate,
                                      canvasSize: size)
                     }
 
@@ -57,8 +54,15 @@ extension UI.GameBoard {
                 }
                 .onAppear {
                     boardSize = proxy.size
+                    boardFrame = proxy.frame(in: .global)
                 }
-                .onChange(of: proxy.size) { boardSize = $0 }
+                .onChange(of: proxy.size) { newSize in
+                    boardSize = newSize
+                    boardFrame = proxy.frame(in: .global)
+                }
+                .onChange(of: proxy.frame(in: .global)) { newFrame in
+                    boardFrame = newFrame
+                }
                 .onChange(of: state.currentTile?.id) { _ in
                     tileRotation = .degrees0
                     resetDrag()
@@ -103,16 +107,20 @@ extension UI.GameBoard {
         }
 
         private var tileDragGesture: some Gesture {
-            DragGesture(coordinateSpace: .named("boardSpace"))
+            DragGesture(coordinateSpace: .global)
                 .onChanged { value in
-                    guard state.currentTile != nil, boardSize != .zero else { return }
-                    dragPosition = value.location
-                    updateGhost(for: value.location)
+                    guard state.currentTile != nil,
+                          boardSize != .zero,
+                          let point = convertToBoardSpace(value.location)
+                    else { return }
+                    updateGhost(for: point)
                 }
                 .onEnded { value in
                     defer { resetDrag() }
-                    guard state.currentTile != nil else { return }
-                    updateGhost(for: value.location)
+                    guard state.currentTile != nil,
+                          let point = convertToBoardSpace(value.location)
+                    else { return }
+                    updateGhost(for: point)
                     guard placementIsValid, let coordinate = dragCoordinate else { return }
                     performAsync {
                         GameEffect.placeTile(.init(coordinate: coordinate, rotation: tileRotation))
@@ -164,7 +172,7 @@ extension UI.GameBoard {
             .frame(width: 80, height: 80)
         }
 
-        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, pointer: CGPoint, canvasSize: CGSize) -> some SwiftUI.View {
+        private func ghostOverlay(coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
             let center = point(for: coordinate, in: canvasSize, origin: boardOrigin(for: canvasSize))
             let size = tileSize * zoom
             return Rectangle()
@@ -244,7 +252,6 @@ extension UI.GameBoard {
             let dy = (origin.y - location.y) / (tileSize * zoom)
             let coordinate = Coordinate(x: Int(round(dx)), y: Int(round(dy)))
             dragCoordinate = coordinate
-            dragPosition = location
 
             let validation = validator.validate(
                 definition: definition,
@@ -256,9 +263,16 @@ extension UI.GameBoard {
         }
 
         private func resetDrag() {
-            dragPosition = nil
             dragCoordinate = nil
             placementIsValid = false
+        }
+
+        private func convertToBoardSpace(_ globalPoint: CGPoint) -> CGPoint? {
+            guard boardFrame != .zero else { return nil }
+            return CGPoint(
+                x: globalPoint.x - boardFrame.minX,
+                y: globalPoint.y - boardFrame.minY
+            )
         }
 
         private func rotateClockwise() {
