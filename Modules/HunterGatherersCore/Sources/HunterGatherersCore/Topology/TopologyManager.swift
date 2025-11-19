@@ -97,7 +97,8 @@ public actor TopologyManager {
             type: connection.featureType,
             memberTiles: [tile.instance.coordinate],
             openConnectors: openConnectors,
-            hasMenhir: tile.definition.assets.menhir && connection.featureType == .forest
+            hasMenhir: tile.definition.assets.menhir && connection.featureType == .forest,
+            lakeCount: tile.definition.hasLake && connection.featureType == .riverSystem ? 1 : 0
         )
 
         parents[identifier] = identifier
@@ -169,6 +170,7 @@ private struct FeatureAccumulator: Sendable {
     var mushrooms: Int
     var animals: [AnimalType]
     var hasMenhir: Bool
+    var lakeCount: Int
 
     init(
         id: FeatureID,
@@ -179,7 +181,8 @@ private struct FeatureAccumulator: Sendable {
         fish: Int = 0,
         mushrooms: Int = 0,
         animals: [AnimalType] = [],
-        hasMenhir: Bool = false
+        hasMenhir: Bool = false,
+        lakeCount: Int = 0
     ) {
         self.id = id
         self.type = type
@@ -190,6 +193,7 @@ private struct FeatureAccumulator: Sendable {
         self.mushrooms = mushrooms
         self.animals = animals
         self.hasMenhir = hasMenhir
+        self.lakeCount = lakeCount
     }
 
     mutating func merge(with other: FeatureAccumulator) {
@@ -201,6 +205,7 @@ private struct FeatureAccumulator: Sendable {
         mushrooms += other.mushrooms
         animals.append(contentsOf: other.animals)
         hasMenhir = hasMenhir || other.hasMenhir
+        lakeCount += other.lakeCount
     }
 
     func asFeature() -> Feature {
@@ -213,7 +218,8 @@ private struct FeatureAccumulator: Sendable {
             fish: fish,
             mushrooms: mushrooms,
             animals: animals,
-            hasMenhir: hasMenhir
+            hasMenhir: hasMenhir,
+            lakeCount: lakeCount
         )
     }
 }

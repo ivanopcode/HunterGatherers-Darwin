@@ -15,6 +15,7 @@ public struct Feature: Codable, Sendable {
     public var mushrooms: Int
     public var animals: [AnimalType]
     public var hasMenhir: Bool
+    public var lakeCount: Int
 
     public init(
         id: FeatureID,
@@ -25,7 +26,8 @@ public struct Feature: Codable, Sendable {
         fish: Int = 0,
         mushrooms: Int = 0,
         animals: [AnimalType] = [],
-        hasMenhir: Bool = false
+        hasMenhir: Bool = false,
+        lakeCount: Int = 0
     ) {
         self.id = id
         self.type = type
@@ -36,5 +38,6 @@ public struct Feature: Codable, Sendable {
         self.mushrooms = mushrooms
         self.animals = animals
         self.hasMenhir = hasMenhir
+        self.lakeCount = lakeCount
     }
 }
