@@ -71,6 +71,9 @@
     "local-swiftui-reluxrouter" : {
       "path" : ".packages\/swiftui-reluxrouter\/"
     },
+    "local-huntergatherers-core" : {
+      "path" : "Modules/HunterGatherersCore"
+    },
     "remote-darwin-logger" : {
       "url" : "git@github.com:ivalx1s\/darwin-logger.git",
       "version" : "1.1.0"
@@ -356,6 +359,10 @@
         {
           "package" : "remote-hapticshelper-ios",
           "product" : "HapticsHelper"
+        },
+        {
+          "package" : "local-huntergatherers-core",
+          "product" : "HunterGatherersCore"
         }
       ],
       "deploymentTarget" : "17.0",

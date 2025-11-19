@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://huntergatherers.app/schemas/tile_db.schema.json",
+  "title": "Carcassonne Hunters & Gatherers Tile Database",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tiles"],
+  "properties": {
+    "tiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tile" }
+    }
+  },
+  "$defs": {
+    "tile": {
+      "type": "object",
+      "required": [
+        "id",
+        "deck",
+        "edges",
+        "connections",
+        "assets"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "comment": {"type": "string"},
+        "id": {"type": "string"},
+        "deck": {"$ref": "#/$defs/deck"},
+        "edges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["N","E","S","W"],
+          "properties": {
+            "N": {"$ref": "#/$defs/terrain"},
+            "E": {"$ref": "#/$defs/terrain"},
+            "S": {"$ref": "#/$defs/terrain"},
+            "W": {"$ref": "#/$defs/terrain"}
+          }
+        },
+        "connections": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/connection" }
+        },
+        "has_lake": {"type": "boolean", "default": false},
+        "assets": { "$ref": "#/$defs/assets" },
+        "special": { "$ref": "#/$defs/specialLogic" },
+        "visual_anchors": { "$ref": "#/$defs/visualAnchors" }
+      }
+    },
+    "deck": {
+      "type": "string",
+      "enum": ["START","REGULAR","MENHIR"]
+    },
+    "terrain": {
+      "type": "string",
+      "enum": ["GRASS","FOREST","RIVER"]
+    },
+    "featureType": {
+      "type": "string",
+      "enum": ["FOREST","RIVER_SEGMENT","RIVER_SYSTEM","GRASSLAND"]
+    },
+    "anchorType": {
+      "type": "string",
+      "enum": ["FOREST","RIVER","RIVER_SEGMENT","RIVER_SYSTEM","GRASS"]
+    },
+    "animal": {
+      "type": "string",
+      "enum": ["MAMMOTH","AUROCHS","DEER","TIGER"]
+    },
+    "specialLogic": {
+      "type": "string",
+      "enum": [
+        "NONE",
+        "LOGBOAT",
+        "HUNTING_TRAP",
+        "SHAMAN",
+        "WILDFIRE",
+        "PIT_TRAP",
+        "RAFT",
+        "MUSHROOMS"
+      ]
+    },
+    "connectionEndpoint": {
+      "type": "string",
+      "enum": ["N","E","S","W","CENTER"]
+    },
+    "connection": {
+      "type": "object",
+      "required": ["id","from","to","type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "integer", "minimum": 0},
+        "from": {"$ref": "#/$defs/connectionEndpoint"},
+        "to": {"$ref": "#/$defs/connectionEndpoint"},
+        "type": {"$ref": "#/$defs/featureType"}
+      }
+    },
+    "assets": {
+      "type": "object",
+      "required": ["fish","animals","mushrooms","menhir"],
+      "additionalProperties": false,
+      "properties": {
+        "fish": {"type": "integer", "minimum": 0},
+        "animals": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/animal"}
+        },
+        "mushrooms": {"type": "integer", "minimum": 0},
+        "menhir": {"type": "boolean"}
+      }
+    },
+    "visualAnchors": {
+      "type": "object",
+      "required": ["features"],
+      "additionalProperties": false,
+      "properties": {
+        "features": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/visualAnchor" }
+        }
+      }
+    },
+    "visualAnchor": {
+      "type": "object",
+      "required": ["connection_id","type","x","y"],
+      "additionalProperties": false,
+      "properties": {
+        "connection_id": {"type": "integer", "minimum": 0},
+        "type": {"$ref": "#/$defs/anchorType"},
+        "x": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+        "y": {"type": "number", "minimum": 0.0, "maximum": 1.0}
+      }
+    }
+  }
+}

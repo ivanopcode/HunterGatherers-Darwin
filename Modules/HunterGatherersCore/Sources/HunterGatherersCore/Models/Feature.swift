@@ -1,0 +1,40 @@
+import Foundation
+
+public struct FeatureID: Hashable, Codable, Sendable {
+    public let rawValue: Int
+    public init(_ rawValue: Int) { self.rawValue = rawValue }
+}
+
+public struct Feature: Codable, Sendable {
+    public let id: FeatureID
+    public let type: FeatureType
+    public var memberTiles: [Coordinate]
+    public var openConnectors: Int
+    public var occupants: [PieceOccupant]
+    public var fish: Int
+    public var mushrooms: Int
+    public var animals: [AnimalType]
+    public var hasMenhir: Bool
+
+    public init(
+        id: FeatureID,
+        type: FeatureType,
+        memberTiles: [Coordinate] = [],
+        openConnectors: Int = 0,
+        occupants: [PieceOccupant] = [],
+        fish: Int = 0,
+        mushrooms: Int = 0,
+        animals: [AnimalType] = [],
+        hasMenhir: Bool = false
+    ) {
+        self.id = id
+        self.type = type
+        self.memberTiles = memberTiles
+        self.openConnectors = openConnectors
+        self.occupants = occupants
+        self.fish = fish
+        self.mushrooms = mushrooms
+        self.animals = animals
+        self.hasMenhir = hasMenhir
+    }
+}
