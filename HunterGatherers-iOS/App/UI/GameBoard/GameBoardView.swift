@@ -166,12 +166,11 @@ extension UI.GameBoard {
 
         private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, pointer: CGPoint, canvasSize: CGSize) -> some SwiftUI.View {
             let center = point(for: coordinate, in: canvasSize, origin: boardOrigin(for: canvasSize))
-            let rect = CGRect(x: center.x - (tileSize * zoom) / 2,
-                              y: center.y - (tileSize * zoom) / 2,
-                              width: tileSize * zoom,
-                              height: tileSize * zoom)
-            return Path(rect)
-                .strokeBorder(placementIsValid ? Color.green : Color.red, lineWidth: 3)
+            let size = tileSize * zoom
+            return Rectangle()
+                .stroke(placementIsValid ? Color.green : Color.red, lineWidth: 3)
+                .frame(width: size, height: size)
+                .position(center)
         }
 
         private func draw(
