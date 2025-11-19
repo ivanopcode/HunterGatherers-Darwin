@@ -30,6 +30,17 @@ public enum Direction: String, CaseIterable, Codable, Sendable {
     }
 }
 
+extension Direction: CodingKey {
+    public init?(stringValue: String) {
+        self.init(rawValue: stringValue)
+    }
+
+    public var stringValue: String { rawValue }
+
+    public init?(intValue: Int) { return nil }
+    public var intValue: Int? { nil }
+}
+
 public enum Rotation: Int, CaseIterable, Codable, Sendable {
     case degrees0 = 0
     case degrees90 = 1

@@ -37,7 +37,15 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(ID.self, forKey: .id)
         self.deck = try container.decode(TileDeck.self, forKey: .deck)
-        self.edges = try container.decode(EdgeMap.self, forKey: .edges)
+        let rawEdges = try container.decode([String: TerrainType].self, forKey: .edges)
+        var mappedEdges: EdgeMap = [:]
+        for (key, terrain) in rawEdges {
+            guard let direction = Direction(rawValue: key) else {
+                continue
+            }
+            mappedEdges[direction] = terrain
+        }
+        self.edges = mappedEdges
         self.connections = try container.decode([TileConnection].self, forKey: .connections)
         self.hasLake = try container.decodeIfPresent(Bool.self, forKey: .hasLake) ?? false
         self.assets = try container.decode(TileAssets.self, forKey: .assets)
