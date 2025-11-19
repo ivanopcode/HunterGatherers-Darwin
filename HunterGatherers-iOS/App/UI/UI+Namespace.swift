@@ -1,1 +1,3 @@
-enum UI {}
+enum UI {
+    enum GameBoard {}
+}

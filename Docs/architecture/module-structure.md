@@ -4,11 +4,11 @@ _Date: 2025-11-19_
 
 ## Current Repository Layout
 - `HunterGatherers-iOS/App`: SwiftUI application target (entry point, IoC registry, configs).
-- `HunterGatherers-iOS/App/UI`: Placeholder navigation utilities; no feature modules yet.
+- `HunterGatherers-iOS/App/UI`: Navigation utilities plus new `GameBoard` skeleton (hybrid Relux state + Canvas renderer).
 - `HunterGatherers-iOS/App/ModulesSeams`: Module seams to connect modules with adapters.
 - `HunterGatherers-iOS/Tests`: Empty placeholder suite.
 - `HunterGatherers-iOS/App Extensions`: Empty notification/share/widget shells.
-- `Modules/HunterGatherersCore`: First reusable SPM package (engine models/services).
+- `Modules/HunterGatherersCore`: Reusable package hosting engine models/services and the Relux-based `HunterGatherersGameLoop` target.
 - `Specs/`: Holds `tile_db.schema.json` (JSON schema for tiles); data file still pending.
 
 ## Target Layout (from implementation plan)
@@ -32,12 +32,12 @@ Docs/
 - Application-facing seams stay under `HunterGatherers-iOS/App/ModulesSeams` when bridging external dependencies.
 
 ## Gap Analysis
-1. **Core/Engine Modules** – baseline package now exists, but content is limited to models/services; logic, reducers, and sagas still pending.
-2. **UI Shared Modules** – not started; need `Modules/HunterGatherersUI` for shared view state/rendering utilities.
-3. **Specs** – schema is in place, but actual `tile_db.json` + validation tooling still missing.
-4. **Documentation** – this file now captures structure plus naming rules; keep updating as new modules land.
+1. **Core/Engine Modules** – core models, scoring, topology, and the turn saga now live in `HunterGatherersCore`; remaining work includes meeple actions, menhir bonuses, and end-game scoring.
+2. **UI Layer** – Skeleton `GameBoard` view/state renders board snapshots, but needs production assets, gesture polish, and HUD wiring for real gameplay.
+3. **Specs/Data** – schema exists, but the actual `tile_db.json` plus a loader/validator service remain outstanding.
+4. **Documentation** – continue updating as UI modules and data loaders mature.
 
 ## Next Actions
-1. Flesh out `Modules/HunterGatherersCore` with placement/topology logic and unit tests (Milestone A continuation).
+1. Expand the game loop with meeple placement, scoring cleanup, and final scoring flows.
 2. Provide `Specs/tile_db.json` plus CI validation wired into Core's loader service.
-3. Introduce `Modules/HunterGatherersUI` and update IoC once Core exposes states/sagas.
+3. Evolve the `GameBoard` UI into production mode (asset renderer, real tile data, interaction affordances) and extract reusable components into a `HunterGatherersUI` package.

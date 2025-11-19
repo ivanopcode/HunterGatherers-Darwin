@@ -1,0 +1,62 @@
+import Foundation
+import Relux
+import HunterGatherersCore
+import HunterGatherersGameLoop
+
+extension UI.GameBoard {
+    @MainActor
+    final class State: Relux.HybridState, ObservableObject {
+        @Published var tiles: [Coordinate: BoardTile] = [:]
+        @Published var phase: GamePhase = .setup
+        @Published var deckState: DeckState = .init()
+        @Published var currentTile: TileDefinition?
+        @Published var players: [Player] = []
+        @Published var activePlayerIndex: Int = 0
+
+        func reduce(with action: any Relux.Action) async {
+            switch action as? GameAction {
+            case let .setPhase(newPhase):
+                phase = newPhase
+            case let .setDeckState(state):
+                deckState = state
+            case let .setCurrentTile(tile):
+                currentTile = tile
+            case let .setPlayers(players):
+                self.players = players
+            case let .setActivePlayerIndex(index):
+                activePlayerIndex = index
+            case let .updateBoard(board):
+                tiles = board.tilesMap
+            case let .applyScore(player, delta):
+                guard let idx = players.firstIndex(where: { $0.id == player }) else { break }
+                var updated = players
+                var playerModel = updated[idx]
+                playerModel.score += delta
+                updated[idx] = playerModel
+                players = updated
+            default:
+                break
+            }
+        }
+
+        func cleanup() async {
+            tiles = [:]
+            phase = .setup
+            deckState = .init()
+            currentTile = nil
+            players = []
+            activePlayerIndex = 0
+        }
+    }
+}
+
+extension UI.GameBoard {
+    struct Module: Relux.Module {
+        let states: [any Relux.AnyState]
+        let sagas: [any Relux.Saga] = []
+
+        init() {
+            self.states = [State()]
+        }
+    }
+}

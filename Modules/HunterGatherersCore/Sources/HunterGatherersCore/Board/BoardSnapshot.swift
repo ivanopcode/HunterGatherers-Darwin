@@ -51,4 +51,8 @@ public struct BoardSnapshot: Sendable {
         }
         return result
     }
+
+    public var tilesMap: [Coordinate: BoardTile] {
+        tiles
+    }
 }

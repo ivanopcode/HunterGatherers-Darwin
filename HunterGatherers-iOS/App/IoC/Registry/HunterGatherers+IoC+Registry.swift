@@ -4,8 +4,9 @@ import Relux
 import ReluxRouter
 import Logger
 import SwiftUI
-//import SwiftUIPlus
 import FoundationPlus
+import HunterGatherersCore
+import HunterGatherersGameLoop
 
 
 extension HunterGatherers {
@@ -22,6 +23,8 @@ extension HunterGatherers {
             registerLogger()
             
             registerNavigationModule()
+            registerGameBoardModule()
+            registerGameLoopModule()
             registerRelux()
         }
         
@@ -69,7 +72,11 @@ internal extension HunterGatherers.Registry {
             rootSaga: .init()
         )
         .register { @MainActor in
-            await resolveAsync(HunterGatherers.Navigation.Module.self)
+            [
+                resolve(HunterGatherers.Navigation.Module.self),
+                resolve(UI.GameBoard.Module.self),
+                resolve(GameLoopModule.self)
+            ]
         }
     }
 }
@@ -106,6 +113,20 @@ private extension HunterGatherers.Registry {
     static func registerNavigationModule() {
         ioc.register(HunterGatherers.Navigation.Module.self, lifecycle: .container) {
             HunterGatherers.Navigation.Module()
+        }
+    }
+
+    @MainActor
+    static func registerGameLoopModule() {
+        ioc.register(GameLoopModule.self, lifecycle: .container) {
+            GameLoopModule()
+        }
+    }
+
+    @MainActor
+    static func registerGameBoardModule() {
+        ioc.register(UI.GameBoard.Module.self, lifecycle: .container) {
+            UI.GameBoard.Module()
         }
     }
 }

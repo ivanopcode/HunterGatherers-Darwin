@@ -363,6 +363,10 @@
         {
           "package" : "local-huntergatherers-core",
           "product" : "HunterGatherersCore"
+        },
+        {
+          "package" : "local-huntergatherers-core",
+          "product" : "HunterGatherersGameLoop"
         }
       ],
       "deploymentTarget" : "17.0",
