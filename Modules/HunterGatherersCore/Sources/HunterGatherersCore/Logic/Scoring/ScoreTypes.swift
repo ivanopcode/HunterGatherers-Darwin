@@ -35,6 +35,20 @@ public struct FeatureScoreOutcome: Sendable {
     }
 }
 
+public struct ScoreEvent: Sendable {
+    public let featureID: FeatureID
+    public let featureType: FeatureType
+    public let totalPoints: Int
+    public let winners: [PlayerColor]
+
+    public init(featureID: FeatureID, featureType: FeatureType, totalPoints: Int, winners: [PlayerColor]) {
+        self.featureID = featureID
+        self.featureType = featureType
+        self.totalPoints = totalPoints
+        self.winners = winners
+    }
+}
+
 public struct MenhirScoreResult: Equatable, Sendable {
     public let points: Int
 

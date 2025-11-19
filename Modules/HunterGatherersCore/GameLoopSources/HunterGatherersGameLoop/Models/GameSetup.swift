@@ -51,9 +51,11 @@ public struct HutPlacementRequest: Sendable {
 public struct DeckState: Equatable, Sendable {
     public var regularDeckCount: Int
     public var menhirDeckCount: Int
+    public var isBonusTurn: Bool
 
-    public init(regularDeckCount: Int = 0, menhirDeckCount: Int = 0) {
+    public init(regularDeckCount: Int = 0, menhirDeckCount: Int = 0, isBonusTurn: Bool = false) {
         self.regularDeckCount = regularDeckCount
         self.menhirDeckCount = menhirDeckCount
+        self.isBonusTurn = isBonusTurn
     }
 }

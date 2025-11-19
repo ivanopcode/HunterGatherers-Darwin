@@ -41,6 +41,8 @@ public actor GameState: Relux.BusinessState {
             self.draftRotation = rotation
         case .setPlacementMessage:
             break
+        case .didScoreFeature:
+            break
         case let .setMeepleOptions(options):
             self.meepleOptions = options
         case let .setMeepleHighlights(highlights):

@@ -15,6 +15,8 @@ public actor GameLoopSaga: Relux.Saga {
     private var pendingClosedFeatures: [Feature] = []
     private var currentMeepleOptions: MeeplePlacementOptions?
     private var lastPlacedTile: BoardTile?
+    private var isBonusTurn: Bool = false
+    private var menhirBonusPending: Bool = false
 
     private let placementValidator: PlacementValidator
     private let topologyManager: TopologyManager
@@ -61,6 +63,8 @@ public actor GameLoopSaga: Relux.Saga {
         pendingClosedFeatures.removeAll()
         currentMeepleOptions = nil
         lastPlacedTile = nil
+        isBonusTurn = false
+        menhirBonusPending = false
         definitions = Dictionary(uniqueKeysWithValues: setup.tileDefinitions.map { ($0.id, $0) })
         deck = setup.decks
         activePlayerIndex = 0
@@ -85,10 +89,7 @@ public actor GameLoopSaga: Relux.Saga {
             }
         }
 
-        let initialDeckState = DeckState(
-            regularDeckCount: deck.regularDeck.count,
-            menhirDeckCount: deck.menhirDeck.count
-        )
+        let initialDeckState = currentDeckState()
         let activeIndex = activePlayerIndex
         await actions {
             GameAction.setPlayers(setup.players)
@@ -102,18 +103,12 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func drawNextTile() async {
         guard let tile = popNextTile() else {
-            await actions {
-                GameAction.setCurrentTile(nil)
-                GameAction.setPhase(.finalScoring)
-            }
+            await startFinalScoring()
             return
         }
         currentTile = tile
         currentRotation = .degrees0
-        let deckState = DeckState(
-            regularDeckCount: deck.regularDeck.count,
-            menhirDeckCount: deck.menhirDeck.count
-        )
+        let deckState = currentDeckState()
         await actions {
             GameAction.setCurrentTile(tile)
             GameAction.setDeckState(deckState)
@@ -185,21 +180,42 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func advanceTurn() async {
-        activePlayerIndex = (activePlayerIndex + 1) % playerCount
+        if isBonusTurn {
+            isBonusTurn = false
+        } else {
+            activePlayerIndex = (activePlayerIndex + 1) % playerCount
+        }
         let index = activePlayerIndex
         lastPlacedTile = nil
         currentMeepleOptions = nil
+        let deckState = currentDeckState()
         await actions {
             GameAction.setActivePlayerIndex(index)
             GameAction.setPhase(.draft)
+            GameAction.setDeckState(deckState)
         }
         await drawNextTile()
     }
 
     private func popNextTile() -> TileDefinition? {
+        if menhirBonusPending {
+            menhirBonusPending = false
+            if !deck.menhirDeck.isEmpty {
+                let menhirID = deck.menhirDeck.removeFirst()
+                return definitions[menhirID]
+            }
+        }
         guard !deck.regularDeck.isEmpty else { return nil }
         let nextID = deck.regularDeck.removeFirst()
         return definitions[nextID]
+    }
+
+    private func currentDeckState() -> DeckState {
+        DeckState(
+            regularDeckCount: deck.regularDeck.count,
+            menhirDeckCount: deck.menhirDeck.count,
+            isBonusTurn: isBonusTurn
+        )
     }
 
     private func prepareMeeplePhase(tile: BoardTile, topology: TopologySnapshot) async {
@@ -253,8 +269,19 @@ public actor GameLoopSaga: Relux.Saga {
                     GameAction.applyScore(player: assignment.player, delta: assignment.points)
                 }
             }
+            let event = ScoreEvent(
+                featureID: outcome.featureID,
+                featureType: outcome.featureType,
+                totalPoints: outcome.totalPoints,
+                winners: outcome.winners
+            )
+            await actions {
+                GameAction.didScoreFeature(event)
+                GameActionLog("Scored \(outcome.totalPoints) on \(outcome.featureType) for \(outcome.winners.map { $0.rawValue }.joined(separator: ", "))")
+            }
         }
 
+        let menhirTriggered = pendingClosedFeatures.contains { $0.type == .forest && $0.hasMenhir }
         pendingClosedFeatures.removeAll()
 
         if !scoredNow.isEmpty {
@@ -264,6 +291,8 @@ public actor GameLoopSaga: Relux.Saga {
                 GameAction.markFeaturesScored(scoredBatch)
             }
         }
+
+        await handleMenhirBonus(triggered: menhirTriggered)
     }
 
     private func placeMeeple(_ request: MeeplePlacementRequest) async {
@@ -357,6 +386,27 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPlayers(updatedPlayers)
             GameAction.updateTopology(snapshot)
             GameAction.setMeepleOptions(updatedOptions)
+        }
+    }
+
+    private func handleMenhirBonus(triggered: Bool) async {
+        guard triggered, !isBonusTurn, !deck.menhirDeck.isEmpty else { return }
+        isBonusTurn = true
+        menhirBonusPending = true
+        let deckState = currentDeckState()
+        await actions {
+            GameAction.setDeckState(deckState)
+            GameAction.setPlacementMessage("Bonus turn! Draw a Menhir tile.")
+        }
+    }
+
+    private func startFinalScoring() async {
+        await scorePendingFeatures()
+        let deckState = currentDeckState()
+        await actions {
+            GameAction.setCurrentTile(nil)
+            GameAction.setDeckState(deckState)
+            GameAction.setPhase(.finalScoring)
         }
     }
 

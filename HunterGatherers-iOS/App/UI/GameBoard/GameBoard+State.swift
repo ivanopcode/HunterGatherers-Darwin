@@ -15,8 +15,13 @@ extension UI.GameBoard {
         @Published var placementMessage: String?
         @Published var meepleOptions: MeeplePlacementOptions?
         @Published var meepleHighlights: MeepleHighlights = .empty
+        @Published var topology: TopologySnapshot?
+        @Published var lastScoreEvent: ScoreEvent?
+        @Published var scoreDeltas: [PlayerColor: Int] = [:]
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
+
+        private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
 
         func reduce(with action: any Relux.Action) async {
             switch action as? GameAction {
@@ -34,6 +39,8 @@ extension UI.GameBoard {
                 meepleOptions = options
             case let .setMeepleHighlights(highlights):
                 meepleHighlights = highlights
+            case let .updateTopology(snapshot):
+                topology = snapshot
             case let .setPlayers(players):
                 self.players = players
             case let .setActivePlayerIndex(index):
@@ -41,6 +48,8 @@ extension UI.GameBoard {
             case let .updateBoard(board):
                 boardSnapshot = board
                 tiles = board.tilesMap
+            case let .didScoreFeature(event):
+                lastScoreEvent = event
             case let .applyScore(player, delta):
                 guard let idx = players.firstIndex(where: { $0.id == player }) else { break }
                 var snapshot = players
@@ -48,6 +57,7 @@ extension UI.GameBoard {
                 model.score += delta
                 snapshot[idx] = model
                 players = snapshot
+                registerDelta(delta, for: player)
             default:
                 break
             }
@@ -63,8 +73,26 @@ extension UI.GameBoard {
             placementMessage = nil
             meepleOptions = nil
             meepleHighlights = .empty
+            topology = nil
+            lastScoreEvent = nil
+            scoreDeltas = [:]
+            deltaTasks.values.forEach { $0.cancel() }
+            deltaTasks.removeAll()
             players = []
             activePlayerIndex = 0
+        }
+
+        private func registerDelta(_ delta: Int, for player: PlayerColor) {
+            scoreDeltas[player, default: 0] += delta
+            deltaTasks[player]?.cancel()
+            deltaTasks[player] = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await MainActor.run {
+                    self?.scoreDeltas[player] = nil
+                    self?.deltaTasks[player]?.cancel()
+                    self?.deltaTasks[player] = nil
+                }
+            }
         }
     }
 }

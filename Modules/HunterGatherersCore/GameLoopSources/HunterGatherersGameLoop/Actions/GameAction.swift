@@ -12,6 +12,7 @@ public enum GameAction: Relux.Action {
     case setPlacementMessage(String?)
     case setMeepleOptions(MeeplePlacementOptions?)
     case setMeepleHighlights(MeepleHighlights)
+    case didScoreFeature(ScoreEvent)
     case updateBoard(BoardSnapshot)
     case updateTopology(TopologySnapshot)
     case markFeaturesScored(Set<FeatureID>)

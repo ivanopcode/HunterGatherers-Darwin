@@ -41,12 +41,8 @@ extension UI.GameBoard {
                                      canvasSize: size)
                     }
 
-                    infoPanel
+                    scoreboardPanel
                         .padding()
-
-                    deckPanel
-                        .padding()
-                        .offset(y: 120)
 
                     currentTilePreview
                         .padding()
@@ -65,6 +61,10 @@ extension UI.GameBoard {
                     meepleActionPanel
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+
+                    finalScoringBanner
+                        .padding(.top)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
                 .onAppear {
                     boardSize = proxy.size
@@ -103,6 +103,8 @@ extension UI.GameBoard {
             let highlights = state.meepleHighlights
             return highlights.anchors.isEmpty ? nil : highlights
         }
+
+        private var topologySnapshot: TopologySnapshot? { state.topology }
 
         private var panGesture: some Gesture {
             DragGesture()
@@ -375,6 +377,7 @@ extension UI.GameBoard {
             //  - white dots = visual anchor coordinates
             drawConnections(for: tile, in: rect, context: &context)
             drawVisualAnchors(for: tile, in: rect, context: &context)
+            drawMeepleOccupants(for: tile, in: rect, topology: topologySnapshot, context: &context)
         }
 
         private func edgeRect(for direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
@@ -493,6 +496,49 @@ extension UI.GameBoard {
             }
         }
 
+        private func drawMeepleOccupants(for tile: BoardTile, in rect: CGRect, topology: TopologySnapshot?, context: inout GraphicsContext) {
+            guard let topology,
+                  let connectionMap = topology.tileFeatures[tile.instance.coordinate]
+            else { return }
+
+            let anchorLookup = Dictionary(uniqueKeysWithValues: tile.definition.visualAnchors?.features.map { ($0.connectionID, $0) } ?? [])
+            var renderedFeatures: Set<FeatureID> = []
+
+            for connection in tile.definition.connections {
+                guard let featureID = connectionMap[connection.id],
+                      !renderedFeatures.contains(featureID),
+                      let feature = topology.features[featureID],
+                      !feature.occupants.isEmpty
+                else { continue }
+
+                renderedFeatures.insert(featureID)
+                let anchor = anchorLookup[connection.id] ?? fallbackVisualAnchor(for: connection)
+                let basePoint = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+
+                draw(occupants: feature.occupants, at: basePoint, in: &context)
+            }
+        }
+
+        private func draw(occupants: [PieceOccupant], at point: CGPoint, in context: inout GraphicsContext) {
+            let total = max(1, occupants.count)
+            for (index, occupant) in occupants.enumerated() {
+                let offsetX = CGFloat(index - total / 2) * 14
+                let position = CGPoint(x: point.x + offsetX, y: point.y)
+                let rect = CGRect(x: position.x - 8, y: position.y - 8, width: 16, height: 16)
+
+                var circle = Path()
+                circle.addEllipse(in: rect)
+                context.fill(circle, with: .color(occupant.player.tint))
+                context.stroke(circle, with: .color(.black.opacity(0.5)), lineWidth: 1)
+
+                let symbol = symbol(for: occupant.piece)
+                let text = Text(symbol)
+                    .font(.system(size: 8))
+                    .foregroundStyle(Color.black)
+                context.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
+            }
+        }
+
         private func anchorPoint(for endpoint: ConnectionEndpoint, in rect: CGRect, rotation: Rotation) -> CGPoint {
             let rotated = endpoint.rotated(by: rotation)
             switch rotated {
@@ -525,6 +571,39 @@ extension UI.GameBoard {
             return CGPoint(x: rotated.x + pivot.x, y: rotated.y + pivot.y)
         }
 
+        private func rotatedAnchorPoint(for anchor: VisualAnchor, in rect: CGRect, rotation: Rotation) -> CGPoint {
+            var point = CGPoint(
+                x: rect.minX + CGFloat(anchor.x) * rect.width,
+                y: rect.minY + CGFloat(anchor.y) * rect.height
+            )
+            point = rotate(point, around: rect.center, rotation: rotation)
+            return point
+        }
+
+        private func fallbackVisualAnchor(for connection: TileConnection) -> VisualAnchor {
+            let direction = connection.from.direction ?? connection.to.direction
+            let coords: (Double, Double)
+            switch direction {
+            case .north: coords = (0.5, 0.1)
+            case .south: coords = (0.5, 0.9)
+            case .east: coords = (0.9, 0.5)
+            case .west: coords = (0.1, 0.5)
+            case .center, .none: coords = (0.5, 0.5)
+            }
+            return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: coords.0, y: coords.1)
+        }
+
+        private func symbol(for piece: Piece) -> String {
+            switch piece {
+            case .hut: return "▲"
+            case let .tribeMember(pose):
+                switch pose {
+                case .standing: return "S"
+                case .lying: return "H"
+                }
+            }
+        }
+
         private func rotateClockwise() {
             let next = draftRotation.rotatedClockwise
             performAsync {
@@ -539,24 +618,27 @@ extension UI.GameBoard {
             }
         }
 
-        private var infoPanel: some SwiftUI.View {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Phase: \(state.phase.label)")
-                    .font(.headline)
-                    .foregroundStyle(Color.white)
-                Text("Current tile: \(state.currentTile?.id ?? "–")")
-                    .foregroundStyle(Color.white.opacity(0.8))
+        private var scoreboardPanel: some SwiftUI.View {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Phase: \(state.phase.label)")
+                        .font(.caption)
+                        .foregroundStyle(Color.white.opacity(0.8))
+                    Text("Current tile: \(state.currentTile?.id ?? "–")")
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.7))
+                }
+
+                ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
+                    scoreboardRow(for: entry.element, index: entry.offset)
+                }
+
                 Divider().background(Color.white.opacity(0.2))
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(entry.element.id.tint)
-                                .frame(width: 10, height: 10)
-                            Text("\(entry.element.id.displayName): \(entry.element.score)")
-                                .foregroundColor(entry.offset == state.activePlayerIndex ? .white : .gray)
-                        }
-                    }
+
+                deckStacks
+
+                if let scoreEvent = state.lastScoreEvent {
+                    lastScoreEventView(scoreEvent)
                 }
             }
             .padding(12)
@@ -564,28 +646,110 @@ extension UI.GameBoard {
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
 
-        private var deckPanel: some SwiftUI.View {
-            HStack(spacing: 16) {
+        private var deckStacks: some SwiftUI.View {
+            HStack(spacing: 12) {
+                deckCard(
+                    title: "Regular",
+                    icon: "square.stack.3d.down.right",
+                    count: state.deckState.regularDeckCount,
+                    isActive: true
+                )
+                deckCard(
+                    title: "Menhir",
+                    icon: "triangle",
+                    count: state.deckState.menhirDeckCount,
+                    isActive: state.deckState.isBonusTurn
+                )
+            }
+        }
+
+        private func deckCard(title: String, icon: String, count: Int, isActive: Bool) -> some SwiftUI.View {
+            VStack(spacing: 4) {
+                Label(title, systemImage: icon)
+                    .font(.caption)
+                    .foregroundColor(isActive ? .white : .gray)
+                Text("\(count)")
+                    .font(.title2.bold())
+                    .foregroundColor(isActive ? .white : .gray)
+            }
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(isActive ? Color.blue.opacity(0.35) : Color.gray.opacity(0.3))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(Color.white.opacity(isActive ? 0.4 : 0.1), lineWidth: 1)
+            )
+        }
+
+        private func lastScoreEventView(_ event: ScoreEvent) -> some SwiftUI.View {
+            let winners = event.winners.map { $0.displayName }.joined(separator: ", ")
+            return HStack {
+                Image(systemName: "flag.checkered")
                 VStack(alignment: .leading) {
-                    Text("Regular deck")
+                    Text("Scored \(event.totalPoints) on \(event.featureType.displayName)")
+                    Text(winners.isEmpty ? "No winners" : winners)
                         .font(.caption)
-                        .foregroundColor(.gray)
-                    Text("\(state.deckState.regularDeckCount)")
-                        .font(.headline)
-                        .foregroundColor(.white)
+                        .foregroundColor(.white.opacity(0.8))
                 }
-                VStack(alignment: .leading) {
-                    Text("Menhir deck")
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                    Text("\(state.deckState.menhirDeckCount)")
-                        .font(.headline)
+                Spacer()
+            }
+            .font(.caption)
+            .padding(8)
+            .background(Color.black.opacity(0.3))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+
+        private var maxScoreValue: Double {
+            max(1, Double(state.players.map { $0.score }.max() ?? 1))
+        }
+
+        private func scoreboardRow(for player: Player, index: Int) -> some SwiftUI.View {
+            let isActive = index == state.activePlayerIndex
+            let delta = state.scoreDeltas[player.id]
+            let maxScore = maxScoreValue
+
+            return VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(player.id.tint)
+                        .frame(width: 10, height: 10)
+                    Text(player.id.displayName)
                         .foregroundColor(.white)
+                        .fontWeight(isActive ? .bold : .regular)
+                    Spacer()
+                    Text("\(player.score)")
+                        .foregroundColor(.white)
+                        .fontWeight(.semibold)
+                    if let delta, delta != 0 {
+                        Text(delta > 0 ? "+\(delta)" : "\(delta)")
+                            .font(.caption)
+                            .foregroundColor(delta > 0 ? .green : .red)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                ProgressView(value: Double(player.score), total: Double(maxScore))
+                    .progressViewStyle(.linear)
+                    .tint(player.id.tint)
+            }
+            .padding(8)
+            .background(isActive ? Color.white.opacity(0.15) : Color.black.opacity(0.2))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+
+        private var finalScoringBanner: some SwiftUI.View {
+            Group {
+                if state.phase == .finalScoring {
+                    Text("Final scoring in progress")
+                        .font(.callout.bold())
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                        .background(Color.orange.opacity(0.9))
+                        .clipShape(Capsule())
+                        .shadow(radius: 8)
                 }
             }
-            .padding(10)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
         }
     }
 }
@@ -617,6 +781,17 @@ private extension GamePhase {
         case .scoring: return "Scoring"
         case .endTurn: return "End Turn"
         case .finalScoring: return "Final Scoring"
+        }
+    }
+}
+
+private extension FeatureType {
+    var displayName: String {
+        switch self {
+        case .forest: return "Forest"
+        case .grassland: return "Grassland"
+        case .riverSegment: return "River Segment"
+        case .riverSystem: return "River System"
         }
     }
 }
