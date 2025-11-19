@@ -34,9 +34,10 @@ extension UI.GameBoard {
                     .coordinateSpace(name: "boardSpace")
 
                     if let coordinate = dragCoordinate,
-                       let _ = state.currentTile,
+                       let tile = state.currentTile,
                        let size = optionalBoardSize {
-                        ghostOverlay(coordinate: coordinate,
+                        ghostOverlay(tile: tile,
+                                     coordinate: coordinate,
                                      canvasSize: size)
                     }
 
@@ -50,6 +51,10 @@ extension UI.GameBoard {
                     currentTilePreview
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+
+                    placementMessageBanner
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
                 .onAppear {
                     boardSize = proxy.size
@@ -117,11 +122,9 @@ extension UI.GameBoard {
                 }
                 .onEnded { value in
                     defer { resetDrag() }
-                    guard state.currentTile != nil,
-                          let point = convertToBoardSpace(value.location)
-                    else { return }
+                    guard let point = convertToBoardSpace(value.location) else { return }
                     updateGhost(for: point)
-                    guard placementIsValid, let coordinate = dragCoordinate else { return }
+                    guard let coordinate = dragCoordinate else { return }
                     performAsync {
                         GameEffect.placeTile(.init(coordinate: coordinate, rotation: draftRotation))
                     }
@@ -157,6 +160,24 @@ extension UI.GameBoard {
             }
         }
 
+        private var placementMessageBanner: some SwiftUI.View {
+            Group {
+                if let message = state.placementMessage {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Color.red.opacity(0.85))
+                        .clipShape(Capsule())
+                        .shadow(radius: 4, y: 2)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .animation(.easeInOut(duration: 0.2), value: state.placementMessage)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+
         private func previewTile(for definition: TileDefinition) -> some SwiftUI.View {
             GeometryReader { geo in
                 Canvas { context, _ in
@@ -172,13 +193,32 @@ extension UI.GameBoard {
             .frame(width: 80, height: 80)
         }
 
-        private func ghostOverlay(coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
-            let center = point(for: coordinate, in: canvasSize, origin: boardOrigin(for: canvasSize))
-            let size = tileSize * zoom
-            return Rectangle()
-                .stroke(placementIsValid ? Color.green : Color.red, lineWidth: 3)
-                .frame(width: size, height: size)
-                .position(center)
+        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
+            Canvas { context, size in
+                let origin = boardOrigin(for: size)
+                let center = point(for: coordinate, in: size, origin: origin)
+                let ghostTile = BoardTile(
+                    instance: TileInstance(definitionID: tile.id, coordinate: coordinate, rotation: draftRotation),
+                    definition: tile
+                )
+
+                var drawingContext = context
+                draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: tileSize * zoom)
+
+                let ghostSize = tileSize * zoom
+                let rect = CGRect(
+                    x: center.x - (ghostSize / 2),
+                    y: center.y - (ghostSize / 2),
+                    width: ghostSize,
+                    height: ghostSize
+                )
+                let overlayColor: Color = placementIsValid ? .white.opacity(0.2) : .red.opacity(0.35)
+                drawingContext.fill(Path(rect), with: .color(overlayColor))
+                let borderColor: Color = placementIsValid ? .green : .red
+                drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3)
+            }
+            .frame(width: canvasSize.width, height: canvasSize.height)
+            .allowsHitTesting(false)
         }
 
         private func draw(

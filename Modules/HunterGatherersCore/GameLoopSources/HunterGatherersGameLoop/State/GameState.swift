@@ -37,6 +37,8 @@ public actor GameState: Relux.BusinessState {
             self.currentTile = tile
         case let .setDraftRotation(rotation):
             self.draftRotation = rotation
+        case .setPlacementMessage:
+            break
         case let .updateBoard(board):
             self.board = board
         case let .updateTopology(snapshot):

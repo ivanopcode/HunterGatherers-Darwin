@@ -12,6 +12,7 @@ extension UI.GameBoard {
         @Published var deckState: DeckState = .init()
         @Published var currentTile: TileDefinition?
         @Published var draftRotation: Rotation = .degrees0
+        @Published var placementMessage: String?
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
 
@@ -25,6 +26,8 @@ extension UI.GameBoard {
                 currentTile = tile
             case let .setDraftRotation(rotation):
                 draftRotation = rotation
+            case let .setPlacementMessage(message):
+                placementMessage = message
             case let .setPlayers(players):
                 self.players = players
             case let .setActivePlayerIndex(index):
@@ -51,6 +54,7 @@ extension UI.GameBoard {
             deckState = .init()
             currentTile = nil
             draftRotation = .degrees0
+            placementMessage = nil
             players = []
             activePlayerIndex = 0
         }

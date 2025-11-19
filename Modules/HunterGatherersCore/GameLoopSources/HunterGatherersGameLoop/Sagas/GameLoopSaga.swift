@@ -100,6 +100,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setDeckState(deckState)
             GameAction.setPhase(.placement)
             GameAction.setDraftRotation(.degrees0)
+            GameAction.setPlacementMessage(nil)
         }
     }
 
@@ -113,7 +114,9 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func placeTile(_ request: TilePlacementRequest) async {
         guard let definition = currentTile else {
-            await actions { GameActionLog("No tile to place") }
+            await actions {
+                GameAction.setPlacementMessage("Draw a tile before placing.")
+            }
             return
         }
 
@@ -125,8 +128,10 @@ public actor GameLoopSaga: Relux.Saga {
         )
 
         guard validation.isValid else {
-            let errors = validation.errors
-            await actions { GameActionLog("Invalid placement: \(errors)") }
+            let text = placementMessage(for: validation.errors)
+            await actions {
+                GameAction.setPlacementMessage(text)
+            }
             return
         }
 
@@ -149,6 +154,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.updateTopology(topologySnapshot)
             GameAction.setCurrentTile(nil)
             GameAction.setDraftRotation(.degrees0)
+            GameAction.setPlacementMessage(nil)
         }
 
         let newlyClosed = topologySnapshot.features.values.filter { feature in
@@ -193,5 +199,38 @@ public actor GameLoopSaga: Relux.Saga {
         guard !deck.regularDeck.isEmpty else { return nil }
         let nextID = deck.regularDeck.removeFirst()
         return definitions[nextID]
+    }
+
+    private func placementMessage(for errors: [PlacementValidationError]) -> String {
+        guard !errors.isEmpty else { return "Invalid placement." }
+        if errors.count == 1, let first = errors.first {
+            return describe(first)
+        }
+        let descriptions = errors
+            .map(describe)
+        return descriptions.joined(separator: "\n")
+    }
+
+    private func describe(_ error: PlacementValidationError) -> String {
+        switch error {
+        case .tileAlreadyPlaced:
+            return "A tile already occupies that coordinate."
+        case .noAdjacentTile:
+            return "Placement must touch at least one existing tile."
+        case let .edgeMismatch(direction):
+            return "\(direction.displayName) edge doesn't match its neighbor."
+        }
+    }
+}
+
+private extension Direction {
+    var displayName: String {
+        switch self {
+        case .north: return "North"
+        case .east: return "East"
+        case .south: return "South"
+        case .west: return "West"
+        case .center: return "Center"
+        }
     }
 }
