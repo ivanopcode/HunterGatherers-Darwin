@@ -7,6 +7,7 @@ extension UI.GameBoard {
     @MainActor
     final class GameBoardState: Relux.HybridState, ObservableObject {
         @Published var tiles: [Coordinate: BoardTile] = [:]
+        @Published var boardSnapshot: BoardSnapshot = .init()
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
         @Published var currentTile: TileDefinition?
@@ -26,14 +27,15 @@ extension UI.GameBoard {
             case let .setActivePlayerIndex(index):
                 activePlayerIndex = index
             case let .updateBoard(board):
+                boardSnapshot = board
                 tiles = board.tilesMap
             case let .applyScore(player, delta):
                 guard let idx = players.firstIndex(where: { $0.id == player }) else { break }
-                var updated = players
-                var playerModel = updated[idx]
-                playerModel.score += delta
-                updated[idx] = playerModel
-                players = updated
+                var snapshot = players
+                var model = snapshot[idx]
+                model.score += delta
+                snapshot[idx] = model
+                players = snapshot
             default:
                 break
             }
@@ -41,6 +43,7 @@ extension UI.GameBoard {
 
         func cleanup() async {
             tiles = [:]
+            boardSnapshot = .init()
             phase = .setup
             deckState = .init()
             currentTile = nil

@@ -1,48 +1,73 @@
 import SwiftUI
+import Relux
 import HunterGatherersCore
+import HunterGatherersGameLoop
 
 extension UI.GameBoard {
     struct View: SwiftUI.View {
         @ObservedObject var state: GameBoardState
-        @State private var accumulatedOffset: CGSize = .zero
-        @State private var dragOffset: CGSize = .zero
-        @State private var zoom: CGFloat = 1.0
+        @State private var boardOffset: CGSize = .zero
+        @State private var boardDragOffset: CGSize = .zero
         @State private var baseZoom: CGFloat = 1.0
+        @State private var zoom: CGFloat = 1.0
+        @State private var boardSize: CGSize = .zero
+        @State private var tileRotation: Rotation = .degrees0
+        @State private var dragPosition: CGPoint?
+        @State private var dragCoordinate: Coordinate?
+        @State private var placementIsValid: Bool = false
 
         private let tileSize: CGFloat = 96
+        private let validator = PlacementValidator()
 
         var body: some SwiftUI.View {
-            GeometryReader { _ in
-                Canvas { context, size in
-                    let effectiveTileSize = tileSize * zoom
-                    let origin = CGPoint(
-                        x: (size.width / 2) + accumulatedOffset.width + dragOffset.width,
-                        y: (size.height / 2) + accumulatedOffset.height + dragOffset.height
-                    )
-
-                    for (coordinate, tile) in orderedTiles {
-                        let position = CGPoint(
-                            x: origin.x + CGFloat(coordinate.x) * effectiveTileSize,
-                            y: origin.y - CGFloat(coordinate.y) * effectiveTileSize
-                        )
-                        draw(tile: tile,
-                             at: position,
-                             in: &context,
-                             tileSize: effectiveTileSize)
+            GeometryReader { proxy in
+                ZStack(alignment: .topLeading) {
+                    Canvas { context, size in
+                        let origin = boardOrigin(for: size)
+                        for (coordinate, tile) in orderedTiles {
+                            let center = point(for: coordinate, in: size, origin: origin)
+                            draw(tile: tile, at: center, in: &context, tileSize: tileSize * zoom)
+                        }
                     }
+                    .background(Color.black.opacity(0.95))
+                    .gesture(panGesture)
+                    .simultaneousGesture(zoomGesture)
+                    .coordinateSpace(name: "boardSpace")
+
+                    if let coordinate = dragCoordinate,
+                       let tile = state.currentTile,
+                       let size = optionalBoardSize,
+                       let position = dragPosition {
+                        ghostOverlay(tile: tile,
+                                     coordinate: coordinate,
+                                     pointer: position,
+                                     canvasSize: size)
+                    }
+
+                    infoPanel
+                        .padding()
+
+                    deckPanel
+                        .padding()
+                        .offset(y: 120)
+
+                    currentTilePreview
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
-                .background(Color.black.opacity(0.95))
-                .gesture(panGesture)
-                .simultaneousGesture(zoomGesture)
+                .onAppear {
+                    boardSize = proxy.size
+                }
+                .onChange(of: proxy.size) { boardSize = $0 }
+                .onChange(of: state.currentTile?.id) { _ in
+                    tileRotation = .degrees0
+                    resetDrag()
+                }
             }
-            .overlay(alignment: .topLeading) {
-                infoPanel
-                    .padding()
-            }
-            .overlay(alignment: .bottomLeading) {
-                deckPanel
-                    .padding()
-            }
+        }
+
+        private var optionalBoardSize: CGSize? {
+            boardSize == .zero ? nil : boardSize
         }
 
         private var orderedTiles: [(Coordinate, BoardTile)] {
@@ -58,12 +83,12 @@ extension UI.GameBoard {
         private var panGesture: some Gesture {
             DragGesture()
                 .onChanged { value in
-                    dragOffset = value.translation
+                    boardDragOffset = value.translation
                 }
                 .onEnded { value in
-                    accumulatedOffset.width += value.translation.width
-                    accumulatedOffset.height += value.translation.height
-                    dragOffset = .zero
+                    boardOffset.width += value.translation.width
+                    boardOffset.height += value.translation.height
+                    boardDragOffset = .zero
                 }
         }
 
@@ -75,6 +100,78 @@ extension UI.GameBoard {
                 .onEnded { _ in
                     baseZoom = zoom
                 }
+        }
+
+        private var tileDragGesture: some Gesture {
+            DragGesture(coordinateSpace: .named("boardSpace"))
+                .onChanged { value in
+                    guard state.currentTile != nil, boardSize != .zero else { return }
+                    dragPosition = value.location
+                    updateGhost(for: value.location)
+                }
+                .onEnded { value in
+                    defer { resetDrag() }
+                    guard state.currentTile != nil else { return }
+                    updateGhost(for: value.location)
+                    guard placementIsValid, let coordinate = dragCoordinate else { return }
+                    performAsync {
+                        GameEffect.placeTile(.init(coordinate: coordinate, rotation: tileRotation))
+                    }
+                }
+        }
+
+        private var currentTilePreview: some SwiftUI.View {
+            VStack(alignment: .trailing, spacing: 12) {
+                if let tile = state.currentTile {
+                    Text("Drag the tile onto the board")
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.8))
+                    previewTile(for: tile)
+                        .frame(width: 80, height: 80)
+                        .gesture(tileDragGesture)
+                    HStack {
+                        Button(action: rotateCounterClockwise) {
+                            Label("Rotate", systemImage: "rotate.left")
+                        }
+                        Button(action: rotateClockwise) {
+                            Label("Rotate", systemImage: "rotate.right")
+                        }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.bordered)
+                } else {
+                    Text("Waiting for next tile...")
+                        .foregroundColor(.white.opacity(0.6))
+                        .padding(8)
+                        .background(.ultraThinMaterial)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+        }
+
+        private func previewTile(for definition: TileDefinition) -> some SwiftUI.View {
+            GeometryReader { geo in
+                Canvas { context, _ in
+                    let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+                    let boardTile = BoardTile(
+                        instance: TileInstance(definitionID: definition.id, coordinate: .init(x: 0, y: 0), rotation: tileRotation),
+                        definition: definition
+                    )
+                    var mutableContext = context
+                    draw(tile: boardTile, at: center, in: &mutableContext, tileSize: min(geo.size.width, geo.size.height))
+                }
+            }
+            .frame(width: 80, height: 80)
+        }
+
+        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, pointer: CGPoint, canvasSize: CGSize) -> some SwiftUI.View {
+            let center = point(for: coordinate, in: canvasSize, origin: boardOrigin(for: canvasSize))
+            let rect = CGRect(x: center.x - (tileSize * zoom) / 2,
+                              y: center.y - (tileSize * zoom) / 2,
+                              width: tileSize * zoom,
+                              height: tileSize * zoom)
+            return Path(rect)
+                .strokeBorder(placementIsValid ? Color.green : Color.red, lineWidth: 3)
         }
 
         private func draw(
@@ -121,6 +218,56 @@ extension UI.GameBoard {
             case .grass: return Color.yellow.opacity(0.6)
             case .river: return Color.blue.opacity(0.7)
             }
+        }
+
+        private func boardOrigin(for size: CGSize) -> CGPoint {
+            CGPoint(
+                x: (size.width / 2) + boardOffset.width + boardDragOffset.width,
+                y: (size.height / 2) + boardOffset.height + boardDragOffset.height
+            )
+        }
+
+        private func point(for coordinate: Coordinate, in size: CGSize, origin: CGPoint) -> CGPoint {
+            CGPoint(
+                x: origin.x + CGFloat(coordinate.x) * tileSize * zoom,
+                y: origin.y - CGFloat(coordinate.y) * tileSize * zoom
+            )
+        }
+
+        private func updateGhost(for location: CGPoint) {
+            guard boardSize != .zero,
+                  let definition = state.currentTile else {
+                resetDrag()
+                return
+            }
+            let origin = boardOrigin(for: boardSize)
+            let dx = (location.x - origin.x) / (tileSize * zoom)
+            let dy = (origin.y - location.y) / (tileSize * zoom)
+            let coordinate = Coordinate(x: Int(round(dx)), y: Int(round(dy)))
+            dragCoordinate = coordinate
+            dragPosition = location
+
+            let validation = validator.validate(
+                definition: definition,
+                at: coordinate,
+                rotation: tileRotation,
+                on: state.boardSnapshot
+            )
+            placementIsValid = validation.isValid
+        }
+
+        private func resetDrag() {
+            dragPosition = nil
+            dragCoordinate = nil
+            placementIsValid = false
+        }
+
+        private func rotateClockwise() {
+            tileRotation = tileRotation.rotatedClockwise
+        }
+
+        private func rotateCounterClockwise() {
+            tileRotation = tileRotation.rotatedCounterClockwise
         }
 
         private var infoPanel: some SwiftUI.View {
@@ -201,6 +348,26 @@ private extension GamePhase {
         case .scoring: return "Scoring"
         case .endTurn: return "End Turn"
         case .finalScoring: return "Final Scoring"
+        }
+    }
+}
+
+private extension Rotation {
+    var rotatedClockwise: Rotation {
+        switch self {
+        case .degrees0: return .degrees90
+        case .degrees90: return .degrees180
+        case .degrees180: return .degrees270
+        case .degrees270: return .degrees0
+        }
+    }
+
+    var rotatedCounterClockwise: Rotation {
+        switch self {
+        case .degrees0: return .degrees270
+        case .degrees90: return .degrees0
+        case .degrees180: return .degrees90
+        case .degrees270: return .degrees180
         }
     }
 }
