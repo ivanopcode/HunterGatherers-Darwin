@@ -1,5 +1,5 @@
 import Testing
-@testable import Core
+@testable import HunterGatherersCore
 
 @Suite("Core smoke tests")
 struct CoreTests {
