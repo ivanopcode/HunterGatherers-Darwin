@@ -34,3 +34,9 @@ Carthage/Build
 gitrelease
 
 DerivedData/
+
+
+# xcgen package management
+.packages
+.packages-*
+.packages-main
