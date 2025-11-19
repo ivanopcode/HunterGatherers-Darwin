@@ -13,6 +13,20 @@ public enum FeatureType: String, Codable, CaseIterable, Sendable {
     case grassland = "GRASSLAND"
 }
 
+public extension FeatureType {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        if let value = FeatureType(rawValue: raw) {
+            self = value
+        } else if raw.uppercased() == "GRASS" {
+            self = .grassland
+        } else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unexpected feature type: \(raw)")
+        }
+    }
+}
+
 public enum AnimalType: String, Codable, CaseIterable, Sendable {
     case mammoth = "MAMMOTH"
     case aurochs = "AUROCHS"

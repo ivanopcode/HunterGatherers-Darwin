@@ -6,13 +6,13 @@ public struct TileDatabase: Codable, Sendable {
 
 public enum TileDataError: Error, LocalizedError {
     case resourceMissing
-    case invalidFormat
+    case invalidFormat(Error)
     case missingStartTile
 
     public var errorDescription: String? {
         switch self {
         case .resourceMissing: return "Tile database resource is missing"
-        case .invalidFormat: return "Tile database could not be decoded"
+        case let .invalidFormat(error): return "Tile database could not be decoded: \(error.localizedDescription)"
         case .missingStartTile: return "Tile database does not contain a start tile"
         }
     }
@@ -37,10 +37,12 @@ public struct TileDefinitionLoader: TileDefinitionDataSource {
     public func loadDefinitions() async throws -> [TileDefinition] {
         let data = try dataProvider()
         let decoder = JSONDecoder()
-        guard let database = try? decoder.decode(TileDatabase.self, from: data) else {
-            throw TileDataError.invalidFormat
+        do {
+            let database = try decoder.decode(TileDatabase.self, from: data)
+            return database.tiles
+        } catch {
+            throw TileDataError.invalidFormat(error)
         }
-        return database.tiles
     }
 }
 
