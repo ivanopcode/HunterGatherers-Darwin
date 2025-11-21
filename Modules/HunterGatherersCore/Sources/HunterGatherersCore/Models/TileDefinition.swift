@@ -93,13 +93,12 @@ public struct TileConnection: Codable, Sendable {
             }
             self.slots = mapped
         } else {
-            // Fallback: legacy from/to mapping with full edges
-            var derived: [EdgeSlot] = []
-            derived.append(contentsOf: from.asFullEdgeSlots)
-            if to != from {
-                derived.append(contentsOf: to.asFullEdgeSlots)
-            }
-            self.slots = derived
+            // Fallback: legacy from/to mapping with appropriate slot strategy
+            self.slots = TileConnection.legacySlots(
+                from: from,
+                to: to,
+                featureType: featureType
+            )
         }
     }
 
@@ -132,6 +131,25 @@ public struct TileConnection: Codable, Sendable {
     }
 }
 
+extension TileConnection {
+    /// Derive slots from legacy `from`/`to` endpoints.
+    /// For Rivers, uses center slot (thin).
+    /// For Forests/Grasslands, uses full edge slots (fat) to ensure connectivity with segmented edges.
+    fileprivate static func legacySlots(
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
+        featureType: FeatureType
+    ) -> [EdgeSlot] {
+        var ordered: [EdgeSlot] = []
+        for endpoint in [from, to] {
+            for slot in endpoint.slots(for: featureType) where !ordered.contains(slot) {
+                ordered.append(slot)
+            }
+        }
+        return ordered
+    }
+}
+
 public enum ConnectionEndpoint: String, Codable, Sendable {
     case north = "N"
     case east = "E"
@@ -156,6 +174,19 @@ public enum ConnectionEndpoint: String, Codable, Sendable {
         case .south: return [.sLeft, .sCenter, .sRight]
         case .west: return [.wLeft, .wCenter, .wRight]
         case .center: return []
+        }
+    }
+}
+
+private extension ConnectionEndpoint {
+    func slots(for featureType: FeatureType) -> [EdgeSlot] {
+        guard let direction else { return [] }
+        switch featureType {
+        case .riverSegment, .riverSystem:
+            if let slot = direction.centerSlot { return [slot] }
+            return []
+        case .forest, .grassland:
+            return direction.fullSlots
         }
     }
 }

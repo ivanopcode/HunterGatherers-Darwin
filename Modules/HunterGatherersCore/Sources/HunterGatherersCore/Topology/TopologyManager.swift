@@ -68,9 +68,10 @@ public actor TopologyManager {
                 else { continue }
 
                 let slotsA = resolvedSlots[newConnectionID] ?? []
-                guard let (neighborMatch, neighborSlots) = matchNeighborConnection(
+                guard let (neighborMatch, filteredSlotsA, neighborSlots) = matchNeighborConnection(
                     newConnection: newConnection,
                     slotsA: slotsA,
+                    edgeDirection: direction,
                     neighborRotation: neighborRotation,
                     neighborConnectionIDs: neighborIndex.edgeToConnections[direction.opposite] ?? [],
                     consumed: &consumedNeighborConnections,
@@ -84,9 +85,10 @@ public actor TopologyManager {
                     features: newFeatureID,
                     neighborFeatureID,
                     connection: newConnection,
-                    slotsA: slotsA,
+                    slotsA: filteredSlotsA,
                     neighborConnection: neighborConnection,
-                    slotsB: neighborSlots
+                    slotsB: neighborSlots,
+                    direction: direction
                 )
             }
         }
@@ -174,21 +176,27 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
     private func matchNeighborConnection(
         newConnection: TileConnection,
         slotsA: [EdgeSlot],
+        edgeDirection: Direction,
         neighborRotation: Rotation,
         neighborConnectionIDs: [Int],
         consumed: inout Set<Int>,
         lookup: [Int: TileConnection]
-    ) -> (Int, [EdgeSlot])? {
+    ) -> (Int, [EdgeSlot], [EdgeSlot])? {
+        let slotsAOnEdge = slotsA.filter { $0.direction == edgeDirection }
+        let activeSlotsA = slotsAOnEdge.isEmpty ? slotsA : slotsAOnEdge
+
         for connectionID in neighborConnectionIDs where !consumed.contains(connectionID) {
             guard let connection = lookup[connectionID],
                   connection.featureType.isCompatible(with: newConnection.featureType)
             else { continue }
             let slotsB = resolveSlots(for: connection, rotation: neighborRotation)
-            guard !slotsA.isEmpty, !slotsB.isEmpty else { continue }
-            let compatible = slotsA.contains { slot in slotsB.contains(slot.opposing) }
+            let slotsBOnEdge = slotsB.filter { $0.direction == edgeDirection.opposite }
+            let activeSlotsB = slotsBOnEdge.isEmpty ? slotsB : slotsBOnEdge
+            guard !activeSlotsA.isEmpty, !activeSlotsB.isEmpty else { continue }
+            let compatible = activeSlotsA.contains { slot in activeSlotsB.contains(slot.opposing) }
             guard compatible else { continue }
             consumed.insert(connectionID)
-            return (connectionID, slotsB)
+            return (connectionID, activeSlotsA, activeSlotsB)
         }
         return nil
     }
@@ -199,13 +207,14 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         connection: TileConnection,
         slotsA: [EdgeSlot],
         neighborConnection: TileConnection,
-        slotsB: [EdgeSlot]
+        slotsB: [EdgeSlot],
+        direction: Direction
     ) {
         let leftRoot = find(lhs)
         let rightRoot = find(rhs)
 
         guard leftRoot != rightRoot else {
-            let matched = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB)
+            let matched = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB, direction: direction)
             consumeConnectors(for: leftRoot, count: matched)
             return
         }
@@ -218,7 +227,7 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         parents[rightRoot] = leftRoot
         featureData[leftRoot] = leftData
         featureData.removeValue(forKey: rightRoot)
-        let slotCount = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB)
+        let slotCount = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB, direction: direction)
         consumeConnectors(for: leftRoot, count: slotCount)
     }
 
@@ -228,12 +237,10 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         featureData[feature] = data
     }
 
-    private func mergeConnectorCount(slotsA: [EdgeSlot], slotsB: [EdgeSlot]) -> Int {
+    private func mergeConnectorCount(slotsA: [EdgeSlot], slotsB: [EdgeSlot], direction: Direction) -> Int {
         var merged = 0
-        for slot in slotsA {
-            if slotsB.contains(slot.opposing) {
-                merged += 1
-            }
+        for slot in slotsA where slot.direction == direction {
+            if slotsB.contains(slot.opposing) { merged += 1 }
         }
         // Each matched slot represents one connector on each feature; consume both sides.
         return max(2, merged * 2)
@@ -241,7 +248,7 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
 
     private func resolveSlots(for connection: TileConnection, rotation: Rotation) -> [EdgeSlot] {
         let base = connection.slots.isEmpty
-            ? connection.cardinalDirections.flatMap { $0.fullSlots }
+            ? connection.cardinalDirections.compactMap { $0.centerSlot }
             : connection.slots
         return base.map { $0.rotated(by: rotation) }
     }

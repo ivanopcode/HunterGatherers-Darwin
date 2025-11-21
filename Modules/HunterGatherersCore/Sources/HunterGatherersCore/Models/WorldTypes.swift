@@ -67,19 +67,19 @@ public enum EdgeSlot: Int, Codable, CaseIterable, Sendable {
         switch keyword.uppercased() {
         case "N": return [.nLeft, .nCenter, .nRight]
         case "N_LEFT": return [.nLeft]
-        case "N_RIVER": return [.nCenter]
+        case "N_RIVER", "N_CENTER": return [.nCenter]
         case "N_RIGHT": return [.nRight]
         case "E": return [.eLeft, .eCenter, .eRight]
         case "E_LEFT": return [.eLeft]
-        case "E_RIVER": return [.eCenter]
+        case "E_RIVER", "E_CENTER": return [.eCenter]
         case "E_RIGHT": return [.eRight]
         case "S": return [.sLeft, .sCenter, .sRight]
         case "S_LEFT": return [.sLeft]
-        case "S_RIVER": return [.sCenter]
+        case "S_RIVER", "S_CENTER": return [.sCenter]
         case "S_RIGHT": return [.sRight]
         case "W": return [.wLeft, .wCenter, .wRight]
         case "W_LEFT": return [.wLeft]
-        case "W_RIVER": return [.wCenter]
+        case "W_RIVER", "W_CENTER": return [.wCenter]
         case "W_RIGHT": return [.wRight]
         default: return nil
         }

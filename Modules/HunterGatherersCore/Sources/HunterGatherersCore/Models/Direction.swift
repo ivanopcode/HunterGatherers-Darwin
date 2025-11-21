@@ -21,6 +21,17 @@ public enum Direction: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// The center edge slot that corresponds to the direction, if any.
+    public var centerSlot: EdgeSlot? {
+        switch self {
+        case .north: return .nCenter
+        case .east: return .eCenter
+        case .south: return .sCenter
+        case .west: return .wCenter
+        case .center: return nil
+        }
+    }
+
     public func rotated(by rotation: Rotation) -> Direction {
         guard self != .center else { return .center }
         guard rotation.rawValue != 0 else { return self }
