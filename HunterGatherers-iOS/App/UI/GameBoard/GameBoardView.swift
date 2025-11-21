@@ -664,6 +664,51 @@ extension UI.GameBoard {
                     with: .color(Color.black.opacity(0.55))
                 )
                 context.draw(resolved, at: pos, anchor: .center)
+
+                // slot markers – red if feature is still open, green otherwise
+                let slots = featureSlots(for: connectionID, in: coordinate)
+                for slot in slots {
+                    let p = slotPoint(slot, in: baseRect)
+                    let r: CGFloat = 3
+                    var dot = Path()
+                    dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+                    let color: Color = feature.openConnectors > 0 ? .red : .green
+                    context.fill(dot, with: .color(color.opacity(0.9)))
+                    context.stroke(dot, with: .color(.black.opacity(0.5)), lineWidth: 0.5)
+                }
+            }
+        }
+
+        private func featureSlots(for connectionID: Int, in coordinate: Coordinate) -> [EdgeSlot] {
+            guard
+                let topology = topologySnapshot,
+                let featureID = topology.tileFeatures[coordinate]?[connectionID],
+                topology.features[featureID] != nil,
+                let tile = state.tiles[coordinate],
+                let connection = tile.definition.connections.first(where: { $0.id == connectionID })
+            else { return [] }
+
+            return connection.slots.isEmpty
+                ? connection.cardinalDirections.flatMap { $0.fullSlots }
+                : connection.slots
+        }
+
+        private func slotPoint(_ slot: EdgeSlot, in rect: CGRect) -> CGPoint {
+            let xMid = rect.midX
+            let yMid = rect.midY
+            switch slot {
+            case .nLeft: return CGPoint(x: rect.minX + rect.width * 0.2, y: rect.minY)
+            case .nCenter: return CGPoint(x: xMid, y: rect.minY)
+            case .nRight: return CGPoint(x: rect.maxX - rect.width * 0.2, y: rect.minY)
+            case .eLeft: return CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.2)
+            case .eCenter: return CGPoint(x: rect.maxX, y: yMid)
+            case .eRight: return CGPoint(x: rect.maxX, y: rect.maxY - rect.height * 0.2)
+            case .sLeft: return CGPoint(x: rect.maxX - rect.width * 0.2, y: rect.maxY)
+            case .sCenter: return CGPoint(x: xMid, y: rect.maxY)
+            case .sRight: return CGPoint(x: rect.minX + rect.width * 0.2, y: rect.maxY)
+            case .wLeft: return CGPoint(x: rect.minX, y: rect.maxY - rect.height * 0.2)
+            case .wCenter: return CGPoint(x: rect.minX, y: yMid)
+            case .wRight: return CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.2)
             }
         }
         

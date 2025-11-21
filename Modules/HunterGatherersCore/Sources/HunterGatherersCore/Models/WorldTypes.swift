@@ -57,6 +57,12 @@ public enum EdgeSlot: Int, Codable, CaseIterable, Sendable {
         }
     }
 
+    public func rotated(by rotation: Rotation) -> EdgeSlot {
+        let offset = rotation.rawValue * 3
+        let newRaw = (self.rawValue + offset) % 12
+        return EdgeSlot(rawValue: newRaw)!
+    }
+
     public static func slots(for keyword: String) -> [EdgeSlot]? {
         switch keyword.uppercased() {
         case "N": return [.nLeft, .nCenter, .nRight]

@@ -25,13 +25,27 @@ public actor TopologyManager {
         let coordinate = tile.instance.coordinate
         precondition(tileIndexes[coordinate] == nil, "Tile already registered in topology")
 
+        let rotation = tile.instance.rotation
         var index = TileFeatureIndex()
         let connectionLookup = tile.definition.connectionMap
+        var resolvedSlots: [Int: [EdgeSlot]] = [:]
+        var resolvedDirections: [Int: [Direction]] = [:]
 
         for connection in tile.definition.connections {
-            let featureID = createFeature(for: connection, tile: tile)
+            let slots = resolveSlots(for: connection, rotation: rotation)
+            resolvedSlots[connection.id] = slots
+            let dirs = slots.isEmpty
+                ? connection.cardinalDirections.map { $0.rotated(by: rotation) }
+                : Array(Set(slots.map(\.direction)))
+            resolvedDirections[connection.id] = dirs
+        }
+
+        for connection in tile.definition.connections {
+            let slots = resolvedSlots[connection.id] ?? []
+            let dirs = resolvedDirections[connection.id] ?? connection.cardinalDirections.map { $0.rotated(by: rotation) }
+            let featureID = createFeature(for: connection, slots: slots, tile: tile)
             index.connectionToFeature[connection.id] = featureID
-            for direction in connection.connectionDirections {
+            for direction in dirs {
                 index.edgeToConnections[direction, default: []].append(connection.id)
             }
         }
@@ -44,6 +58,7 @@ public actor TopologyManager {
             guard let neighborIndex = tileIndexes[neighborCoordinate] else { continue }
 
             let neighborConnectionLookup = neighborTile.definition.connectionMap
+            let neighborRotation = neighborTile.instance.rotation
             let newConnections = index.edgeToConnections[direction] ?? []
             var consumedNeighborConnections: Set<Int> = []
 
@@ -52,8 +67,11 @@ public actor TopologyManager {
                       let newConnection = connectionLookup[newConnectionID]
                 else { continue }
 
-                guard let neighborMatch = matchNeighborConnection(
+                let slotsA = resolvedSlots[newConnectionID] ?? []
+                guard let (neighborMatch, neighborSlots) = matchNeighborConnection(
                     newConnection: newConnection,
+                    slotsA: slotsA,
+                    neighborRotation: neighborRotation,
                     neighborConnectionIDs: neighborIndex.edgeToConnections[direction.opposite] ?? [],
                     consumed: &consumedNeighborConnections,
                     lookup: neighborConnectionLookup
@@ -62,7 +80,14 @@ public actor TopologyManager {
                 let neighborConnection = neighborConnectionLookup[neighborMatch]
                 else { continue }
 
-                join(features: newFeatureID, neighborFeatureID, connection: newConnection, neighborConnection: neighborConnection)
+                join(
+                    features: newFeatureID,
+                    neighborFeatureID,
+                    connection: newConnection,
+                    slotsA: slotsA,
+                    neighborConnection: neighborConnection,
+                    slotsB: neighborSlots
+                )
             }
         }
 
@@ -116,11 +141,13 @@ public actor TopologyManager {
         return .init(features: featureSnapshot, tileFeatures: tileFeatureSnapshot)
     }
 
-private func createFeature(for connection: TileConnection, tile: BoardTile) -> FeatureID {
+private func createFeature(for connection: TileConnection, slots: [EdgeSlot], tile: BoardTile) -> FeatureID {
         let identifier = FeatureID(nextFeatureID)
         nextFeatureID += 1
 
-        let openConnectors = connection.slots.isEmpty ? connection.cardinalDirections.count : connection.slots.count
+        let openConnectors = slots.isEmpty
+            ? connection.cardinalDirections.count
+            : slots.count
         let assets = tile.definition.assets
         let fish = connection.featureType.isRiver ? assets.fish : 0
         let mushrooms = connection.featureType == .forest ? assets.mushrooms : 0
@@ -146,39 +173,40 @@ private func createFeature(for connection: TileConnection, tile: BoardTile) -> F
 
     private func matchNeighborConnection(
         newConnection: TileConnection,
+        slotsA: [EdgeSlot],
+        neighborRotation: Rotation,
         neighborConnectionIDs: [Int],
         consumed: inout Set<Int>,
         lookup: [Int: TileConnection]
-    ) -> Int? {
+    ) -> (Int, [EdgeSlot])? {
         for connectionID in neighborConnectionIDs where !consumed.contains(connectionID) {
             guard let connection = lookup[connectionID],
                   connection.featureType.isCompatible(with: newConnection.featureType)
             else { continue }
-            // Slot compatibility: if either is empty, defaults to cardinal behavior.
-            if !newConnection.slots.isEmpty || !connection.slots.isEmpty {
-                let slotsA = newConnection.slots.isEmpty ? newConnection.cardinalDirections.flatMap { $0.fullSlots } : newConnection.slots
-                let slotsB = connection.slots.isEmpty ? connection.cardinalDirections.flatMap { $0.fullSlots } : connection.slots
-                var compatible = false
-                for slot in slotsA {
-                    if slotsB.contains(slot.opposing) {
-                        compatible = true
-                        break
-                    }
-                }
-                guard compatible else { continue }
-            }
+            let slotsB = resolveSlots(for: connection, rotation: neighborRotation)
+            guard !slotsA.isEmpty, !slotsB.isEmpty else { continue }
+            let compatible = slotsA.contains { slot in slotsB.contains(slot.opposing) }
+            guard compatible else { continue }
             consumed.insert(connectionID)
-            return connectionID
+            return (connectionID, slotsB)
         }
         return nil
     }
 
-    private func join(features lhs: FeatureID, _ rhs: FeatureID, connection: TileConnection, neighborConnection: TileConnection) {
+    private func join(
+        features lhs: FeatureID,
+        _ rhs: FeatureID,
+        connection: TileConnection,
+        slotsA: [EdgeSlot],
+        neighborConnection: TileConnection,
+        slotsB: [EdgeSlot]
+    ) {
         let leftRoot = find(lhs)
         let rightRoot = find(rhs)
 
         guard leftRoot != rightRoot else {
-            consumeConnectors(for: leftRoot, count: 2)
+            let matched = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB)
+            consumeConnectors(for: leftRoot, count: matched)
             return
         }
 
@@ -190,7 +218,7 @@ private func createFeature(for connection: TileConnection, tile: BoardTile) -> F
         parents[rightRoot] = leftRoot
         featureData[leftRoot] = leftData
         featureData.removeValue(forKey: rightRoot)
-        let slotCount = mergeConnectorCount(connection: connection, neighbor: neighborConnection)
+        let slotCount = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB)
         consumeConnectors(for: leftRoot, count: slotCount)
     }
 
@@ -200,16 +228,22 @@ private func createFeature(for connection: TileConnection, tile: BoardTile) -> F
         featureData[feature] = data
     }
 
-    private func mergeConnectorCount(connection: TileConnection, neighbor: TileConnection) -> Int {
-        let slotsA = connection.slots.isEmpty ? connection.cardinalDirections.flatMap { $0.fullSlots } : connection.slots
-        let slotsB = neighbor.slots.isEmpty ? neighbor.cardinalDirections.flatMap { $0.fullSlots } : neighbor.slots
+    private func mergeConnectorCount(slotsA: [EdgeSlot], slotsB: [EdgeSlot]) -> Int {
         var merged = 0
         for slot in slotsA {
             if slotsB.contains(slot.opposing) {
                 merged += 1
             }
         }
-        return max(2, merged) // fallback to 2 for legacy behavior, but use real slot matches when present
+        // Each matched slot represents one connector on each feature; consume both sides.
+        return max(2, merged * 2)
+    }
+
+    private func resolveSlots(for connection: TileConnection, rotation: Rotation) -> [EdgeSlot] {
+        let base = connection.slots.isEmpty
+            ? connection.cardinalDirections.flatMap { $0.fullSlots }
+            : connection.slots
+        return base.map { $0.rotated(by: rotation) }
     }
 
     private func find(_ id: FeatureID) -> FeatureID {
@@ -305,7 +339,7 @@ private extension TileDefinition {
     }
 }
 
-private extension TileConnection {
+public extension TileConnection {
     var cardinalDirections: [Direction] {
         var values: [Direction] = []
         if let fromDirection = from.direction {
@@ -334,7 +368,7 @@ private extension FeatureType {
     }
 }
 
-private extension Direction {
+public extension Direction {
     var fullSlots: [EdgeSlot] {
         switch self {
         case .north: return [.nLeft, .nCenter, .nRight]
