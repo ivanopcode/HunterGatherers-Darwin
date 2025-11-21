@@ -44,6 +44,15 @@ public struct TileDefinitionLoader: TileDefinitionDataSource {
             throw TileDataError.invalidFormat(error)
         }
     }
+
+    public func loadDefinitions(
+        validatingWith validator: TileDefinitionValidator = .init(),
+        startTileID: TileDefinition.ID
+    ) async throws -> [TileDefinition] {
+        let definitions = try await loadDefinitions()
+        try validator.validate(definitions: definitions, startTileID: startTileID)
+        return definitions
+    }
 }
 
 public enum TileDeckBuilderError: Error, LocalizedError {
