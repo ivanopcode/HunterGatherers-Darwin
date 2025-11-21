@@ -456,12 +456,25 @@ extension UI.GameBoard {
             let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
             context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
             
+            drawSlotOverlays(for: tile, in: rect, context: &context)
             // Skeleton overlay legend (see Docs/architecture/...Rendering Specification §7.5):
             //  - colored borders = edge terrain, white diagonals + #ID = connection graph
             //  - white dots = visual anchor coordinates
             drawConnections(for: tile, in: rect, context: &context)
             drawVisualAnchors(for: tile, in: rect, context: &context)
             drawMeepleOccupants(for: tile, in: rect, topology: topologySnapshot, context: &context)
+        }
+
+        private func drawSlotOverlays(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+            guard tile.definition.connections.contains(where: { !$0.slots.isEmpty }) else { return }
+            for connection in tile.definition.connections where !connection.slots.isEmpty {
+                let rotatedSlots = connection.slots.map { $0.rotated(by: tile.instance.rotation) }
+                let connectionColor = color(for: connection.featureType).opacity(0.55)
+                for slot in rotatedSlots {
+                    let slotRect = slotRectangle(for: slot, baseRect: rect)
+                    context.fill(Path(slotRect), with: .color(connectionColor))
+                }
+            }
         }
         
         private func edgeRect(for direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
@@ -489,10 +502,41 @@ extension UI.GameBoard {
         
         private func color(for feature: FeatureType) -> SwiftUI.Color {
             switch feature {
-                case .forest: return .green
-                case .riverSegment: return .blue
-                case .riverSystem: return .cyan
-                case .grassland: return .yellow
+                case .forest: return Color.green.opacity(0.7)
+                case .riverSegment, .riverSystem: return Color.blue.opacity(0.7)
+                case .grassland: return Color.yellow.opacity(0.65)
+            }
+        }
+
+        private func slotRectangle(for slot: EdgeSlot, baseRect: CGRect) -> CGRect {
+            let edgeThickness = min(baseRect.width, baseRect.height) * 0.15
+            let thirdW = baseRect.width / 3
+            let thirdH = baseRect.height / 3
+            switch slot {
+            case .nLeft:
+                return CGRect(x: baseRect.minX, y: baseRect.minY, width: thirdW, height: edgeThickness)
+            case .nCenter:
+                return CGRect(x: baseRect.minX + thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
+            case .nRight:
+                return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
+            case .sLeft:
+                return CGRect(x: baseRect.minX, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+            case .sCenter:
+                return CGRect(x: baseRect.minX + thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+            case .sRight:
+                return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+            case .eLeft:
+                return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
+            case .eCenter:
+                return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
+            case .eRight:
+                return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY, width: edgeThickness, height: thirdH)
+            case .wLeft:
+                return CGRect(x: baseRect.minX, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
+            case .wCenter:
+                return CGRect(x: baseRect.minX, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
+            case .wRight:
+                return CGRect(x: baseRect.minX, y: baseRect.minY, width: edgeThickness, height: thirdH)
             }
         }
         
