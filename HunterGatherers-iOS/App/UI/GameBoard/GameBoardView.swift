@@ -352,11 +352,11 @@ extension UI.GameBoard {
             case .riverSegment, .riverSystem: base = "River"
             }
             switch highlight.kind {
-            case .hut: return "\(base) #\(highlight.connectionID) • Hut"
+            case .hut: return "\(base) #\(highlight.featureID.rawValue) • Hut"
             case let .meeple(pose):
                 switch pose {
-                case .standing: return "\(base) #\(highlight.connectionID) • Meeple"
-                case .lying: return "\(base) #\(highlight.connectionID) • Hunter"
+                case .standing: return "\(base) #\(highlight.featureID.rawValue) • Meeple"
+                case .lying: return "\(base) #\(highlight.featureID.rawValue) • Hunter"
                 }
             }
         }
@@ -466,13 +466,29 @@ extension UI.GameBoard {
         }
 
         private func drawSlotOverlays(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+            let featureMap = topologySnapshot?.tileFeatures[tile.instance.coordinate] ?? [:]
             guard tile.definition.connections.contains(where: { !$0.slots.isEmpty }) else { return }
             for connection in tile.definition.connections where !connection.slots.isEmpty {
                 let rotatedSlots = connection.slots.map { $0.rotated(by: tile.instance.rotation) }
                 let connectionColor = color(for: connection.featureType).opacity(0.55)
+                var bounding: CGRect?
                 for slot in rotatedSlots {
                     let slotRect = slotRectangle(for: slot, baseRect: rect)
                     context.fill(Path(slotRect), with: .color(connectionColor))
+                    bounding = bounding.map { $0.union(slotRect) } ?? slotRect
+                }
+                if let box = bounding {
+                    let labelText: String
+                    if let featureID = featureMap[connection.id] {
+                        labelText = "\(featureID.rawValue)"
+                    } else {
+                        labelText = "\(connection.id)"
+                    }
+                    let bg = Path(roundedRect: box.insetBy(dx: box.width * -0.05, dy: box.height * -0.05), cornerRadius: 4)
+                    context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1)
+                    let labelPoint = CGPoint(x: box.midX, y: box.midY)
+                    let text = Text(labelText).font(.caption2.weight(.bold)).foregroundStyle(Color.black)
+                    context.draw(text, at: labelPoint)
                 }
             }
         }
