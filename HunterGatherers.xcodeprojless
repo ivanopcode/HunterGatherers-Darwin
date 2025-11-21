@@ -148,10 +148,21 @@
         "commandLineArguments" : {
 
         },
-        "config" : "Release",
+        "config" : "Debug",
         "gatherCoverageData" : true,
         "targets" : [
-
+          {
+            "package" : "local-huntergatherers-core/HunterGatherersCoreTests"
+          },
+          {
+            "package" : "local-huntergatherers-core/HunterGatherersGameLoopTests"
+          }
+        ],
+        "testPlans" : [
+          {
+            "defaultPlan" : true,
+            "path" : "Modules/HunterGatherersCore/HunterGatherersCoreTests.xctestplan"
+          }
         ]
       }
     },

@@ -142,6 +142,7 @@ extension UI.GameBoard {
                     guard let point = convertToBoardSpace(value.location) else { return }
                     updateGhost(for: point)
                     guard let coordinate = dragCoordinate else { return }
+                    let draftRotation = draftRotation
                     performAsync {
                         GameEffect.placeTile(.init(coordinate: coordinate, rotation: draftRotation))
                     }

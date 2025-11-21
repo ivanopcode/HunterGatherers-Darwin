@@ -1,0 +1,31 @@
+{
+  "configurations" : [
+    {
+      "id" : "A3F9A8F4-6A2F-4F33-88C4-4B6C3A5044C1",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Modules/HunterGatherersCore",
+        "identifier" : "HunterGatherersCoreTests",
+        "name" : "HunterGatherersCoreTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Modules/HunterGatherersCore",
+        "identifier" : "HunterGatherersGameLoopTests",
+        "name" : "HunterGatherersGameLoopTests"
+      }
+    }
+  ],
+  "version" : 1
+}

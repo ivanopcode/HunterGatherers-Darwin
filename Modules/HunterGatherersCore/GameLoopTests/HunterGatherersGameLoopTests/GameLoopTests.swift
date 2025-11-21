@@ -57,17 +57,19 @@ struct GameLoopSagaTests {
 
         var state = await MainActor.run { relux.store.getState(GameState.self) }
         var snapshot = await state.snapshot()
-        guard let highlight = snapshot.meepleHighlights.anchors.first else {
-            #expect(false, "Meeple highlight missing for scoring test")
-            return
-        }
+        let anchors = snapshot.meepleHighlights.anchors
+        #expect(!anchors.isEmpty, "Meeple highlight missing for scoring test")
+        guard let highlight = anchors.first else { return }
+        let tileCoordinate = snapshot.meepleHighlights.tileCoordinate
+        let featureID = highlight.featureID
+        let connectionID = highlight.connectionID
 
         await actions {
             GameEffect.placeMeeple(.init(
-                featureID: highlight.featureID,
+                featureID: featureID,
                 pose: .standing,
-                coordinate: snapshot.meepleHighlights.tileCoordinate,
-                connectionID: highlight.connectionID
+                coordinate: tileCoordinate,
+                connectionID: connectionID
             ))
         }
 
@@ -75,7 +77,7 @@ struct GameLoopSagaTests {
         snapshot = await state.snapshot()
         #expect(snapshot.players.first?.score == 2)
         #expect(snapshot.players.first?.inventory.meepleCount == 5)
-        #expect(snapshot.topology?.features[highlight.featureID]?.occupants.isEmpty == true)
+        #expect(snapshot.topology?.features[featureID]?.occupants.isEmpty == true)
     }
 }
 
