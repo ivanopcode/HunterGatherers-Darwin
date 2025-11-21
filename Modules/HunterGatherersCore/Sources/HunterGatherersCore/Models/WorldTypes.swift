@@ -14,6 +14,17 @@ public enum FeatureType: String, Codable, CaseIterable, Sendable {
 }
 
 public extension FeatureType {
+    var isRiver: Bool {
+        switch self {
+        case .riverSegment, .riverSystem:
+            return true
+        case .forest, .grassland:
+            return false
+        }
+    }
+}
+
+public extension FeatureType {
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let raw = try container.decode(String.self)

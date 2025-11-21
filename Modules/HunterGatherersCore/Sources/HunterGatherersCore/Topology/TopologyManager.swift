@@ -115,18 +115,27 @@ public actor TopologyManager {
         return .init(features: featureSnapshot, tileFeatures: tileFeatureSnapshot)
     }
 
-    private func createFeature(for connection: TileConnection, tile: BoardTile) -> FeatureID {
+private func createFeature(for connection: TileConnection, tile: BoardTile) -> FeatureID {
         let identifier = FeatureID(nextFeatureID)
         nextFeatureID += 1
 
         let openConnectors = connection.cardinalDirections.count
+        let assets = tile.definition.assets
+        let fish = connection.featureType.isRiver ? assets.fish : 0
+        let mushrooms = connection.featureType == .forest ? assets.mushrooms : 0
+        let animals = connection.featureType == .grassland ? assets.animals : []
+        let lakeCount = (tile.definition.hasLake && connection.featureType.isRiver) ? 1 : 0
+
         let accumulator = FeatureAccumulator(
             id: identifier,
             type: connection.featureType,
             memberTiles: [tile.instance.coordinate],
             openConnectors: openConnectors,
+            fish: fish,
+            mushrooms: mushrooms,
+            animals: animals,
             hasMenhir: tile.definition.assets.menhir && connection.featureType == .forest,
-            lakeCount: tile.definition.hasLake && connection.featureType == .riverSystem ? 1 : 0
+            lakeCount: lakeCount
         )
 
         parents[identifier] = identifier
@@ -141,7 +150,9 @@ public actor TopologyManager {
         lookup: [Int: TileConnection]
     ) -> Int? {
         for connectionID in neighborConnections where !consumed.contains(connectionID) {
-            guard let connection = lookup[connectionID], connection.featureType == type else { continue }
+            guard let connection = lookup[connectionID],
+                  connection.featureType.isCompatible(with: type)
+            else { continue }
             consumed.insert(connectionID)
             return connectionID
         }
@@ -190,7 +201,7 @@ private struct TileFeatureIndex: Sendable {
 
 private struct FeatureAccumulator: Sendable {
     let id: FeatureID
-    let type: FeatureType
+    var type: FeatureType
     var memberTiles: Set<Coordinate>
     var openConnectors: Int
     var occupants: [PieceOccupant]
@@ -225,7 +236,12 @@ private struct FeatureAccumulator: Sendable {
     }
 
     mutating func merge(with other: FeatureAccumulator) {
-        precondition(other.type == type, "Feature types must match")
+        // Promote mixed rivers to system to keep huts working across lakes
+        if type.isRiver && other.type.isRiver {
+            type = .riverSystem
+        } else {
+            precondition(other.type == type, "Feature types must match")
+        }
         memberTiles.formUnion(other.memberTiles)
         openConnectors += other.openConnectors
         occupants.append(contentsOf: other.occupants)
@@ -272,5 +288,13 @@ private extension TileConnection {
             values.append(toDirection)
         }
         return values
+    }
+}
+
+private extension FeatureType {
+    func isCompatible(with other: FeatureType) -> Bool {
+        if self == other { return true }
+        if isRiver && other.isRiver { return true }
+        return false
     }
 }

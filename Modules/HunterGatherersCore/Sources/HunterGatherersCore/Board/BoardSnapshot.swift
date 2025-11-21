@@ -55,4 +55,18 @@ public struct BoardSnapshot: Sendable {
     public var tilesMap: [Coordinate: BoardTile] {
         tiles
     }
+
+    /// Returns the empty coordinates directly adjacent to at least one placed tile.
+    public var openCoordinates: Set<Coordinate> {
+        var open: Set<Coordinate> = []
+        for (coordinate, _) in tiles {
+            for direction in Direction.cardinals {
+                let candidate = coordinate.neighbor(in: direction)
+                if tiles[candidate] == nil {
+                    open.insert(candidate)
+                }
+            }
+        }
+        return open
+    }
 }

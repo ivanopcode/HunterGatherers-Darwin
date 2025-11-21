@@ -542,6 +542,13 @@ public actor GameLoopSaga: Relux.Saga {
                         pose: .standing
                     )
                 }
+                if hutTargets[feature.id] == nil, feature.type.isRiver {
+                    hutTargets[feature.id] = MeepleTarget(
+                        featureID: feature.id,
+                        featureType: feature.type,
+                        pose: nil
+                    )
+                }
             case .riverSystem:
                 if hutTargets[feature.id] == nil {
                     hutTargets[feature.id] = MeepleTarget(

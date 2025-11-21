@@ -54,4 +54,28 @@ public struct PlacementValidator {
 
         return .init(isValid: errors.isEmpty, errors: errors)
     }
+
+    /// Returns true if the tile can be placed anywhere on the board with any rotation.
+    public func hasAnyLegalPlacement(
+        definition: TileDefinition,
+        on board: BoardSnapshot
+    ) -> Bool {
+        let candidates: [Coordinate]
+        if board.isEmpty {
+            candidates = [.init(x: 0, y: 0)]
+        } else {
+            let open = board.openCoordinates
+            candidates = open.isEmpty ? Array(board.tilesMap.keys) : Array(open)
+        }
+
+        for coordinate in candidates {
+            for rotation in Rotation.allCases {
+                let result = validate(definition: definition, at: coordinate, rotation: rotation, on: board)
+                if result.isValid {
+                    return true
+                }
+            }
+        }
+        return false
+    }
 }
