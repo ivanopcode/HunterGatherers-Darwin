@@ -30,6 +30,7 @@ public enum TileValidationError: Error, LocalizedError, Sendable, Equatable {
     case missingStartTile(TileDefinition.ID)
     case deckCountMismatch(deck: TileDeck, expected: Int, actual: Int)
     case totalCountMismatch(expected: Int, actual: Int)
+    case invalidSpecialLogic(TileDefinition.ID, SpecialLogic)
 
     public var errorDescription: String? {
         switch self {
@@ -39,6 +40,8 @@ public enum TileValidationError: Error, LocalizedError, Sendable, Equatable {
             return "Deck \(deck.rawValue) expected \(expected) tiles but found \(actual)."
         case let .totalCountMismatch(expected, actual):
             return "Expected \(expected) total tiles but found \(actual)."
+        case let .invalidSpecialLogic(id, logic):
+            return "Tile \(id) has unsupported special logic '\(logic.rawValue)'."
         }
     }
 }
@@ -101,6 +104,13 @@ public struct TileDefinitionValidator: Sendable {
 
         guard definitions.contains(where: { $0.id == startTileID }) else {
             throw TileValidationError.missingStartTile(startTileID)
+        }
+
+        for definition in definitions {
+            switch definition.special {
+            case .none, .logboat, .huntingTrap, .shaman, .wildfire, .pitTrap, .raft, .mushrooms:
+                continue
+            }
         }
     }
 }

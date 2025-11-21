@@ -24,6 +24,62 @@ public extension FeatureType {
     }
 }
 
+/// A 12-slot edge model: 3 slots per edge, ordered clockwise starting at North-Left.
+public enum EdgeSlot: Int, Codable, CaseIterable, Sendable {
+    case nLeft = 0, nCenter, nRight
+    case eLeft, eCenter, eRight
+    case sLeft, sCenter, sRight
+    case wLeft, wCenter, wRight
+
+    public var direction: Direction {
+        switch self {
+        case .nLeft, .nCenter, .nRight: return .north
+        case .eLeft, .eCenter, .eRight: return .east
+        case .sLeft, .sCenter, .sRight: return .south
+        case .wLeft, .wCenter, .wRight: return .west
+        }
+    }
+
+    public var opposing: EdgeSlot {
+        switch self {
+        case .nLeft: return .sRight
+        case .nCenter: return .sCenter
+        case .nRight: return .sLeft
+        case .sLeft: return .nRight
+        case .sCenter: return .nCenter
+        case .sRight: return .nLeft
+        case .eLeft: return .wRight
+        case .eCenter: return .wCenter
+        case .eRight: return .wLeft
+        case .wLeft: return .eRight
+        case .wCenter: return .eCenter
+        case .wRight: return .eLeft
+        }
+    }
+
+    public static func slots(for keyword: String) -> [EdgeSlot]? {
+        switch keyword.uppercased() {
+        case "N": return [.nLeft, .nCenter, .nRight]
+        case "N_LEFT": return [.nLeft]
+        case "N_RIVER": return [.nCenter]
+        case "N_RIGHT": return [.nRight]
+        case "E": return [.eLeft, .eCenter, .eRight]
+        case "E_LEFT": return [.eLeft]
+        case "E_RIVER": return [.eCenter]
+        case "E_RIGHT": return [.eRight]
+        case "S": return [.sLeft, .sCenter, .sRight]
+        case "S_LEFT": return [.sLeft]
+        case "S_RIVER": return [.sCenter]
+        case "S_RIGHT": return [.sRight]
+        case "W": return [.wLeft, .wCenter, .wRight]
+        case "W_LEFT": return [.wLeft]
+        case "W_RIVER": return [.wCenter]
+        case "W_RIGHT": return [.wRight]
+        default: return nil
+        }
+    }
+}
+
 public extension FeatureType {
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()

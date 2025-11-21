@@ -59,12 +59,76 @@ public struct TileConnection: Codable, Sendable {
     public let from: ConnectionEndpoint
     public let to: ConnectionEndpoint
     public let featureType: FeatureType
+    public let slots: [EdgeSlot]
 
-    public init(id: Int, from: ConnectionEndpoint, to: ConnectionEndpoint, featureType: FeatureType) {
+    public init(
+        id: Int,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
+        featureType: FeatureType,
+        slots: [EdgeSlot] = []
+    ) {
         self.id = id
         self.from = from
         self.to = to
         self.featureType = featureType
+        self.slots = slots
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(Int.self, forKey: .id)
+        self.from = try container.decodeIfPresent(ConnectionEndpoint.self, forKey: .from) ?? .center
+        self.to = try container.decodeIfPresent(ConnectionEndpoint.self, forKey: .to) ?? self.from
+        self.featureType = try container.decode(FeatureType.self, forKey: .featureType)
+
+        if let connects = try container.decodeIfPresent([String].self, forKey: .connects) {
+            let mapped = connects.compactMap { EdgeSlot.slots(for: $0) }.flatMap { $0 }
+            guard !mapped.isEmpty else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .connects,
+                    in: container,
+                    debugDescription: "TileConnection \(id) has empty or invalid connects array"
+                )
+            }
+            self.slots = mapped
+        } else {
+            // Fallback: legacy from/to mapping with full edges
+            var derived: [EdgeSlot] = []
+            derived.append(contentsOf: from.asFullEdgeSlots)
+            if to != from {
+                derived.append(contentsOf: to.asFullEdgeSlots)
+            }
+            self.slots = derived
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(from, forKey: .from)
+        try container.encode(to, forKey: .to)
+        try container.encode(featureType, forKey: .featureType)
+
+        if !slots.isEmpty {
+            let keywords = slots.map { slot -> String in
+                switch slot {
+                case .nLeft: return "N_LEFT"
+                case .nCenter: return "N_RIVER"
+                case .nRight: return "N_RIGHT"
+                case .eLeft: return "E_LEFT"
+                case .eCenter: return "E_RIVER"
+                case .eRight: return "E_RIGHT"
+                case .sLeft: return "S_LEFT"
+                case .sCenter: return "S_RIVER"
+                case .sRight: return "S_RIGHT"
+                case .wLeft: return "W_LEFT"
+                case .wCenter: return "W_RIVER"
+                case .wRight: return "W_RIGHT"
+                }
+            }
+            try container.encode(keywords, forKey: .connects)
+        }
     }
 }
 
@@ -82,6 +146,16 @@ public enum ConnectionEndpoint: String, Codable, Sendable {
         case .south: return .south
         case .west: return .west
         case .center: return nil
+        }
+    }
+
+    var asFullEdgeSlots: [EdgeSlot] {
+        switch self {
+        case .north: return [.nLeft, .nCenter, .nRight]
+        case .east: return [.eLeft, .eCenter, .eRight]
+        case .south: return [.sLeft, .sCenter, .sRight]
+        case .west: return [.wLeft, .wCenter, .wRight]
+        case .center: return []
         }
     }
 }
@@ -134,6 +208,7 @@ extension TileConnection {
     enum CodingKeys: String, CodingKey {
         case id, from, to
         case featureType = "type"
+        case connects
     }
 }
 

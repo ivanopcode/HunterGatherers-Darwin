@@ -47,10 +47,12 @@ public struct TileDefinitionLoader: TileDefinitionDataSource {
 
     public func loadDefinitions(
         validatingWith validator: TileDefinitionValidator = .init(),
-        startTileID: TileDefinition.ID
+        startTileID: TileDefinition.ID? = nil
     ) async throws -> [TileDefinition] {
         let definitions = try await loadDefinitions()
-        try validator.validate(definitions: definitions, startTileID: startTileID)
+        if let startTileID {
+            try validator.validate(definitions: definitions, startTileID: startTileID)
+        }
         return definitions
     }
 }

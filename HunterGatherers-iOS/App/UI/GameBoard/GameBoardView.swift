@@ -14,10 +14,10 @@ extension UI.GameBoard {
         @State private var boardFrame: CGRect = .zero
         @State private var dragCoordinate: Coordinate?
         @State private var placementIsValid: Bool = false
-
+        
         private let tileSize: CGFloat = 96
         private let validator = PlacementValidator()
-
+        
         var body: some SwiftUI.View {
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
@@ -26,13 +26,20 @@ extension UI.GameBoard {
                         for (coordinate, tile) in orderedTiles {
                             let center = point(for: coordinate, in: size, origin: origin)
                             draw(tile: tile, at: center, in: &context, tileSize: tileSize * zoom)
+                            drawDebugFeatureInfo(
+                                for: coordinate,
+                                origin: origin,
+                                canvasSize: size,
+                                in: &context,
+                                tileSize: tileSize * zoom
+                            )
                         }
                     }
                     .background(Color.black.opacity(0.95))
                     .gesture(panGesture)
                     .simultaneousGesture(zoomGesture)
                     .coordinateSpace(name: "boardSpace")
-
+                    
                     if let coordinate = dragCoordinate,
                        let tile = state.currentTile,
                        let size = optionalBoardSize {
@@ -40,28 +47,28 @@ extension UI.GameBoard {
                                      coordinate: coordinate,
                                      canvasSize: size)
                     }
-
+                    
                     scoreboardPanel
                         .padding()
-
+                    
                     currentTilePreview
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-
+                    
                     placementMessageBanner
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-
+                    
                     if let highlights = activeMeepleHighlights,
                        let size = optionalBoardSize,
                        state.phase == .meepleAction {
                         meepleHighlightsOverlay(highlights: highlights, canvasSize: size)
                     }
-
+                    
                     meepleActionPanel
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-
+                    
                     finalScoringBanner
                         .padding(.top)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -82,13 +89,13 @@ extension UI.GameBoard {
                 }
             }
         }
-
+        
         private var draftRotation: Rotation { state.draftRotation }
-
+        
         private var optionalBoardSize: CGSize? {
             boardSize == .zero ? nil : boardSize
         }
-
+        
         private var orderedTiles: [(Coordinate, BoardTile)] {
             state.tiles
                 .sorted { lhs, rhs in
@@ -98,14 +105,14 @@ extension UI.GameBoard {
                     return lhs.key.y > rhs.key.y
                 }
         }
-
+        
         private var activeMeepleHighlights: MeepleHighlights? {
             let highlights = state.meepleHighlights
             return highlights.anchors.isEmpty ? nil : highlights
         }
-
+        
         private var topologySnapshot: TopologySnapshot? { state.topology }
-
+        
         private var panGesture: some Gesture {
             DragGesture()
                 .onChanged { value in
@@ -117,7 +124,7 @@ extension UI.GameBoard {
                     boardDragOffset = .zero
                 }
         }
-
+        
         private var zoomGesture: some Gesture {
             MagnificationGesture()
                 .onChanged { scale in
@@ -127,7 +134,7 @@ extension UI.GameBoard {
                     baseZoom = zoom
                 }
         }
-
+        
         private var tileDragGesture: some Gesture {
             DragGesture(coordinateSpace: .global)
                 .onChanged { value in
@@ -148,7 +155,7 @@ extension UI.GameBoard {
                     }
                 }
         }
-
+        
         private var currentTilePreview: some SwiftUI.View {
             VStack(alignment: .trailing, spacing: 12) {
                 if let tile = state.currentTile {
@@ -177,7 +184,7 @@ extension UI.GameBoard {
                 }
             }
         }
-
+        
         private var placementMessageBanner: some SwiftUI.View {
             Group {
                 if let message = state.placementMessage {
@@ -195,7 +202,7 @@ extension UI.GameBoard {
             }
             .allowsHitTesting(false)
         }
-
+        
         private var meepleActionPanel: some SwiftUI.View {
             Group {
                 if state.phase == .meepleAction, let options = state.meepleOptions {
@@ -213,7 +220,7 @@ extension UI.GameBoard {
                                 }
                             }
                             .buttonStyle(.borderedProminent)
-
+                            
                             if !options.shamanTargets.isEmpty {
                                 Menu {
                                     ForEach(options.shamanTargets) { target in
@@ -236,7 +243,7 @@ extension UI.GameBoard {
                 }
             }
         }
-
+        
         private func meepleHighlightsOverlay(highlights: MeepleHighlights, canvasSize: CGSize) -> some SwiftUI.View {
             let origin = boardOrigin(for: canvasSize)
             let center = point(for: highlights.tileCoordinate, in: canvasSize, origin: origin)
@@ -247,7 +254,7 @@ extension UI.GameBoard {
                 width: size,
                 height: size
             )
-
+            
             return ZStack {
                 ForEach(highlights.anchors) { highlight in
                     let position = CGPoint(
@@ -268,55 +275,55 @@ extension UI.GameBoard {
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
         }
-
+        
         private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
             switch highlight.kind {
-            case .hut: return "house.fill"
-            case let .meeple(pose):
-                switch pose {
-                case .standing: return "person.fill"
-                case .lying: return "figure.walk"
-                }
+                case .hut: return "house.fill"
+                case let .meeple(pose):
+                    switch pose {
+                        case .standing: return "person.fill"
+                        case .lying: return "figure.walk"
+                    }
             }
         }
-
+        
         private func backgroundColor(for highlight: MeepleHighlights.AnchorHighlight) -> Color {
             switch highlight.kind {
-            case .hut: return .orange
-            case .meeple: return .white
+                case .hut: return .orange
+                case .meeple: return .white
             }
         }
-
+        
         private func isHighlightEnabled(_ highlight: MeepleHighlights.AnchorHighlight) -> Bool {
             guard let options = state.meepleOptions else { return false }
             switch highlight.kind {
-            case .hut: return options.inventory.hutCount > 0
-            case .meeple: return options.inventory.meepleCount > 0
+                case .hut: return options.inventory.hutCount > 0
+                case .meeple: return options.inventory.meepleCount > 0
             }
         }
-
+        
         private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
             guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else {
                 return
             }
             let coordinate = state.meepleHighlights.tileCoordinate
             switch highlight.kind {
-            case let .meeple(pose):
-                performAsync {
-                    GameEffect.placeMeeple(.init(featureID: highlight.featureID,
-                                                 pose: pose,
-                                                 coordinate: coordinate,
-                                                 connectionID: highlight.connectionID))
-                }
-            case .hut:
-                performAsync {
-                    GameEffect.placeHut(.init(featureID: highlight.featureID,
-                                              coordinate: coordinate,
-                                              connectionID: highlight.connectionID))
-                }
+                case let .meeple(pose):
+                    performAsync {
+                        GameEffect.placeMeeple(.init(featureID: highlight.featureID,
+                                                     pose: pose,
+                                                     coordinate: coordinate,
+                                                     connectionID: highlight.connectionID))
+                    }
+                case .hut:
+                    performAsync {
+                        GameEffect.placeHut(.init(featureID: highlight.featureID,
+                                                  coordinate: coordinate,
+                                                  connectionID: highlight.connectionID))
+                    }
             }
         }
-
+        
         private func previewTile(for definition: TileDefinition) -> some SwiftUI.View {
             GeometryReader { geo in
                 Canvas { context, _ in
@@ -331,7 +338,7 @@ extension UI.GameBoard {
             }
             .frame(width: 80, height: 80)
         }
-
+        
         private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
             Canvas { context, size in
                 let origin = boardOrigin(for: size)
@@ -340,10 +347,10 @@ extension UI.GameBoard {
                     instance: TileInstance(definitionID: tile.id, coordinate: coordinate, rotation: draftRotation),
                     definition: tile
                 )
-
+                
                 var drawingContext = context
                 draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: tileSize * zoom)
-
+                
                 let ghostSize = tileSize * zoom
                 let rect = CGRect(
                     x: center.x - (ghostSize / 2),
@@ -359,7 +366,7 @@ extension UI.GameBoard {
             .frame(width: canvasSize.width, height: canvasSize.height)
             .allowsHitTesting(false)
         }
-
+        
         private func draw(
             tile: BoardTile,
             at center: CGPoint,
@@ -371,17 +378,17 @@ extension UI.GameBoard {
             context.fill(background, with: .color(Color.gray.opacity(0.35)))
             let strokeStyle = StrokeStyle(lineWidth: 1.5, lineJoin: .round)
             context.stroke(background, with: .color(Color.white.opacity(0.2)), style: strokeStyle)
-
+            
             let edges = tile.rotatedEdges()
             for direction in Direction.cardinals {
                 guard let terrain = edges[direction] else { continue }
                 let edgeRect = edgeRect(for: direction, baseRect: rect, thickness: tileSize * 0.15)
                 context.fill(Path(edgeRect), with: .color(color(for: terrain)))
             }
-
+            
             let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
             context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
-
+            
             // Skeleton overlay legend (see Docs/architecture/...Rendering Specification §7.5):
             //  - colored borders = edge terrain, white diagonals + #ID = connection graph
             //  - white dots = visual anchor coordinates
@@ -389,53 +396,53 @@ extension UI.GameBoard {
             drawVisualAnchors(for: tile, in: rect, context: &context)
             drawMeepleOccupants(for: tile, in: rect, topology: topologySnapshot, context: &context)
         }
-
+        
         private func edgeRect(for direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
             switch direction {
-            case .north:
-                return CGRect(x: baseRect.minX, y: baseRect.minY, width: baseRect.width, height: thickness)
-            case .south:
-                return CGRect(x: baseRect.minX, y: baseRect.maxY - thickness, width: baseRect.width, height: thickness)
-            case .east:
-                return CGRect(x: baseRect.maxX - thickness, y: baseRect.minY, width: thickness, height: baseRect.height)
-            case .west:
-                return CGRect(x: baseRect.minX, y: baseRect.minY, width: thickness, height: baseRect.height)
-            case .center:
-                return baseRect
+                case .north:
+                    return CGRect(x: baseRect.minX, y: baseRect.minY, width: baseRect.width, height: thickness)
+                case .south:
+                    return CGRect(x: baseRect.minX, y: baseRect.maxY - thickness, width: baseRect.width, height: thickness)
+                case .east:
+                    return CGRect(x: baseRect.maxX - thickness, y: baseRect.minY, width: thickness, height: baseRect.height)
+                case .west:
+                    return CGRect(x: baseRect.minX, y: baseRect.minY, width: thickness, height: baseRect.height)
+                case .center:
+                    return baseRect
             }
         }
-
+        
         private func color(for terrain: TerrainType) -> SwiftUI.Color {
             switch terrain {
-            case .forest: return Color.green.opacity(0.7)
-            case .grass: return Color.yellow.opacity(0.6)
-            case .river: return Color.blue.opacity(0.7)
+                case .forest: return Color.green.opacity(0.7)
+                case .grass: return Color.yellow.opacity(0.6)
+                case .river: return Color.blue.opacity(0.7)
             }
         }
-
+        
         private func color(for feature: FeatureType) -> SwiftUI.Color {
             switch feature {
-            case .forest: return .green
-            case .riverSegment: return .blue
-            case .riverSystem: return .cyan
-            case .grassland: return .yellow
+                case .forest: return .green
+                case .riverSegment: return .blue
+                case .riverSystem: return .cyan
+                case .grassland: return .yellow
             }
         }
-
+        
         private func boardOrigin(for size: CGSize) -> CGPoint {
             CGPoint(
                 x: (size.width / 2) + boardOffset.width + boardDragOffset.width,
                 y: (size.height / 2) + boardOffset.height + boardDragOffset.height
             )
         }
-
+        
         private func point(for coordinate: Coordinate, in size: CGSize, origin: CGPoint) -> CGPoint {
             CGPoint(
                 x: origin.x + CGFloat(coordinate.x) * tileSize * zoom,
                 y: origin.y - CGFloat(coordinate.y) * tileSize * zoom
             )
         }
-
+        
         private func updateGhost(for location: CGPoint) {
             guard boardSize != .zero,
                   let definition = state.currentTile else {
@@ -447,7 +454,7 @@ extension UI.GameBoard {
             let dy = (origin.y - location.y) / (tileSize * zoom)
             let coordinate = Coordinate(x: Int(round(dx)), y: Int(round(dy)))
             dragCoordinate = coordinate
-
+            
             let validation = validator.validate(
                 definition: definition,
                 at: coordinate,
@@ -456,12 +463,12 @@ extension UI.GameBoard {
             )
             placementIsValid = validation.isValid
         }
-
+        
         private func resetDrag() {
             dragCoordinate = nil
             placementIsValid = false
         }
-
+        
         private func convertToBoardSpace(_ globalPoint: CGPoint) -> CGPoint? {
             guard boardFrame != .zero else { return nil }
             return CGPoint(
@@ -469,21 +476,21 @@ extension UI.GameBoard {
                 y: globalPoint.y - boardFrame.minY
             )
         }
-
+        
         private func drawConnections(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
             for connection in tile.definition.connections {
                 let start = anchorPoint(for: connection.from, in: rect, rotation: tile.instance.rotation)
                 let end = anchorPoint(for: connection.to, in: rect, rotation: tile.instance.rotation)
-
+                
                 var path = Path()
                 path.move(to: start)
                 path.addLine(to: end)
-
+                
                 let stroke = StrokeStyle(lineWidth: 2, lineCap: .round)
                 context.stroke(path,
                                with: .color(color(for: connection.featureType).opacity(0.6)),
                                style: stroke)
-
+                
                 let midpoint = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
                 let label = Text("#\(connection.id)")
                     .font(.caption2)
@@ -491,7 +498,7 @@ extension UI.GameBoard {
                 context.draw(label, at: midpoint)
             }
         }
-
+        
         private func drawVisualAnchors(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
             guard let anchors = tile.definition.visualAnchors?.features else { return }
             for anchor in anchors {
@@ -505,27 +512,27 @@ extension UI.GameBoard {
                 context.fill(overlay, with: .color(.white))
             }
         }
-
+        
         private func drawMeepleOccupants(for tile: BoardTile, in rect: CGRect, topology: TopologySnapshot?, context: inout GraphicsContext) {
             guard let topology,
                   let connectionMap = topology.tileFeatures[tile.instance.coordinate]
             else { return }
-
+            
             let anchorLookup = Dictionary(uniqueKeysWithValues: tile.definition.visualAnchors?.features.map { ($0.connectionID, $0) } ?? [])
             var featureConnections: [FeatureID: [Int]] = [:]
             for (connectionID, featureID) in connectionMap {
                 featureConnections[featureID, default: []].append(connectionID)
             }
-
+            
             var legacyRendered: Set<FeatureID> = []
-
+            
             for (featureID, connections) in featureConnections {
                 guard let feature = topology.features[featureID], !feature.occupants.isEmpty else { continue }
-
+                
                 let occupantsOnTile = feature.occupants.filter { occupant in
                     occupant.placement?.coordinate == tile.instance.coordinate
                 }
-
+                
                 if !occupantsOnTile.isEmpty {
                     for occupant in occupantsOnTile {
                         let anchor = anchorForOccupant(occupant,
@@ -537,19 +544,19 @@ extension UI.GameBoard {
                     }
                     continue
                 }
-
+                
                 guard !legacyRendered.contains(featureID),
                       let connectionID = connections.first,
                       let connection = tile.definition.connections.first(where: { $0.id == connectionID })
                 else { continue }
-
+                
                 let anchor = anchorLookup[connectionID] ?? fallbackVisualAnchor(for: connection)
                 let basePoint = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
                 draw(occupants: feature.occupants, at: basePoint, in: &context)
                 legacyRendered.insert(featureID)
             }
         }
-
+        
         private func anchorForOccupant(
             _ occupant: PieceOccupant,
             fallbackConnectionID: Int?,
@@ -565,23 +572,23 @@ extension UI.GameBoard {
                     return fallbackVisualAnchor(for: connection)
                 }
             }
-
+            
             if let fallbackID = fallbackConnectionID,
                let connection = tile.definition.connections.first(where: { $0.id == fallbackID }) {
                 return anchorLookup[fallbackID] ?? fallbackVisualAnchor(for: connection)
             }
-
+            
             if let connection = tile.definition.connections.first {
                 return anchorLookup[connection.id] ?? fallbackVisualAnchor(for: connection)
             }
-
+            
             return VisualAnchor(connectionID: -1, type: FeatureType.grassland.rawValue, x: 0.5, y: 0.5)
         }
-
+        
         private func draw(occupant: PieceOccupant, at point: CGPoint, in context: inout GraphicsContext) {
             draw(occupants: [occupant], at: point, spread: false, in: &context)
         }
-
+        
         private func draw(occupants: [PieceOccupant], at point: CGPoint, spread: Bool = true, in context: inout GraphicsContext) {
             let total = max(1, occupants.count)
             let baseline = spread ? CGFloat(total - 1) / 2.0 : 0
@@ -589,12 +596,12 @@ extension UI.GameBoard {
                 let offsetX = spread ? (CGFloat(index) - baseline) * 14 : 0
                 let position = CGPoint(x: point.x + offsetX, y: point.y)
                 let rect = CGRect(x: position.x - 8, y: position.y - 8, width: 16, height: 16)
-
+                
                 var circle = Path()
                 circle.addEllipse(in: rect)
                 context.fill(circle, with: .color(occupant.player.tint))
                 context.stroke(circle, with: .color(.black.opacity(0.5)), lineWidth: 1)
-
+                
                 let symbol = symbol(for: occupant.piece)
                 let text = Text(symbol)
                     .font(.system(size: 8))
@@ -602,31 +609,88 @@ extension UI.GameBoard {
                 context.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
             }
         }
+        
+        private func drawDebugFeatureInfo(
+            for coordinate: Coordinate,
+            origin: CGPoint,
+            canvasSize: CGSize,
+            in context: inout GraphicsContext,
+            tileSize: CGFloat
+        ) {
+            guard let topology = topologySnapshot,
+                  let connectionMap = topology.tileFeatures[coordinate]
+            else { return }
 
+            let baseRect = CGRect(
+                x: origin.x + CGFloat(coordinate.x) * tileSize - tileSize / 2,
+                y: origin.y - CGFloat(coordinate.y) * tileSize - tileSize / 2,
+                width: tileSize,
+                height: tileSize
+            )
+
+            let insetRect = baseRect.insetBy(dx: tileSize * 0.08, dy: tileSize * 0.08)
+
+            for (connectionID, featureID) in connectionMap {
+                guard let feature = topology.features[featureID] else { continue }
+                let label = "F\(featureID.rawValue) o:\(feature.openConnectors)"
+
+                // Position labels at connection corners/sides deterministically.
+                let positions: [CGPoint] = [
+                    CGPoint(x: insetRect.minX, y: insetRect.minY), // 0
+                    CGPoint(x: insetRect.midX, y: insetRect.minY), // 1
+                    CGPoint(x: insetRect.maxX, y: insetRect.minY), // 2
+                    CGPoint(x: insetRect.maxX, y: insetRect.midY), // 3
+                    CGPoint(x: insetRect.maxX, y: insetRect.maxY), // 4
+                    CGPoint(x: insetRect.midX, y: insetRect.maxY), // 5
+                    CGPoint(x: insetRect.minX, y: insetRect.maxY), // 6
+                    CGPoint(x: insetRect.minX, y: insetRect.midY)  // 7
+                ]
+                let pos = positions[abs(connectionID) % positions.count]
+
+                let text = Text(label)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.white)
+
+                let resolved = context.resolve(text)
+                let textSize = resolved.measure(in: .zero)
+                let badgeRect = CGRect(
+                    x: pos.x - textSize.width / 2 - 4,
+                    y: pos.y - textSize.height / 2 - 2,
+                    width: textSize.width + 8,
+                    height: textSize.height + 4
+                )
+                context.fill(
+                    Path(roundedRect: badgeRect, cornerRadius: 4),
+                    with: .color(Color.black.opacity(0.55))
+                )
+                context.draw(resolved, at: pos, anchor: .center)
+            }
+        }
+        
         private func anchorPoint(for endpoint: ConnectionEndpoint, in rect: CGRect, rotation: Rotation) -> CGPoint {
             let rotated = endpoint.rotated(by: rotation)
             switch rotated {
-            case .north:
-                return CGPoint(x: rect.midX, y: rect.minY)
-            case .south:
-                return CGPoint(x: rect.midX, y: rect.maxY)
-            case .east:
-                return CGPoint(x: rect.maxX, y: rect.midY)
-            case .west:
-                return CGPoint(x: rect.minX, y: rect.midY)
-            case .center:
-                return rect.center
+                case .north:
+                    return CGPoint(x: rect.midX, y: rect.minY)
+                case .south:
+                    return CGPoint(x: rect.midX, y: rect.maxY)
+                case .east:
+                    return CGPoint(x: rect.maxX, y: rect.midY)
+                case .west:
+                    return CGPoint(x: rect.minX, y: rect.midY)
+                case .center:
+                    return rect.center
             }
         }
-
+        
         private func rotate(_ point: CGPoint, around pivot: CGPoint, rotation: Rotation) -> CGPoint {
             let translated = CGPoint(x: point.x - pivot.x, y: point.y - pivot.y)
             let angle: CGFloat
             switch rotation {
-            case .degrees0: angle = 0
-            case .degrees90: angle = .pi / 2
-            case .degrees180: angle = .pi
-            case .degrees270: angle = 3 * .pi / 2
+                case .degrees0: angle = 0
+                case .degrees90: angle = .pi / 2
+                case .degrees180: angle = .pi
+                case .degrees270: angle = 3 * .pi / 2
             }
             let rotated = CGPoint(
                 x: translated.x * cos(angle) - translated.y * sin(angle),
@@ -634,7 +698,7 @@ extension UI.GameBoard {
             )
             return CGPoint(x: rotated.x + pivot.x, y: rotated.y + pivot.y)
         }
-
+        
         private func rotatedAnchorPoint(for anchor: VisualAnchor, in rect: CGRect, rotation: Rotation) -> CGPoint {
             var point = CGPoint(
                 x: rect.minX + CGFloat(anchor.x) * rect.width,
@@ -643,45 +707,45 @@ extension UI.GameBoard {
             point = rotate(point, around: rect.center, rotation: rotation)
             return point
         }
-
+        
         private func fallbackVisualAnchor(for connection: TileConnection) -> VisualAnchor {
             let direction = connection.from.direction ?? connection.to.direction
             let coords: (Double, Double)
             switch direction {
-            case .north: coords = (0.5, 0.1)
-            case .south: coords = (0.5, 0.9)
-            case .east: coords = (0.9, 0.5)
-            case .west: coords = (0.1, 0.5)
-            case .center, .none: coords = (0.5, 0.5)
+                case .north: coords = (0.5, 0.1)
+                case .south: coords = (0.5, 0.9)
+                case .east: coords = (0.9, 0.5)
+                case .west: coords = (0.1, 0.5)
+                case .center, .none: coords = (0.5, 0.5)
             }
             return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: coords.0, y: coords.1)
         }
-
+        
         private func symbol(for piece: Piece) -> String {
             switch piece {
-            case .hut: return "▲"
-            case let .tribeMember(pose):
-                switch pose {
-                case .standing: return "S"
-                case .lying: return "H"
-                }
+                case .hut: return "▲"
+                case let .tribeMember(pose):
+                    switch pose {
+                        case .standing: return "S"
+                        case .lying: return "H"
+                    }
             }
         }
-
+        
         private func rotateClockwise() {
             let next = draftRotation.rotatedClockwise
             performAsync {
                 GameEffect.setDraftRotation(next)
             }
         }
-
+        
         private func rotateCounterClockwise() {
             let next = draftRotation.rotatedCounterClockwise
             performAsync {
                 GameEffect.setDraftRotation(next)
             }
         }
-
+        
         private var scoreboardPanel: some SwiftUI.View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -692,15 +756,15 @@ extension UI.GameBoard {
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.7))
                 }
-
+                
                 ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
                     scoreboardRow(for: entry.element, index: entry.offset)
                 }
-
+                
                 Divider().background(Color.white.opacity(0.2))
-
+                
                 deckStacks
-
+                
                 if let scoreEvent = state.lastScoreEvent {
                     lastScoreEventView(scoreEvent)
                 }
@@ -709,7 +773,7 @@ extension UI.GameBoard {
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
-
+        
         private var deckStacks: some SwiftUI.View {
             HStack(spacing: 12) {
                 deckCard(
@@ -726,7 +790,7 @@ extension UI.GameBoard {
                 )
             }
         }
-
+        
         private func deckCard(title: String, icon: String, count: Int, isActive: Bool) -> some SwiftUI.View {
             VStack(spacing: 4) {
                 Label(title, systemImage: icon)
@@ -745,7 +809,7 @@ extension UI.GameBoard {
                     .stroke(Color.white.opacity(isActive ? 0.4 : 0.1), lineWidth: 1)
             )
         }
-
+        
         private func lastScoreEventView(_ event: ScoreEvent) -> some SwiftUI.View {
             let winners = event.winners.map { $0.displayName }.joined(separator: ", ")
             return HStack {
@@ -763,16 +827,16 @@ extension UI.GameBoard {
             .background(Color.black.opacity(0.3))
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
-
+        
         private var maxScoreValue: Double {
             max(1, Double(state.players.map { $0.score }.max() ?? 1))
         }
-
+        
         private func scoreboardRow(for player: Player, index: Int) -> some SwiftUI.View {
             let isActive = index == state.activePlayerIndex
             let delta = state.scoreDeltas[player.id]
             let maxScore = maxScoreValue
-
+            
             return VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Circle()
@@ -800,7 +864,7 @@ extension UI.GameBoard {
             .background(isActive ? Color.white.opacity(0.15) : Color.black.opacity(0.2))
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
-
+        
         private var finalScoringBanner: some SwiftUI.View {
             Group {
                 if state.phase == .finalScoring {
@@ -821,14 +885,14 @@ extension UI.GameBoard {
 private extension PlayerColor {
     var tint: SwiftUI.Color {
         switch self {
-        case .yellow: return .yellow
-        case .red: return .red
-        case .green: return .green
-        case .blue: return .blue
-        case .violet: return .purple
+            case .yellow: return .yellow
+            case .red: return .red
+            case .green: return .green
+            case .blue: return .blue
+            case .violet: return .purple
         }
     }
-
+    
     var displayName: String {
         rawValue.capitalized
     }
@@ -837,14 +901,14 @@ private extension PlayerColor {
 private extension GamePhase {
     var label: String {
         switch self {
-        case .setup: return "Setup"
-        case .draft: return "Draft"
-        case .placement: return "Placement"
-        case .immediateAction: return "Immediate Action"
-        case .meepleAction: return "Meeple"
-        case .scoring: return "Scoring"
-        case .endTurn: return "End Turn"
-        case .finalScoring: return "Final Scoring"
+            case .setup: return "Setup"
+            case .draft: return "Draft"
+            case .placement: return "Placement"
+            case .immediateAction: return "Immediate Action"
+            case .meepleAction: return "Meeple"
+            case .scoring: return "Scoring"
+            case .endTurn: return "End Turn"
+            case .finalScoring: return "Final Scoring"
         }
     }
 }
@@ -852,10 +916,10 @@ private extension GamePhase {
 private extension FeatureType {
     var displayName: String {
         switch self {
-        case .forest: return "Forest"
-        case .grassland: return "Grassland"
-        case .riverSegment: return "River Segment"
-        case .riverSystem: return "River System"
+            case .forest: return "Forest"
+            case .grassland: return "Grassland"
+            case .riverSegment: return "River Segment"
+            case .riverSystem: return "River System"
         }
     }
 }
@@ -863,19 +927,19 @@ private extension FeatureType {
 private extension Rotation {
     var rotatedClockwise: Rotation {
         switch self {
-        case .degrees0: return .degrees90
-        case .degrees90: return .degrees180
-        case .degrees180: return .degrees270
-        case .degrees270: return .degrees0
+            case .degrees0: return .degrees90
+            case .degrees90: return .degrees180
+            case .degrees180: return .degrees270
+            case .degrees270: return .degrees0
         }
     }
-
+    
     var rotatedCounterClockwise: Rotation {
         switch self {
-        case .degrees0: return .degrees270
-        case .degrees90: return .degrees0
-        case .degrees180: return .degrees90
-        case .degrees270: return .degrees180
+            case .degrees0: return .degrees270
+            case .degrees90: return .degrees0
+            case .degrees180: return .degrees90
+            case .degrees270: return .degrees180
         }
     }
 }

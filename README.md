@@ -7,6 +7,11 @@
 
 This repository contains the source code for the digital adaptation of **Carcassonne: Hunters & Gatherers (2020 Edition)**. The project is architected as a scalable, modular iOS/macOS application using **Unidirectional Data Flow (UDF)** via [Darwin Relux](https://github.com/ivalx1s/darwin-relux).
 
+## 📦 Tile Deck Counts (spec)
+- Total tiles: **95**
+- Split: **1 Start**, **78 Regular**, **16 Menhir**
+- If `Specs/tile_db.json` deviates from these counts, the app will still launch but bootstrap will log a warning so you can correct the data before release.
+
 ## 🚀 Getting Started
 
 This project uses a custom toolchain based on **XcodeGen** and a helper utility **`xcgen`** to manage local package dependencies and project generation. The `.xcodeproj` file is **not** committed to version control.

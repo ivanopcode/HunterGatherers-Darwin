@@ -18,7 +18,7 @@ public struct FeatureScorer {
             totalPoints: basePoints,
             winners: majority,
             assignments: assignments,
-            shouldReturnMeeples: true
+            shouldReturnMeeples: shouldReturnMeeples(for: feature.type)
         )
     }
 
@@ -36,10 +36,25 @@ public struct FeatureScorer {
     private func majorityPlayers(in feature: Feature) -> [PlayerColor] {
         var counts: [PlayerColor: Int] = [:]
         for occupant in feature.occupants {
-            guard case .tribeMember = occupant.piece else { continue }
+            guard case let .tribeMember(pose) = occupant.piece else { continue }
+            switch feature.type {
+            case .forest, .riverSegment, .riverSystem:
+                guard pose == .standing else { continue }
+            case .grassland:
+                guard pose == .lying else { continue }
+            }
             counts[occupant.player, default: 0] += 1
         }
         guard let maxCount = counts.values.max(), maxCount > 0 else { return [] }
         return counts.filter { $0.value == maxCount }.map { $0.key }.sorted { $0.rawValue < $1.rawValue }
+    }
+
+    private func shouldReturnMeeples(for type: FeatureType) -> Bool {
+        switch type {
+        case .forest, .riverSegment, .riverSystem:
+            return true
+        case .grassland:
+            return false
+        }
     }
 }

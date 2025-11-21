@@ -23,17 +23,20 @@ public actor GameLoopSaga: Relux.Saga {
     private let topologyManager: TopologyManager
     private let scorer: FeatureScorer
     private let menhirResolver: MenhirActionResolver
+    private let finalScorer: FinalScorer
 
     public init(
         placementValidator: PlacementValidator = .init(),
         topologyManager: TopologyManager = .init(),
         scorer: FeatureScorer = .init(),
-        menhirResolver: MenhirActionResolver = .init()
+        menhirResolver: MenhirActionResolver = .init(),
+        finalScorer: FinalScorer = .init()
     ) {
         self.placementValidator = placementValidator
         self.topologyManager = topologyManager
         self.scorer = scorer
         self.menhirResolver = menhirResolver
+        self.finalScorer = finalScorer
     }
 
     public func apply(_ effect: any Relux.Effect) async {
@@ -117,20 +120,33 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func drawNextTile() async {
-        guard let tile = popNextTile() else {
-            await startFinalScoring()
-            return
+        var remainingAttempts = deck.regularDeck.count + deck.menhirDeck.count
+        while remainingAttempts > 0 {
+            guard let candidate = popNextTile() else {
+                await startFinalScoring()
+                return
+            }
+
+            if placementValidator.hasAnyLegalPlacement(definition: candidate, on: board) {
+                currentTile = candidate
+                currentRotation = .degrees0
+                let deckState = currentDeckState()
+                await actions {
+                    GameAction.setCurrentTile(candidate)
+                    GameAction.setDeckState(deckState)
+                    GameAction.setPhase(.placement)
+                    GameAction.setDraftRotation(.degrees0)
+                    GameAction.setPlacementMessage(nil)
+                }
+                return
+            } else {
+                // No legal placement: requeue the tile to the bottom of its deck and try next.
+                requeue(tile: candidate)
+                remainingAttempts -= 1
+            }
         }
-        currentTile = tile
-        currentRotation = .degrees0
-        let deckState = currentDeckState()
-        await actions {
-            GameAction.setCurrentTile(tile)
-            GameAction.setDeckState(deckState)
-            GameAction.setPhase(.placement)
-            GameAction.setDraftRotation(.degrees0)
-            GameAction.setPlacementMessage(nil)
-        }
+        await actions { GameAction.setPlacementMessage("No legal moves remain. Ending game.") }
+        await startFinalScoring()
     }
 
     private func setDraftRotation(_ rotation: Rotation) async {
@@ -190,7 +206,7 @@ public actor GameLoopSaga: Relux.Saga {
             .filter { $0.openConnectors == 0 && !scoredFeatures.contains($0.id) }
             .map(\.id)
         lastPlacedTile = boardTile
-
+        await resolveImmediateActions(tile: boardTile, topology: topologySnapshot)
         await prepareMeeplePhase(tile: boardTile, topology: topologySnapshot)
     }
 
@@ -223,6 +239,15 @@ public actor GameLoopSaga: Relux.Saga {
         guard !deck.regularDeck.isEmpty else { return nil }
         let nextID = deck.regularDeck.removeFirst()
         return definitions[nextID]
+    }
+
+    private func requeue(tile: TileDefinition) {
+        switch tile.deck {
+        case .menhir:
+            deck.menhirDeck.append(tile.id)
+        case .regular, .start:
+            deck.regularDeck.append(tile.id)
+        }
     }
 
     private func currentDeckState() -> DeckState {
@@ -490,10 +515,70 @@ public actor GameLoopSaga: Relux.Saga {
         }
     }
 
+    private func resolveImmediateActions(tile: BoardTile, topology: TopologySnapshot) async {
+        switch tile.definition.special {
+        case .logboat:
+            // score lakes in all river features on this tile
+            let connectionMap = topology.tileFeatures[tile.instance.coordinate] ?? [:]
+            let riverFeatures = connectionMap.values.compactMap { topology.features[$0] }.filter { $0.type.isRiver }
+            let lakes = riverFeatures.reduce(into: 0) { $0 += $1.lakeCount }
+            let result = menhirResolver.resolveLogboat(lakeCount: lakes)
+            if result.points > 0, players.indices.contains(activePlayerIndex) {
+                players[activePlayerIndex].score += result.points
+                let player = players[activePlayerIndex].id
+                await actions {
+                    GameAction.applyScore(player: player, delta: result.points)
+                    GameActionLog("Logboat: +\(result.points) points for \(player.rawValue)")
+                }
+            }
+        case .huntingTrap:
+            let connectionMap = topology.tileFeatures[tile.instance.coordinate] ?? [:]
+            let grassFeatures = connectionMap.values.compactMap { topology.features[$0] }.filter { $0.type == .grassland }
+            let animals = grassFeatures.flatMap { $0.animals }
+            let result = menhirResolver.resolveHuntingTrap(animals: animals)
+            if result.points > 0, players.indices.contains(activePlayerIndex) {
+                players[activePlayerIndex].score += result.points
+                let player = players[activePlayerIndex].id
+                await actions {
+                    GameAction.applyScore(player: player, delta: result.points)
+                    GameActionLog("Hunting Trap: +\(result.points) points for \(player.rawValue)")
+                }
+            }
+        case .shaman:
+            // handled via shamanTargets in meeple phase
+            break
+        case .none, .wildfire, .pitTrap, .raft, .mushrooms:
+            break
+        }
+    }
+
     private func startFinalScoring() async {
         await scorePendingFeatures()
+        let topologySnapshot = await topologyManager.snapshot()
+        let outcomes = finalScorer.score(topology: topologySnapshot)
+        var updatedPlayers = players
+        for outcome in outcomes {
+            for assignment in outcome.assignments {
+                if let idx = updatedPlayers.firstIndex(where: { $0.id == assignment.player }) {
+                    updatedPlayers[idx].score += assignment.points
+                }
+                await actions {
+                    GameAction.applyScore(player: assignment.player, delta: assignment.points)
+                    GameAction.didScoreFeature(ScoreEvent(
+                        featureID: outcome.featureID,
+                        featureType: outcome.featureType,
+                        totalPoints: assignment.points,
+                        winners: [assignment.player]
+                    ))
+                }
+            }
+        }
+
+        players = updatedPlayers
         let deckState = currentDeckState()
+        let _updatedPlayers = updatedPlayers
         await actions {
+            GameAction.setPlayers(_updatedPlayers)
             GameAction.setCurrentTile(nil)
             GameAction.setDeckState(deckState)
             GameAction.setPhase(.finalScoring)
@@ -607,7 +692,7 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func shamanTargets(for topology: TopologySnapshot) -> [ShamanTarget] {
-        guard currentTile?.special == .shaman,
+        guard (currentTile?.special == .shaman || lastPlacedTile?.definition.special == .shaman),
               players.indices.contains(activePlayerIndex)
         else { return [] }
 
