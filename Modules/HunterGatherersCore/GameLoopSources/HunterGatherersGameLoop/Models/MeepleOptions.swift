@@ -67,15 +67,17 @@ public struct MeepleHighlights: Sendable {
         }
 
         public let featureID: FeatureID
+        public let featureType: FeatureType
         public let connectionID: Int
         public let anchor: VisualAnchor
         public let kind: Kind
 
         public var id: Int { connectionID }
 
-        public init(connectionID: Int, featureID: FeatureID, anchor: VisualAnchor, kind: Kind) {
+        public init(connectionID: Int, featureID: FeatureID, featureType: FeatureType, anchor: VisualAnchor, kind: Kind) {
             self.connectionID = connectionID
             self.featureID = featureID
+            self.featureType = featureType
             self.anchor = anchor
             self.kind = kind
         }

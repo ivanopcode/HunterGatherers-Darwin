@@ -681,9 +681,17 @@ public actor GameLoopSaga: Relux.Saga {
 
             if meepleSet.contains(feature.id),
                let pose = options.meepleTargets.first(where: { $0.id == feature.id })?.pose {
-                anchors.append(.init(connectionID: connection.id, featureID: feature.id, anchor: anchor, kind: .meeple(pose)))
+                anchors.append(.init(connectionID: connection.id,
+                                     featureID: feature.id,
+                                     featureType: feature.type,
+                                     anchor: anchor,
+                                     kind: .meeple(pose)))
             } else if hutSet.contains(feature.id) {
-                anchors.append(.init(connectionID: connection.id, featureID: feature.id, anchor: anchor, kind: .hut))
+                anchors.append(.init(connectionID: connection.id,
+                                     featureID: feature.id,
+                                     featureType: feature.type,
+                                     anchor: anchor,
+                                     kind: .hut))
             }
         }
 

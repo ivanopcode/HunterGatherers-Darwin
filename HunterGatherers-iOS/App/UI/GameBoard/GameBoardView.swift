@@ -255,25 +255,74 @@ extension UI.GameBoard {
                 height: size
             )
             
+            let positioned = layoutHighlights(highlights.anchors, in: rect)
+
             return ZStack {
-                ForEach(highlights.anchors) { highlight in
-                    let position = CGPoint(
-                        x: rect.minX + CGFloat(highlight.anchor.x) * rect.width,
-                        y: rect.minY + CGFloat(highlight.anchor.y) * rect.height
-                    )
+                ForEach(positioned, id: \.highlight.id) { item in
+                    let highlight = item.highlight
+                    let position = item.position
                     Button(action: { handleHighlightTap(highlight) }) {
-                        Image(systemName: iconName(for: highlight))
-                            .font(.caption)
-                            .padding(8)
-                            .background(backgroundColor(for: highlight))
-                            .clipShape(Circle())
-                            .shadow(radius: 2)
+                        HStack(spacing: 6) {
+                            Image(systemName: iconName(for: highlight))
+                                .font(.caption)
+                            Text(label(for: highlight))
+                                .font(.caption2)
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(backgroundColor(for: highlight))
+                        .clipShape(Capsule())
+                        .shadow(radius: 2)
                     }
                     .disabled(!isHighlightEnabled(highlight))
                     .position(position)
                 }
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
+        }
+
+        private func layoutHighlights(_ anchors: [MeepleHighlights.AnchorHighlight], in rect: CGRect) -> [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] {
+            // Group anchors by normalized anchor point to avoid overlapping badges.
+            let groups = Dictionary(grouping: anchors) { anchor in
+                AnchorKey(x: anchor.anchor.x, y: anchor.anchor.y)
+            }
+
+            var positioned: [(MeepleHighlights.AnchorHighlight, CGPoint)] = []
+            let baseRadius = min(rect.width, rect.height) * 0.12
+
+            for group in groups.values {
+                if group.count == 1, let item = group.first {
+                    let pos = CGPoint(
+                        x: rect.minX + CGFloat(item.anchor.x) * rect.width,
+                        y: rect.minY + CGFloat(item.anchor.y) * rect.height
+                    )
+                    positioned.append((item, pos))
+                    continue
+                }
+
+                for (idx, item) in group.enumerated() {
+                    let angle = (Double(idx) / Double(group.count)) * 2 * .pi
+                    let radius = baseRadius + CGFloat(group.count - 1) * 2
+                    let base = CGPoint(
+                        x: rect.minX + CGFloat(item.anchor.x) * rect.width,
+                        y: rect.minY + CGFloat(item.anchor.y) * rect.height
+                    )
+                    let offset = CGPoint(
+                        x: base.x + CGFloat(cos(angle)) * radius,
+                        y: base.y + CGFloat(sin(angle)) * radius
+                    )
+                    positioned.append((item, offset))
+                }
+            }
+
+            return positioned
+        }
+
+        private struct AnchorKey: Hashable {
+            let x: Double
+            let y: Double
         }
         
         private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
@@ -288,9 +337,27 @@ extension UI.GameBoard {
         }
         
         private func backgroundColor(for highlight: MeepleHighlights.AnchorHighlight) -> Color {
+            switch highlight.featureType {
+                case .forest: return Color.green.opacity(0.85)
+                case .grassland: return Color.yellow.opacity(0.85)
+                case .riverSegment, .riverSystem: return Color.blue.opacity(0.85)
+            }
+        }
+
+        private func label(for highlight: MeepleHighlights.AnchorHighlight) -> String {
+            let base: String
+            switch highlight.featureType {
+            case .forest: base = "Forest"
+            case .grassland: base = "Field"
+            case .riverSegment, .riverSystem: base = "River"
+            }
             switch highlight.kind {
-                case .hut: return .orange
-                case .meeple: return .white
+            case .hut: return "\(base) #\(highlight.connectionID) • Hut"
+            case let .meeple(pose):
+                switch pose {
+                case .standing: return "\(base) #\(highlight.connectionID) • Meeple"
+                case .lying: return "\(base) #\(highlight.connectionID) • Hunter"
+                }
             }
         }
         
