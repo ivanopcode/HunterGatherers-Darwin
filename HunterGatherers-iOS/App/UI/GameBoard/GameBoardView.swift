@@ -939,39 +939,69 @@ extension UI.GameBoard {
         }
         
         private var deckStacks: some SwiftUI.View {
-            HStack(spacing: 12) {
+            let isBonus = state.deckState.isBonusTurn
+            return HStack(spacing: 16) {
                 deckCard(
                     title: "Regular",
                     icon: "square.stack.3d.down.right",
                     count: state.deckState.regularDeckCount,
-                    isActive: true
+                    isActive: !isBonus
                 )
                 deckCard(
                     title: "Menhir",
-                    icon: "triangle",
+                    icon: "triangle.fill",
                     count: state.deckState.menhirDeckCount,
-                    isActive: state.deckState.isBonusTurn
+                    isActive: isBonus,
+                    isSpecial: true
                 )
             }
         }
         
-        private func deckCard(title: String, icon: String, count: Int, isActive: Bool) -> some SwiftUI.View {
-            VStack(spacing: 4) {
+        private func deckCard(
+            title: String,
+            icon: String,
+            count: Int,
+            isActive: Bool,
+            isSpecial: Bool = false
+        ) -> some SwiftUI.View {
+            let activeColor: Color = isSpecial ? .purple : .blue
+            let baseBackground = isActive
+                ? activeColor.opacity(isSpecial ? 0.35 : 0.3)
+                : Color.black.opacity(0.2)
+            let borderColor = isActive
+                ? (isSpecial ? Color.purple : Color.white.opacity(0.6))
+                : Color.white.opacity(0.08)
+            
+            return VStack(spacing: 6) {
                 Label(title, systemImage: icon)
-                    .font(.caption)
-                    .foregroundColor(isActive ? .white : .gray)
+                    .font(.caption.bold())
+                    .foregroundColor(isActive ? (isSpecial ? .purple : .white) : .gray)
                 Text("\(count)")
                     .font(.title2.bold())
-                    .foregroundColor(isActive ? .white : .gray)
+                    .foregroundColor(isActive ? .white : .gray.opacity(0.5))
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(isActive ? Color.blue.opacity(0.35) : Color.gray.opacity(0.3))
+            .background(baseBackground)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color.white.opacity(isActive ? 0.4 : 0.1), lineWidth: 1)
+                    .stroke(borderColor, lineWidth: isActive ? 2 : 1)
             )
+            .overlay(alignment: .topTrailing) {
+                if !isActive {
+                    Image(systemName: "lock.fill")
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.6))
+                        .padding(6)
+                        .opacity(isSpecial ? 0.75 : 0.5)
+                }
+            }
+            .saturation(isActive ? 1 : 0)
+            .opacity(isActive ? 1 : 0.55)
+            .shadow(color: isActive ? activeColor.opacity(0.35) : .clear, radius: isActive ? 8 : 0, x: 0, y: 2)
+            .scaleEffect(isActive ? 1.05 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isActive)
         }
         
         private func lastScoreEventView(_ event: ScoreEvent) -> some SwiftUI.View {
