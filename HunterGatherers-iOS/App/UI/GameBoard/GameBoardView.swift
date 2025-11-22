@@ -290,30 +290,20 @@ extension UI.GameBoard {
             }
 
             var positioned: [(MeepleHighlights.AnchorHighlight, CGPoint)] = []
-            let baseRadius = min(rect.width, rect.height) * 0.12
+            let spacing: CGFloat = 22
 
             for group in groups.values {
-                if group.count == 1, let item = group.first {
-                    let pos = CGPoint(
-                        x: rect.minX + CGFloat(item.anchor.x) * rect.width,
-                        y: rect.minY + CGFloat(item.anchor.y) * rect.height
-                    )
+                let sorted = group.sorted { $0.id < $1.id }
+                guard let first = sorted.first else { continue }
+                let base = CGPoint(
+                    x: rect.minX + CGFloat(first.anchor.x) * rect.width,
+                    y: rect.minY + CGFloat(first.anchor.y) * rect.height
+                )
+                let mid = CGFloat(sorted.count - 1) / 2
+                for (idx, item) in sorted.enumerated() {
+                    let dy = (CGFloat(idx) - mid) * spacing
+                    let pos = CGPoint(x: base.x, y: base.y + dy)
                     positioned.append((item, pos))
-                    continue
-                }
-
-                for (idx, item) in group.enumerated() {
-                    let angle = (Double(idx) / Double(group.count)) * 2 * .pi
-                    let radius = baseRadius + CGFloat(group.count - 1) * 2
-                    let base = CGPoint(
-                        x: rect.minX + CGFloat(item.anchor.x) * rect.width,
-                        y: rect.minY + CGFloat(item.anchor.y) * rect.height
-                    )
-                    let offset = CGPoint(
-                        x: base.x + CGFloat(cos(angle)) * radius,
-                        y: base.y + CGFloat(sin(angle)) * radius
-                    )
-                    positioned.append((item, offset))
                 }
             }
 
@@ -355,7 +345,9 @@ extension UI.GameBoard {
             case .hut: return "\(base) #\(highlight.featureID.rawValue) • Hut"
             case let .meeple(pose):
                 switch pose {
-                case .standing: return "\(base) #\(highlight.featureID.rawValue) • Meeple"
+                case .standing:
+                    let role = (highlight.featureType == .riverSegment || highlight.featureType == .riverSystem) ? "Fisherman" : "Meeple"
+                    return "\(base) #\(highlight.featureID.rawValue) • \(role)"
                 case .lying: return "\(base) #\(highlight.featureID.rawValue) • Hunter"
                 }
             }

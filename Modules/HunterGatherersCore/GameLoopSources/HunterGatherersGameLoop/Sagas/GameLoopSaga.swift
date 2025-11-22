@@ -602,40 +602,49 @@ public actor GameLoopSaga: Relux.Saga {
 
         var meepleTargets: [FeatureID: MeepleTarget] = [:]
         var hutTargets: [FeatureID: MeepleTarget] = [:]
+        var hutSystemsSeen: Set<UUID> = []
 
         for connection in tile.definition.connections {
             guard let featureID = connectionMap[connection.id],
                   let feature = topology.features[featureID],
-                  feature.memberTiles.contains(tile.instance.coordinate),
-                  feature.occupants.isEmpty
+                  feature.memberTiles.contains(tile.instance.coordinate)
             else { continue }
+
+            let hasMeeple = feature.occupants.contains(where: { occ in
+                if case .tribeMember = occ.piece { return true }
+                return false
+            })
+            let hasHut = feature.occupants.contains(where: { occ in
+                if case .hut = occ.piece { return true }
+                return false
+            })
 
             switch feature.type {
             case .grassland:
-                if meepleTargets[feature.id] == nil {
+                if meepleTargets[feature.id] == nil, !hasMeeple {
                     meepleTargets[feature.id] = MeepleTarget(
                         featureID: feature.id,
                         featureType: feature.type,
                         pose: .lying
                     )
                 }
-            case .forest, .riverSegment:
-                if meepleTargets[feature.id] == nil {
+            case .forest, .riverSegment, .riverSystem:
+                if meepleTargets[feature.id] == nil, !hasMeeple {
                     meepleTargets[feature.id] = MeepleTarget(
                         featureID: feature.id,
                         featureType: feature.type,
                         pose: .standing
                     )
                 }
-                if hutTargets[feature.id] == nil, feature.type.isRiver {
-                    hutTargets[feature.id] = MeepleTarget(
-                        featureID: feature.id,
-                        featureType: feature.type,
-                        pose: nil
-                    )
-                }
-            case .riverSystem:
-                if hutTargets[feature.id] == nil {
+                if feature.type.isRiver,
+                   hutTargets[feature.id] == nil,
+                   !hasHut,
+                   !systemHasHut(for: feature, in: topology) {
+                    // Deduplicate hut option per river system so lakes expose a single hut choice.
+                    if let systemID = feature.systemID {
+                        guard !hutSystemsSeen.contains(systemID) else { continue }
+                        hutSystemsSeen.insert(systemID)
+                    }
                     hutTargets[feature.id] = MeepleTarget(
                         featureID: feature.id,
                         featureType: feature.type,
@@ -674,19 +683,35 @@ public actor GameLoopSaga: Relux.Saga {
             guard let featureID = connectionMap[connection.id],
                   let feature = topology.features[featureID],
                   feature.memberTiles.contains(tile.instance.coordinate),
-                  feature.occupants.isEmpty
+                  feature.occupants.contains(where: { occ in
+                      if case .hut = occ.piece { return false }
+                      if case .tribeMember = occ.piece { return false }
+                      return false
+                  }) == false
             else { continue }
 
             guard let anchor = anchorLookup[connection.id] ?? fallbackAnchor(for: connection) else { continue }
 
+            let hasMeeple = feature.occupants.contains { occ in
+                if case .tribeMember = occ.piece { return true }
+                return false
+            }
+            let hasHut = feature.occupants.contains { occ in
+                if case .hut = occ.piece { return true }
+                return false
+            }
+
             if meepleSet.contains(feature.id),
-               let pose = options.meepleTargets.first(where: { $0.id == feature.id })?.pose {
+               let pose = options.meepleTargets.first(where: { $0.id == feature.id })?.pose,
+               !hasMeeple {
                 anchors.append(.init(connectionID: connection.id,
                                      featureID: feature.id,
                                      featureType: feature.type,
                                      anchor: anchor,
                                      kind: .meeple(pose)))
-            } else if hutSet.contains(feature.id) {
+            }
+
+            if hutSet.contains(feature.id), !hasHut {
                 anchors.append(.init(connectionID: connection.id,
                                      featureID: feature.id,
                                      featureType: feature.type,
@@ -722,6 +747,24 @@ public actor GameLoopSaga: Relux.Saga {
         }
 
         return targets
+    }
+
+    private func systemHasHut(for feature: Feature, in topology: TopologySnapshot) -> Bool {
+        guard feature.type.isRiver else { return false }
+        let system = feature.systemID
+        return topology.features.values.contains { other in
+            guard other.type.isRiver else { return false }
+            // If we have a system ID, match on it; otherwise, only match the same feature.
+            if let system {
+                guard other.systemID == system else { return false }
+            } else {
+                guard other.id == feature.id else { return false }
+            }
+            return other.occupants.contains {
+                if case .hut = $0.piece { return true }
+                return false
+            }
+        }
     }
 
     private func placementMessage(for errors: [PlacementValidationError]) -> String {

@@ -72,7 +72,14 @@ public struct MeepleHighlights: Sendable {
         public let anchor: VisualAnchor
         public let kind: Kind
 
-        public var id: Int { connectionID }
+        public var id: String {
+            switch kind {
+            case .hut:
+                return "hut-\(featureID.rawValue)-\(connectionID)"
+            case let .meeple(pose):
+                return "meeple-\(featureID.rawValue)-\(pose.rawValue)-\(connectionID)"
+            }
+        }
 
         public init(connectionID: Int, featureID: FeatureID, featureType: FeatureType, anchor: VisualAnchor, kind: Kind) {
             self.connectionID = connectionID

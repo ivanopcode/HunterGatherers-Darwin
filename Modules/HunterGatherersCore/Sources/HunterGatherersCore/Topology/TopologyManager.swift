@@ -52,6 +52,16 @@ public actor TopologyManager {
 
         tileIndexes[coordinate] = index
 
+        if tile.definition.hasLake {
+            let riverFeatures = index.connectionToFeature.compactMap { (connectionID, featureID) -> FeatureID? in
+                guard let connection = connectionLookup[connectionID], connection.featureType.isRiver else { return nil }
+                return featureID
+            }
+            if let first = riverFeatures.first, riverFeatures.count > 1 {
+                unifySystemIDs(primary: first, others: Array(riverFeatures.dropFirst()))
+            }
+        }
+
         for direction in Direction.cardinals {
             let neighborCoordinate = coordinate.neighbor(in: direction)
             guard let neighborTile = board.tile(at: neighborCoordinate) else { continue }
@@ -155,6 +165,8 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         let mushrooms = connection.featureType == .forest ? assets.mushrooms : 0
         let animals = connection.featureType == .grassland ? assets.animals : []
         let lakeCount = (tile.definition.hasLake && connection.featureType.isRiver) ? 1 : 0
+        let systemID: UUID? = connection.featureType.isRiver ? UUID() : nil
+        let isLake = tile.definition.hasLake && connection.featureType.isRiver
 
         let accumulator = FeatureAccumulator(
             id: identifier,
@@ -165,7 +177,9 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
             mushrooms: mushrooms,
             animals: animals,
             hasMenhir: tile.definition.assets.menhir && connection.featureType == .forest,
-            lakeCount: lakeCount
+            lakeCount: lakeCount,
+            systemID: systemID,
+            isLake: isLake
         )
 
         parents[identifier] = identifier
@@ -224,6 +238,13 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         }
 
         leftData.merge(with: rightData)
+        if leftData.type.isRiver && rightData.type.isRiver {
+            mergeSystemIDs(primary: leftRoot, rhs: rightRoot)
+            // Refresh after mergeSystemIDs may have updated stored data
+            leftData = featureData[leftRoot] ?? leftData
+        } else if leftData.systemID == nil {
+            leftData.systemID = rightData.systemID
+        }
         parents[rightRoot] = leftRoot
         featureData[leftRoot] = leftData
         featureData.removeValue(forKey: rightRoot)
@@ -235,6 +256,40 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         guard var data = featureData[feature] else { return }
         data.openConnectors = max(0, data.openConnectors - count)
         featureData[feature] = data
+    }
+
+    private func unifySystemIDs(primary: FeatureID, others: [FeatureID]) {
+        guard var primaryData = featureData[primary] else { return }
+        let system = primaryData.systemID ?? UUID()
+        primaryData.systemID = system
+        featureData[primary] = primaryData
+
+        for id in others {
+            guard var data = featureData[id] else { continue }
+            data.systemID = system
+            featureData[id] = data
+        }
+    }
+
+    /// Merge system IDs for river features when two systems connect.
+    private func mergeSystemIDs(primary: FeatureID, rhs: FeatureID) {
+        guard var primaryData = featureData[primary], let rhsData = featureData[rhs] else { return }
+        let targetSystem = primaryData.systemID ?? rhsData.systemID ?? UUID()
+        primaryData.systemID = targetSystem
+        featureData[primary] = primaryData
+
+        if let oldSystem = rhsData.systemID, oldSystem != targetSystem {
+            // Reassign every feature that belonged to the old system ID.
+            for (id, var data) in featureData where data.systemID == oldSystem {
+                data.systemID = targetSystem
+                featureData[id] = data
+            }
+        }
+
+        if var rhsUpdated = featureData[rhs] {
+            rhsUpdated.systemID = targetSystem
+            featureData[rhs] = rhsUpdated
+        }
     }
 
     private func mergeConnectorCount(slotsA: [EdgeSlot], slotsB: [EdgeSlot], direction: Direction) -> Int {
@@ -278,6 +333,8 @@ private struct FeatureAccumulator: Sendable {
     var animals: [AnimalType]
     var hasMenhir: Bool
     var lakeCount: Int
+    var systemID: UUID?
+    var isLake: Bool
 
     init(
         id: FeatureID,
@@ -289,7 +346,9 @@ private struct FeatureAccumulator: Sendable {
         mushrooms: Int = 0,
         animals: [AnimalType] = [],
         hasMenhir: Bool = false,
-        lakeCount: Int = 0
+        lakeCount: Int = 0,
+        systemID: UUID? = nil,
+        isLake: Bool = false
     ) {
         self.id = id
         self.type = type
@@ -301,6 +360,8 @@ private struct FeatureAccumulator: Sendable {
         self.animals = animals
         self.hasMenhir = hasMenhir
         self.lakeCount = lakeCount
+        self.systemID = systemID
+        self.isLake = isLake
     }
 
     mutating func merge(with other: FeatureAccumulator) {
@@ -318,6 +379,7 @@ private struct FeatureAccumulator: Sendable {
         animals.append(contentsOf: other.animals)
         hasMenhir = hasMenhir || other.hasMenhir
         lakeCount += other.lakeCount
+        if systemID == nil { systemID = other.systemID }
     }
 
     func asFeature() -> Feature {
@@ -331,7 +393,9 @@ private struct FeatureAccumulator: Sendable {
             mushrooms: mushrooms,
             animals: animals,
             hasMenhir: hasMenhir,
-            lakeCount: lakeCount
+            lakeCount: lakeCount,
+            systemID: systemID,
+            isLake: isLake
         )
     }
 }

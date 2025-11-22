@@ -12,37 +12,44 @@ public struct FinalScorer: Sendable {
     public func score(topology: TopologySnapshot) -> [FinalScoreOutcome] {
         var outcomes: [FinalScoreOutcome] = []
 
-        for feature in topology.features.values {
-            switch feature.type {
-            case .riverSystem:
-                if let outcome = scoreRiver(feature) {
-                    outcomes.append(outcome)
-                }
-            case .grassland:
-                if let outcome = scoreGrassland(feature) {
-                    outcomes.append(outcome)
-                }
-            case .forest, .riverSegment:
-                continue
+        outcomes.append(contentsOf: scoreRiverSystems(topology: topology))
+
+        for feature in topology.features.values where feature.type == .grassland {
+            if let outcome = scoreGrassland(feature) {
+                outcomes.append(outcome)
             }
         }
 
         return outcomes
     }
 
-    private func scoreRiver(_ feature: Feature) -> FinalScoreOutcome? {
-        let huts = occupants(of: feature, matching: { occ in
-            if case .hut = occ.piece { return true }
-            return false
-        })
-        guard let majority = majorityPlayers(from: huts) else { return nil }
-        let points = feature.fish + feature.lakeCount
-        let assignments = majority.map { ScoreAssignment(player: $0, points: points) }
-        return FinalScoreOutcome(
-            featureID: feature.id,
-            featureType: feature.type,
-            assignments: assignments
-        )
+    private func scoreRiverSystems(topology: TopologySnapshot) -> [FinalScoreOutcome] {
+        // Group river segments by systemID; fallback to feature.id if nil.
+        let riverFeatures = topology.features.values.filter { $0.type.isRiver }
+        let systems = Dictionary(grouping: riverFeatures) { feature in
+            feature.systemID ?? UUID(uuidString: feature.id.rawValue.description) ?? UUID()
+        }
+
+        var outcomes: [FinalScoreOutcome] = []
+
+        for (_, segments) in systems {
+            let huts = segments.flatMap { occupants(of: $0, matching: { occ in
+                if case .hut = occ.piece { return true }
+                return false
+            }) }
+            guard let majority = majorityPlayers(from: huts), !majority.isEmpty else { continue }
+            let points = segments.reduce(0) { $0 + $1.fish }
+            let assignments = majority.map { ScoreAssignment(player: $0, points: points) }
+            if let first = segments.first {
+                outcomes.append(FinalScoreOutcome(
+                    featureID: first.id,
+                    featureType: .riverSystem,
+                    assignments: assignments
+                ))
+            }
+        }
+
+        return outcomes
     }
 
     private func scoreGrassland(_ feature: Feature) -> FinalScoreOutcome? {
