@@ -238,6 +238,7 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         }
 
         leftData.merge(with: rightData)
+        featureData[leftRoot] = leftData
         if leftData.type.isRiver && rightData.type.isRiver {
             mergeSystemIDs(primary: leftRoot, rhs: rightRoot)
             // Refresh after mergeSystemIDs may have updated stored data

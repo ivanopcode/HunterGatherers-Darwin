@@ -59,4 +59,30 @@ struct TopologyManagerTests {
         let mergedRiver = snapshot.features.values.first { $0.type.isRiver }
         #expect(mergedRiver?.openConnectors == 2)
     }
+
+    @Test("River stays open when connected to a lake arm")
+    func riverIntoLakeArmDoesNotClose() async throws {
+        let definitions = try TileDatabaseLoader.load().reduce(into: [TileDefinition.ID: TileDefinition]()) { lookup, def in
+            lookup[def.id] = def
+        }
+        let lake = try #require(definitions["REG_LAKE_3WAY_04"])
+        let river = try #require(definitions["REG_FILL_078"])
+
+        var harness = LayoutHarness()
+        _ = await harness.place(lake, at: .init(x: 0, y: 1))
+
+        let snapshot = await harness.place(river, at: .init(x: 1, y: 1), rotation: .degrees90)
+
+        let riverFeatures = snapshot.features.values.filter { $0.type.isRiver }
+        #expect(riverFeatures.count == 1)
+
+        let feature = try #require(riverFeatures.first)
+        #expect(feature.memberTiles.contains(.init(x: 0, y: 1)))
+        #expect(feature.memberTiles.contains(.init(x: 1, y: 1)))
+        #expect(feature.openConnectors == 3)
+
+        let leftTileFeature = try #require(snapshot.tileFeatures[.init(x: 0, y: 1)]?[0])
+        let rightTileFeature = try #require(snapshot.tileFeatures[.init(x: 1, y: 1)]?[0])
+        #expect(leftTileFeature == rightTileFeature)
+    }
 }
