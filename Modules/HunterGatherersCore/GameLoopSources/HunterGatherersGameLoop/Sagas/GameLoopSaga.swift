@@ -212,7 +212,8 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func advanceTurn() async {
-        if isBonusTurn {
+        let bonusTurnPending = isBonusTurn || menhirBonusPending
+        if bonusTurnPending {
             isBonusTurn = false
         } else {
             activePlayerIndex = (activePlayerIndex + 1) % playerCount
@@ -255,7 +256,7 @@ public actor GameLoopSaga: Relux.Saga {
         DeckState(
             regularDeckCount: deck.regularDeck.count,
             menhirDeckCount: deck.menhirDeck.count,
-            isBonusTurn: isBonusTurn
+            isBonusTurn: isBonusTurn || menhirBonusPending
         )
     }
 
@@ -548,7 +549,7 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func handleMenhirBonus(triggered: Bool) async {
-        guard triggered, !isBonusTurn, !deck.menhirDeck.isEmpty else { return }
+        guard triggered, !(isBonusTurn || menhirBonusPending), !deck.menhirDeck.isEmpty else { return }
         isBonusTurn = true
         menhirBonusPending = true
         let deckState = currentDeckState()
