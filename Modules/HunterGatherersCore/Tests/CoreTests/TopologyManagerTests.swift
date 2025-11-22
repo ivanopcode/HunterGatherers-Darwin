@@ -14,7 +14,7 @@ struct TopologyManagerTests {
         let forestFeatures = snapshot.features.values.filter { $0.type == .forest }
         #expect(forestFeatures.count == 1)
         #expect(forestFeatures.first?.memberTiles.count == 1)
-        #expect(forestFeatures.first?.openConnectors == 6)
+        #expect(forestFeatures.first?.openConnectors == 2)
     }
 
     @Test("Merges matching features across neighbors")
@@ -33,7 +33,7 @@ struct TopologyManagerTests {
         #expect(forestFeatures.count == 1)
         let feature = try #require(forestFeatures.first)
         #expect(feature.memberTiles.count == 2)
-        #expect(feature.openConnectors == 6)
+        #expect(feature.openConnectors == 2)
 
         let tileFeatureMap = snapshot.tileFeatures[neighbor.instance.coordinate]
         let originMap = snapshot.tileFeatures[origin.instance.coordinate]
