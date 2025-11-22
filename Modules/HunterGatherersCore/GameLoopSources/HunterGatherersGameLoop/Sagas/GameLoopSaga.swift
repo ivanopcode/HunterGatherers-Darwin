@@ -188,6 +188,7 @@ public actor GameLoopSaga: Relux.Saga {
             rotation: rotation
         )
         let boardTile = BoardTile(instance: instance, definition: definition)
+        await logSlotNotation(for: boardTile)
         let topologySnapshot = await topologyManager.integrate(tile: boardTile, board: board)
         board.place(boardTile)
         currentTile = nil
@@ -256,6 +257,48 @@ public actor GameLoopSaga: Relux.Saga {
             menhirDeckCount: deck.menhirDeck.count,
             isBonusTurn: isBonusTurn
         )
+    }
+
+    // MARK: - Debug helpers
+
+    private func logSlotNotation(for tile: BoardTile) async {
+#if DEBUG
+        let rotation = tile.instance.rotation
+        let connectionLines = tile.definition.connections.map { connection -> String in
+            let slots = resolveSlots(connection, rotation: rotation).sorted { $0.rawValue < $1.rawValue }
+            let slotList = slots.map(slotKeyword).joined(separator: ", ")
+            return "[\(connection.id)] \(connection.featureType): \(slotList)"
+        }.joined(separator: " | ")
+
+        let message = "[Tile] \(tile.definition.id) @ \(tile.instance.coordinate) rot=\(rotation.angle)° -> \(connectionLines)"
+        await actions {
+            GameActionLog(message)
+        }
+#endif
+    }
+
+    private func resolveSlots(_ connection: TileConnection, rotation: Rotation) -> [EdgeSlot] {
+        let base = connection.slots.isEmpty
+            ? connection.cardinalDirections.compactMap { $0.centerSlot }
+            : connection.slots
+        return base.map { $0.rotated(by: rotation) }
+    }
+
+    private func slotKeyword(_ slot: EdgeSlot) -> String {
+        switch slot {
+        case .nLeft: return "N_LEFT"
+        case .nCenter: return "N_CENTER"
+        case .nRight: return "N_RIGHT"
+        case .eLeft: return "E_LEFT"
+        case .eCenter: return "E_CENTER"
+        case .eRight: return "E_RIGHT"
+        case .sLeft: return "S_LEFT"
+        case .sCenter: return "S_CENTER"
+        case .sRight: return "S_RIGHT"
+        case .wLeft: return "W_LEFT"
+        case .wCenter: return "W_CENTER"
+        case .wRight: return "W_RIGHT"
+        }
     }
 
     private func prepareMeeplePhase(tile: BoardTile, topology: TopologySnapshot) async {
@@ -602,7 +645,19 @@ public actor GameLoopSaga: Relux.Saga {
 
         var meepleTargets: [FeatureID: MeepleTarget] = [:]
         var hutTargets: [FeatureID: MeepleTarget] = [:]
-        var hutSystemsSeen: Set<UUID> = []
+        var hutSystemsSeen: Set<AnyHashable> = []
+
+        // If a river system feature exists on this tile, prefer exposing the hut option for that
+        // system connection instead of the per-arm segments.
+        let systemIDsOnTile: Set<AnyHashable> = Set(
+            connectionMap.compactMap { connID, featureID in
+                guard let feature = topology.features[featureID],
+                      feature.type == .riverSystem,
+                      let sys = feature.systemID
+                else { return nil }
+                return AnyHashable(sys)
+            }
+        )
 
         for connection in tile.definition.connections {
             guard let featureID = connectionMap[connection.id],
@@ -640,11 +695,16 @@ public actor GameLoopSaga: Relux.Saga {
                    hutTargets[feature.id] == nil,
                    !hasHut,
                    !systemHasHut(for: feature, in: topology) {
-                    // Deduplicate hut option per river system so lakes expose a single hut choice.
-                    if let systemID = feature.systemID {
-                        guard !hutSystemsSeen.contains(systemID) else { continue }
-                        hutSystemsSeen.insert(systemID)
+                    let systemKey: AnyHashable = feature.systemID.map(AnyHashable.init) ?? AnyHashable("feature-\(feature.id.rawValue)")
+
+                    // If a riverSystem connection exists for this system, expose only that as the hut option.
+                    if feature.type == .riverSegment, systemIDsOnTile.contains(systemKey) {
+                        continue
                     }
+
+                    guard !hutSystemsSeen.contains(systemKey) else { continue }
+                    hutSystemsSeen.insert(systemKey)
+
                     hutTargets[feature.id] = MeepleTarget(
                         featureID: feature.id,
                         featureType: feature.type,
