@@ -60,6 +60,34 @@ struct TopologyManagerTests {
         #expect(mergedRiver?.openConnectors == 2)
     }
 
+    @Test("River closes only when both ends are capped")
+    func riverClosesWithCaps() async throws {
+        let manager = TopologyManager()
+        var board = BoardSnapshot()
+
+        let origin = TestTiles.boardTile(definition: TestTiles.riverStraight, coordinate: .init(x: 0, y: 0))
+        _ = await manager.integrate(tile: origin, board: board)
+        board.place(origin)
+
+        let middle = TestTiles.boardTile(definition: TestTiles.riverStraight, coordinate: .init(x: 0, y: 1))
+        _ = await manager.integrate(tile: middle, board: board)
+        board.place(middle)
+
+        let northCap = TestTiles.boardTile(definition: TestTiles.riverCap, coordinate: .init(x: 0, y: 2), rotation: .degrees180)
+        _ = await manager.integrate(tile: northCap, board: board)
+        board.place(northCap)
+
+        let southCap = TestTiles.boardTile(definition: TestTiles.riverCap, coordinate: .init(x: 0, y: -1))
+        let snapshot = await manager.integrate(tile: southCap, board: board)
+
+        let rivers = snapshot.features.values.filter { $0.type.isRiver }
+        #expect(rivers.count == 1)
+
+        let river = try #require(rivers.first)
+        #expect(river.memberTiles.count == 4)
+        #expect(river.openConnectors == 0)
+    }
+
     @Test("River stays open when connected to a lake arm")
     func riverIntoLakeArmDoesNotClose() async throws {
         let definitions = try TileDatabaseLoader.load().reduce(into: [TileDefinition.ID: TileDefinition]()) { lookup, def in
@@ -84,5 +112,29 @@ struct TopologyManagerTests {
         let leftTileFeature = try #require(snapshot.tileFeatures[.init(x: 0, y: 1)]?[0])
         let rightTileFeature = try #require(snapshot.tileFeatures[.init(x: 1, y: 1)]?[0])
         #expect(leftTileFeature == rightTileFeature)
+    }
+
+    @Test("Feature IDs never reuse existing values when generator lags behind")
+    func featureIDsStayUnique() async {
+        let manager = TopologyManager()
+        var board = BoardSnapshot()
+
+        let origin = TestTiles.boardTile(definition: TestTiles.forestStraight, coordinate: .init(x: 0, y: 0))
+        let firstSnapshot = await manager.integrate(tile: origin, board: board)
+        board.place(origin)
+
+        let existingIDs = Set(firstSnapshot.tileFeatures.values.flatMap { $0.values })
+        let highestExisting = existingIDs.map { $0.rawValue }.max() ?? 0
+
+        await manager.debugSetNextFeatureID(1)
+
+        let distant = TestTiles.boardTile(definition: TestTiles.riverStraight, coordinate: .init(x: 5, y: 5))
+        let secondSnapshot = await manager.integrate(tile: distant, board: board)
+        board.place(distant)
+
+        let distantMapping = secondSnapshot.tileFeatures[distant.instance.coordinate] ?? [:]
+        let newIDs = Set(distantMapping.values)
+        #expect(newIDs.allSatisfy { !existingIDs.contains($0) })
+        #expect(newIDs.map { $0.rawValue }.min() ?? 0 > highestExisting)
     }
 }

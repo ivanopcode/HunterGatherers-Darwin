@@ -34,6 +34,22 @@ enum TestTiles {
         assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
     )
 
+    static let riverCap = TileDefinition(
+        id: "RIVER_CAP",
+        deck: .regular,
+        edges: [
+            .north: .river,
+            .east: .grass,
+            .south: .grass,
+            .west: .grass
+        ],
+        connections: [
+            TileConnection(id: 0, from: .north, to: .north, featureType: .riverSegment),
+            TileConnection(id: 1, from: .east, to: .west, featureType: .grassland)
+        ],
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+
     static func boardTile(
         definition: TileDefinition,
         coordinate: Coordinate,

@@ -30,6 +30,7 @@ public actor TopologyManager {
         let connectionLookup = tile.definition.connectionMap
         var resolvedSlots: [Int: [EdgeSlot]] = [:]
         var resolvedDirections: [Int: [Direction]] = [:]
+        var mergeHistory: [FeatureID: Set<FeatureID>] = [:]
 
         for connection in tile.definition.connections {
             let slots = resolveSlots(for: connection, rotation: rotation)
@@ -98,7 +99,8 @@ public actor TopologyManager {
                     slotsA: filteredSlotsA,
                     neighborConnection: neighborConnection,
                     slotsB: neighborSlots,
-                    direction: direction
+                    direction: direction,
+                    mergeHistory: &mergeHistory
                 )
             }
         }
@@ -153,9 +155,8 @@ public actor TopologyManager {
         return .init(features: featureSnapshot, tileFeatures: tileFeatureSnapshot)
     }
 
-private func createFeature(for connection: TileConnection, slots: [EdgeSlot], tile: BoardTile) -> FeatureID {
-        let identifier = FeatureID(nextFeatureID)
-        nextFeatureID += 1
+    private func createFeature(for connection: TileConnection, slots: [EdgeSlot], tile: BoardTile) -> FeatureID {
+        let identifier = allocateFeatureID()
 
         let openConnectors = slots.isEmpty
             ? connection.cardinalDirections.count
@@ -185,6 +186,34 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         parents[identifier] = identifier
         featureData[identifier] = accumulator
         return identifier
+    }
+
+    private func allocateFeatureID() -> FeatureID {
+        let maxExisting = highestAllocatedFeatureID()
+        if nextFeatureID <= maxExisting {
+            debugLog("nextFeatureID (\(nextFeatureID)) was behind max allocated ID (\(maxExisting)); bumping generator.")
+            nextFeatureID = maxExisting + 1
+        }
+
+        var candidate = FeatureID(nextFeatureID)
+        while parents[candidate] != nil || featureData[candidate] != nil {
+            debugLog("Feature ID collision on \(candidate.rawValue); advancing generator.")
+            nextFeatureID += 1
+            candidate = FeatureID(nextFeatureID)
+        }
+
+        nextFeatureID += 1
+        return candidate
+    }
+
+    private func highestAllocatedFeatureID() -> Int {
+        let parentMax = parents.keys.map(\.rawValue).max() ?? 0
+        let dataMax = featureData.keys.map(\.rawValue).max() ?? 0
+        let tileIndexMax = tileIndexes.values
+            .flatMap { $0.connectionToFeature.values }
+            .map(\.rawValue)
+            .max() ?? 0
+        return max(parentMax, dataMax, tileIndexMax)
     }
 
     private func matchNeighborConnection(
@@ -222,14 +251,21 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         slotsA: [EdgeSlot],
         neighborConnection: TileConnection,
         slotsB: [EdgeSlot],
-        direction: Direction
+        direction: Direction,
+        mergeHistory: inout [FeatureID: Set<FeatureID>]
     ) {
         let leftRoot = find(lhs)
         let rightRoot = find(rhs)
+        let alreadyMerged = mergeHistory[lhs]?.contains(leftRoot) ?? false
 
         guard leftRoot != rightRoot else {
+            consolidateFeaturesSharingRoot(lhs: lhs, rhs: rhs, root: leftRoot)
             let matched = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB, direction: direction)
             consumeConnectors(for: leftRoot, count: matched)
+            if !alreadyMerged {
+                debugLog("Unexpected identical roots for features \(lhs.rawValue) and \(rhs.rawValue); treated as already merged.")
+            }
+            mergeHistory[lhs, default: []].insert(leftRoot)
             return
         }
 
@@ -251,12 +287,47 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         featureData.removeValue(forKey: rightRoot)
         let slotCount = mergeConnectorCount(slotsA: slotsA, slotsB: slotsB, direction: direction)
         consumeConnectors(for: leftRoot, count: slotCount)
+        mergeHistory[lhs, default: []].insert(leftRoot)
     }
 
     private func consumeConnectors(for feature: FeatureID, count: Int) {
         guard var data = featureData[feature] else { return }
         data.openConnectors = max(0, data.openConnectors - count)
         featureData[feature] = data
+    }
+
+    private func consolidateFeaturesSharingRoot(lhs: FeatureID, rhs: FeatureID, root: FeatureID) {
+        var updated = featureData[root]
+        var merged = false
+
+        if lhs != root, let lhsData = featureData[lhs] {
+            if var existing = updated {
+                existing.merge(with: lhsData)
+                updated = existing
+            } else {
+                updated = lhsData
+            }
+            featureData.removeValue(forKey: lhs)
+            parents[lhs] = root
+            merged = true
+        }
+
+        if rhs != root, let rhsData = featureData[rhs] {
+            if var existing = updated {
+                existing.merge(with: rhsData)
+                updated = existing
+            } else {
+                updated = rhsData
+            }
+            featureData.removeValue(forKey: rhs)
+            parents[rhs] = root
+            merged = true
+        }
+
+        if merged, let mergedData = updated {
+            featureData[root] = mergedData
+            debugLog("Consolidated duplicate feature data into root \(root.rawValue).")
+        }
     }
 
     private func unifySystemIDs(primary: FeatureID, others: [FeatureID]) {
@@ -316,6 +387,18 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         let root = find(parent)
         parents[id] = root
         return root
+    }
+
+#if DEBUG
+    func debugSetNextFeatureID(_ value: Int) {
+        nextFeatureID = value
+    }
+#endif
+
+    private func debugLog(_ message: String) {
+#if DEBUG
+        print("[TopologyManager] \(message)")
+#endif
     }
 }
 

@@ -57,6 +57,45 @@ struct FeatureScorerTests {
     }
 
     @Test
+    func scoresClosedRiverWithFish() throws {
+        let occupant = PieceOccupant(player: .blue, piece: .tribeMember(.standing))
+        let feature = Feature(
+            id: .init(5),
+            type: .riverSegment,
+            memberTiles: [.init(x: 0, y: 0), .init(x: 0, y: 1), .init(x: 0, y: 2), .init(x: 0, y: 3)],
+            openConnectors: 0,
+            occupants: [occupant],
+            fish: 2,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false
+        )
+
+        let outcome = scorer.score(feature: feature)
+        let points = try #require(outcome?.totalPoints)
+        #expect(points == 6)
+        #expect(outcome?.winners == [.blue])
+    }
+
+    @Test
+    func ignoresOpenRiver() {
+        let occupant = PieceOccupant(player: .yellow, piece: .tribeMember(.standing))
+        let feature = Feature(
+            id: .init(6),
+            type: .riverSystem,
+            memberTiles: [.init(x: 0, y: 0), .init(x: 0, y: 1)],
+            openConnectors: 1,
+            occupants: [occupant],
+            fish: 1,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false
+        )
+
+        #expect(scorer.score(feature: feature) == nil)
+    }
+
+    @Test
     func ignoresOpenFeature() {
         let feature = Feature(
             id: .init(3),
