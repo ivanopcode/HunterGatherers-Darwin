@@ -297,8 +297,9 @@ private func createFeature(for connection: TileConnection, slots: [EdgeSlot], ti
         for slot in slotsA where slot.direction == direction {
             if slotsB.contains(slot.opposing) { merged += 1 }
         }
-        // Each matched slot represents one connector on each feature; consume both sides.
-        return max(2, merged * 2)
+        // Each matched slot represents one connector on each feature; consume both sides,
+        // but do not over-consume when only a single slot matched.
+        return merged * 2
     }
 
     private func resolveSlots(for connection: TileConnection, rotation: Rotation) -> [EdgeSlot] {
