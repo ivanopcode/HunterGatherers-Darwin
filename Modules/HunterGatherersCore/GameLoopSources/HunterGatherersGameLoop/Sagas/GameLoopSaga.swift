@@ -58,6 +58,15 @@ public actor GameLoopSaga: Relux.Saga {
             await resolveMeeplePhase()
         case let .returnMeeple(target):
             await returnMeeple(target)
+#if DEBUG
+        case let .debugForceBonus(tile, isBonus):
+            currentTile = tile
+            isBonusTurn = isBonus
+            let deckState = currentDeckState()
+            await actions {
+                GameAction.setDeckState(deckState)
+            }
+#endif
         }
     }
 
@@ -120,11 +129,11 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func drawNextTile() async {
-        var remainingAttempts = deck.regularDeck.count + deck.menhirDeck.count
+        let totalAttempts = isBonusTurn ? deck.menhirDeck.count : (deck.regularDeck.count + deck.menhirDeck.count)
+        var remainingAttempts = totalAttempts
         while remainingAttempts > 0 {
             guard let candidate = popNextTile() else {
-                await startFinalScoring()
-                return
+                break
             }
 
             if placementValidator.hasAnyLegalPlacement(definition: candidate, on: board) {
@@ -145,8 +154,18 @@ public actor GameLoopSaga: Relux.Saga {
                 remainingAttempts -= 1
             }
         }
-        await actions { GameAction.setPlacementMessage("No legal moves remain. Ending game.") }
-        await startFinalScoring()
+        if isBonusTurn {
+            await actions {
+                GameAction.setPlacementMessage("No legal Menhir placements. Bonus turn forfeited.")
+                GameAction.setBonusStatus(nil)
+            }
+            isBonusTurn = false
+            menhirBonusPending = false
+            await advanceTurn()
+        } else {
+            await actions { GameAction.setPlacementMessage("No legal moves remain. Ending game.") }
+            await startFinalScoring()
+        }
     }
 
     private func setDraftRotation(_ rotation: Rotation) async {
@@ -162,6 +181,16 @@ public actor GameLoopSaga: Relux.Saga {
             await actions {
                 GameAction.setPlacementMessage("Draw a tile before placing.")
             }
+            return
+        }
+
+        let isBonus = currentDeckState().isBonusTurn
+        if isBonus && definition.deck != .menhir {
+            await actions { GameAction.setPlacementMessage("Cannot play a regular tile during a bonus turn.") }
+            return
+        }
+        if !isBonus && definition.deck == .menhir {
+            await actions { GameAction.setPlacementMessage("Cannot play a Menhir tile during a regular turn.") }
             return
         }
 
@@ -212,9 +241,13 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func advanceTurn() async {
-        let bonusTurnPending = isBonusTurn || menhirBonusPending
-        if bonusTurnPending {
+        if menhirBonusPending {
+            // Enter bonus mode without rotating the active player.
+            isBonusTurn = true
+        } else if isBonusTurn {
+            // Bonus turn just finished; rotate to next player.
             isBonusTurn = false
+            activePlayerIndex = (activePlayerIndex + 1) % playerCount
         } else {
             activePlayerIndex = (activePlayerIndex + 1) % playerCount
         }
@@ -226,6 +259,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setActivePlayerIndex(index)
             GameAction.setPhase(.draft)
             GameAction.setDeckState(deckState)
+            GameAction.setBonusStatus(nil)
         }
         await drawNextTile()
     }
@@ -233,11 +267,15 @@ public actor GameLoopSaga: Relux.Saga {
     private func popNextTile() -> TileDefinition? {
         if menhirBonusPending {
             menhirBonusPending = false
-            if !deck.menhirDeck.isEmpty {
-                let menhirID = deck.menhirDeck.removeFirst()
-                return definitions[menhirID]
-            }
+            isBonusTurn = true
         }
+
+        if isBonusTurn {
+            guard !deck.menhirDeck.isEmpty else { return nil }
+            let menhirID = deck.menhirDeck.removeFirst()
+            return definitions[menhirID]
+        }
+
         guard !deck.regularDeck.isEmpty else { return nil }
         let nextID = deck.regularDeck.removeFirst()
         return definitions[nextID]
@@ -389,6 +427,16 @@ public actor GameLoopSaga: Relux.Saga {
             }
             if feature.type == .forest && feature.hasMenhir {
                 menhirTriggered = true
+            } else if feature.type == .forest && !feature.hasMenhir {
+                await actions {
+                    GameAction.setPlacementMessage("Forest completed. No Menhir present.")
+                }
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    await self?.actions {
+                        GameAction.setPlacementMessage(nil)
+                    }
+                }
             }
         }
 
@@ -556,6 +604,11 @@ public actor GameLoopSaga: Relux.Saga {
         await actions {
             GameAction.setDeckState(deckState)
             GameAction.setPlacementMessage("Bonus turn! Draw a Menhir tile.")
+        }
+        if let bonusPlayer = players.indices.contains(activePlayerIndex) ? players[activePlayerIndex].id : nil {
+            await actions {
+                GameAction.setBonusStatus(.init(player: bonusPlayer, reason: "Closed a menhir forest"))
+            }
         }
     }
 
@@ -902,6 +955,13 @@ public actor GameLoopSaga: Relux.Saga {
             return "\(direction.displayName) edge doesn't match its neighbor."
         }
     }
+
+#if DEBUG
+    func debugSetCurrentTile(_ tile: TileDefinition?, bonusTurn: Bool) {
+        currentTile = tile
+        isBonusTurn = bonusTurn
+    }
+#endif
 }
 
 private extension Direction {

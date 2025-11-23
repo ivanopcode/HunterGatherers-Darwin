@@ -14,6 +14,7 @@ public actor GameState: Relux.BusinessState {
     public private(set) var scoredFeatures: Set<FeatureID> = []
     public private(set) var meepleOptions: MeeplePlacementOptions?
     public private(set) var meepleHighlights: MeepleHighlights = .empty
+    public private(set) var bonusStatus: BonusStatus?
 
     public init() {}
 
@@ -47,6 +48,8 @@ public actor GameState: Relux.BusinessState {
             self.meepleOptions = options
         case let .setMeepleHighlights(highlights):
             self.meepleHighlights = highlights
+        case let .setBonusStatus(status):
+            self.bonusStatus = status
         case let .updateBoard(board):
             self.board = board
         case let .updateTopology(snapshot):
@@ -73,6 +76,7 @@ public actor GameState: Relux.BusinessState {
         scoredFeatures.removeAll()
         meepleOptions = nil
         meepleHighlights = .empty
+        bonusStatus = nil
     }
 
     public func snapshot() -> GameStateSnapshot {
@@ -87,7 +91,8 @@ public actor GameState: Relux.BusinessState {
             topology: topology,
             scoredFeatures: scoredFeatures,
             meepleOptions: meepleOptions,
-            meepleHighlights: meepleHighlights
+            meepleHighlights: meepleHighlights,
+            bonusStatus: bonusStatus
         )
     }
 }
@@ -104,4 +109,5 @@ public struct GameStateSnapshot: Sendable {
     public let scoredFeatures: Set<FeatureID>
     public let meepleOptions: MeeplePlacementOptions?
     public let meepleHighlights: MeepleHighlights
+    public let bonusStatus: BonusStatus?
 }

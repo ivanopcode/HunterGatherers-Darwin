@@ -79,6 +79,33 @@ struct GameLoopSagaTests {
         #expect(snapshot.players.first?.inventory.meepleCount == 5)
         #expect(snapshot.topology?.features[featureID]?.occupants.isEmpty == true)
     }
+
+    @Test
+    func blocksRegularTileDuringBonusTurn() async throws {
+        let relux = try await makeRelux()
+        let setup = makeSetup()
+        await actions {
+            GameEffect.startGame(setup)
+        }
+
+        // Force a bonus state while holding a regular tile.
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+        let regularTile = try #require(snapshot.currentTile)
+
+        await actions {
+            GameEffect.debugForceBonus(tile: regularTile, isBonus: true)
+        }
+
+        await actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 1, y: 0), rotation: .degrees0))
+        }
+
+        let updated = await MainActor.run { relux.store.getState(GameState.self) }
+        let updatedSnapshot = await updated.snapshot()
+
+        #expect(updatedSnapshot.board.tile(at: .init(x: 1, y: 0)) == nil)
+    }
 }
 
 private func makeSetup() -> GameSetup {

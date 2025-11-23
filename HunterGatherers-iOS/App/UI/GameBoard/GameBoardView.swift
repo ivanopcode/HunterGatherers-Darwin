@@ -926,9 +926,13 @@ extension UI.GameBoard {
                 }
                 
                 Divider().background(Color.white.opacity(0.2))
-                
+
                 deckStacks
                 
+                if let bonus = state.bonusStatus {
+                    bonusBanner(for: bonus)
+                }
+
                 if let scoreEvent = state.lastScoreEvent {
                     lastScoreEventView(scoreEvent)
                 }
@@ -941,67 +945,42 @@ extension UI.GameBoard {
         private var deckStacks: some SwiftUI.View {
             let isBonus = state.deckState.isBonusTurn
             return HStack(spacing: 16) {
-                deckCard(
-                    title: "Regular",
-                    icon: "square.stack.3d.down.right",
+                DeckStackView(
+                    type: .regular,
                     count: state.deckState.regularDeckCount,
                     isActive: !isBonus
                 )
-                deckCard(
-                    title: "Menhir",
-                    icon: "triangle.fill",
+                DeckStackView(
+                    type: .menhir,
                     count: state.deckState.menhirDeckCount,
-                    isActive: isBonus,
-                    isSpecial: true
+                    isActive: isBonus
                 )
             }
         }
         
-        private func deckCard(
-            title: String,
-            icon: String,
-            count: Int,
-            isActive: Bool,
-            isSpecial: Bool = false
-        ) -> some SwiftUI.View {
-            let activeColor: Color = isSpecial ? .purple : .blue
-            let baseBackground = isActive
-                ? activeColor.opacity(isSpecial ? 0.35 : 0.3)
-                : Color.black.opacity(0.2)
-            let borderColor = isActive
-                ? (isSpecial ? Color.purple : Color.white.opacity(0.6))
-                : Color.white.opacity(0.08)
-            
-            return VStack(spacing: 6) {
-                Label(title, systemImage: icon)
-                    .font(.caption.bold())
-                    .foregroundColor(isActive ? (isSpecial ? .purple : .white) : .gray)
-                Text("\(count)")
-                    .font(.title2.bold())
-                    .foregroundColor(isActive ? .white : .gray.opacity(0.5))
-            }
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(baseBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(borderColor, lineWidth: isActive ? 2 : 1)
-            )
-            .overlay(alignment: .topTrailing) {
-                if !isActive {
-                    Image(systemName: "lock.fill")
+        private func bonusBanner(for status: BonusStatus) -> some SwiftUI.View {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .foregroundColor(.yellow)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bonus Turn")
+                        .font(.caption.bold())
+                        .foregroundColor(.white)
+                    Text("\(status.player.displayName): \(status.reason)")
                         .font(.caption2)
-                        .foregroundColor(.white.opacity(0.6))
-                        .padding(6)
-                        .opacity(isSpecial ? 0.75 : 0.5)
+                        .foregroundColor(.white.opacity(0.85))
                 }
+                Spacer()
             }
-            .saturation(isActive ? 1 : 0)
-            .opacity(isActive ? 1 : 0.55)
-            .shadow(color: isActive ? activeColor.opacity(0.35) : .clear, radius: isActive ? 8 : 0, x: 0, y: 2)
-            .scaleEffect(isActive ? 1.05 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isActive)
+            .padding(10)
+            .background(
+                LinearGradient(
+                    colors: [Color.purple.opacity(0.55), Color.blue.opacity(0.45)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         
         private func lastScoreEventView(_ event: ScoreEvent) -> some SwiftUI.View {

@@ -20,6 +20,7 @@ extension UI.GameBoard {
         @Published var scoreDeltas: [PlayerColor: Int] = [:]
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
+        @Published var bonusStatus: BonusStatus?
 
         private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
 
@@ -58,6 +59,8 @@ extension UI.GameBoard {
                 snapshot[idx] = model
                 players = snapshot
                 registerDelta(delta, for: player)
+            case let .setBonusStatus(status):
+                bonusStatus = status
             default:
                 break
             }
@@ -80,6 +83,7 @@ extension UI.GameBoard {
             deltaTasks.removeAll()
             players = []
             activePlayerIndex = 0
+            bonusStatus = nil
         }
 
         private func registerDelta(_ delta: Int, for player: PlayerColor) {

@@ -11,4 +11,7 @@ public enum GameEffect: Relux.Effect {
     case placeHut(HutPlacementRequest)
     case passMeepleAction
     case returnMeeple(ShamanTarget)
+#if DEBUG
+    case debugForceBonus(tile: TileDefinition?, isBonus: Bool)
+#endif
 }
