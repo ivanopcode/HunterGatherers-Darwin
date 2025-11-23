@@ -36,9 +36,9 @@ extension UI.GameBoard {
                         }
                     }
                     .background(Color.black.opacity(0.95))
-                    .gesture(panGesture)
-                    .simultaneousGesture(zoomGesture)
-                    .coordinateSpace(name: "boardSpace")
+                .gesture(panGesture)
+                .simultaneousGesture(zoomGesture)
+                .coordinateSpace(name: "boardSpace")
                     
                     if let coordinate = dragCoordinate,
                        let tile = state.currentTile,
@@ -128,7 +128,7 @@ extension UI.GameBoard {
         private var zoomGesture: some Gesture {
             MagnificationGesture()
                 .onChanged { scale in
-                    zoom = min(max(0.5, baseZoom * scale), 2.5)
+                    zoom = min(max(0.25, baseZoom * scale), 4.0)
                 }
                 .onEnded { _ in
                     baseZoom = zoom
@@ -395,22 +395,27 @@ extension UI.GameBoard {
                     draw(tile: boardTile, at: center, in: &mutableContext, tileSize: min(geo.size.width, geo.size.height))
                 }
             }
-            .frame(width: 80, height: 80)
+            .frame(width: previewSize, height: previewSize)
+        }
+
+        private var previewSize: CGFloat {
+            min(max(60, tileSize * zoom), 200)
         }
         
         private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
             Canvas { context, size in
                 let origin = boardOrigin(for: size)
                 let center = point(for: coordinate, in: size, origin: origin)
+                let ghostSize = tileSize * zoom
+                let scale = max(0.5, ghostSize / tileSize)
                 let ghostTile = BoardTile(
                     instance: TileInstance(definitionID: tile.id, coordinate: coordinate, rotation: draftRotation),
                     definition: tile
                 )
                 
                 var drawingContext = context
-                draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: tileSize * zoom)
+                draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: ghostSize)
                 
-                let ghostSize = tileSize * zoom
                 let rect = CGRect(
                     x: center.x - (ghostSize / 2),
                     y: center.y - (ghostSize / 2),
@@ -420,7 +425,7 @@ extension UI.GameBoard {
                 let overlayColor: Color = placementIsValid ? .white.opacity(0.2) : .red.opacity(0.35)
                 drawingContext.fill(Path(rect), with: .color(overlayColor))
                 let borderColor: Color = placementIsValid ? .green : .red
-                drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3)
+                drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3 * scale)
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
             .allowsHitTesting(false)
@@ -432,10 +437,11 @@ extension UI.GameBoard {
             in context: inout GraphicsContext,
             tileSize: CGFloat
         ) {
+            let scale = max(0.5, tileSize / self.tileSize)
             let rect = CGRect(x: center.x - tileSize / 2, y: center.y - tileSize / 2, width: tileSize, height: tileSize)
             let background = Path(rect)
             context.fill(background, with: .color(Color.gray.opacity(0.35)))
-            let strokeStyle = StrokeStyle(lineWidth: 1.5, lineJoin: .round)
+            let strokeStyle = StrokeStyle(lineWidth: 1.5 * scale, lineJoin: .round)
             context.stroke(background, with: .color(Color.white.opacity(0.2)), style: strokeStyle)
             
             let edges = tile.rotatedEdges()
@@ -448,16 +454,16 @@ extension UI.GameBoard {
             let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
             context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
             
-            drawSlotOverlays(for: tile, in: rect, context: &context)
+            drawSlotOverlays(for: tile, in: rect, scale: scale, context: &context)
             // Skeleton overlay legend (see Docs/architecture/...Rendering Specification §7.5):
             //  - colored borders = edge terrain, white diagonals + #ID = connection graph
             //  - white dots = visual anchor coordinates
-            drawConnections(for: tile, in: rect, context: &context)
-            drawVisualAnchors(for: tile, in: rect, context: &context)
-            drawMeepleOccupants(for: tile, in: rect, topology: topologySnapshot, context: &context)
+            drawConnections(for: tile, in: rect, scale: scale, context: &context)
+            drawVisualAnchors(for: tile, in: rect, scale: scale, context: &context)
+            drawMeepleOccupants(for: tile, in: rect, scale: scale, topology: topologySnapshot, context: &context)
         }
 
-        private func drawSlotOverlays(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+        private func drawSlotOverlays(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
             let featureMap = topologySnapshot?.tileFeatures[tile.instance.coordinate] ?? [:]
             guard tile.definition.connections.contains(where: { !$0.slots.isEmpty }) else { return }
             for connection in tile.definition.connections where !connection.slots.isEmpty {
@@ -477,9 +483,11 @@ extension UI.GameBoard {
                         labelText = "\(connection.id)"
                     }
                     let bg = Path(roundedRect: box.insetBy(dx: box.width * -0.05, dy: box.height * -0.05), cornerRadius: 4)
-                    context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1)
+                    context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1 * scale)
                     let labelPoint = CGPoint(x: box.midX, y: box.midY)
-                    let text = Text(labelText).font(.caption2.weight(.bold)).foregroundStyle(Color.black)
+                    let text = Text(labelText)
+                        .font(.system(size: 10 * scale, weight: .bold))
+                        .foregroundStyle(Color.black)
                     context.draw(text, at: labelPoint)
                 }
             }
@@ -596,7 +604,7 @@ extension UI.GameBoard {
             )
         }
         
-        private func drawConnections(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+        private func drawConnections(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
             for connection in tile.definition.connections {
                 let start = anchorPoint(for: connection.from, in: rect, rotation: tile.instance.rotation)
                 let end = anchorPoint(for: connection.to, in: rect, rotation: tile.instance.rotation)
@@ -605,20 +613,20 @@ extension UI.GameBoard {
                 path.move(to: start)
                 path.addLine(to: end)
                 
-                let stroke = StrokeStyle(lineWidth: 2, lineCap: .round)
+                let stroke = StrokeStyle(lineWidth: 2 * scale, lineCap: .round)
                 context.stroke(path,
                                with: .color(color(for: connection.featureType).opacity(0.6)),
                                style: stroke)
                 
                 let midpoint = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
                 let label = Text("#\(connection.id)")
-                    .font(.caption2)
+                    .font(.system(size: 10 * scale))
                     .foregroundStyle(Color.white)
                 context.draw(label, at: midpoint)
             }
         }
         
-        private func drawVisualAnchors(for tile: BoardTile, in rect: CGRect, context: inout GraphicsContext) {
+        private func drawVisualAnchors(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
             guard let anchors = tile.definition.visualAnchors?.features else { return }
             for anchor in anchors {
                 var point = CGPoint(
@@ -627,12 +635,13 @@ extension UI.GameBoard {
                 )
                 point = rotate(point, around: rect.center, rotation: tile.instance.rotation)
                 var overlay = Path()
-                overlay.addEllipse(in: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6))
+                let dot: CGFloat = 3 * scale
+                overlay.addEllipse(in: CGRect(x: point.x - dot, y: point.y - dot, width: dot * 2, height: dot * 2))
                 context.fill(overlay, with: .color(.white))
             }
         }
         
-        private func drawMeepleOccupants(for tile: BoardTile, in rect: CGRect, topology: TopologySnapshot?, context: inout GraphicsContext) {
+        private func drawMeepleOccupants(for tile: BoardTile, in rect: CGRect, scale: CGFloat, topology: TopologySnapshot?, context: inout GraphicsContext) {
             guard let topology,
                   let connectionMap = topology.tileFeatures[tile.instance.coordinate]
             else { return }
@@ -659,7 +668,7 @@ extension UI.GameBoard {
                                                        tile: tile,
                                                        anchorLookup: anchorLookup)
                         let point = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-                        draw(occupant: occupant, at: point, in: &context)
+                        draw(occupant: occupant, at: point, scale: scale, in: &context)
                     }
                     continue
                 }
@@ -671,7 +680,7 @@ extension UI.GameBoard {
                 
                 let anchor = anchorLookup[connectionID] ?? fallbackVisualAnchor(for: connection)
                 let basePoint = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-                draw(occupants: feature.occupants, at: basePoint, in: &context)
+                draw(occupants: feature.occupants, at: basePoint, scale: scale, in: &context)
                 legacyRendered.insert(featureID)
             }
         }
@@ -704,26 +713,27 @@ extension UI.GameBoard {
             return VisualAnchor(connectionID: -1, type: FeatureType.grassland.rawValue, x: 0.5, y: 0.5)
         }
         
-        private func draw(occupant: PieceOccupant, at point: CGPoint, in context: inout GraphicsContext) {
-            draw(occupants: [occupant], at: point, spread: false, in: &context)
+        private func draw(occupant: PieceOccupant, at point: CGPoint, scale: CGFloat, in context: inout GraphicsContext) {
+            draw(occupants: [occupant], at: point, scale: scale, spread: false, in: &context)
         }
         
-        private func draw(occupants: [PieceOccupant], at point: CGPoint, spread: Bool = true, in context: inout GraphicsContext) {
+        private func draw(occupants: [PieceOccupant], at point: CGPoint, scale: CGFloat, spread: Bool = true, in context: inout GraphicsContext) {
             let total = max(1, occupants.count)
             let baseline = spread ? CGFloat(total - 1) / 2.0 : 0
             for (index, occupant) in occupants.enumerated() {
-                let offsetX = spread ? (CGFloat(index) - baseline) * 14 : 0
+                let offsetX = spread ? (CGFloat(index) - baseline) * 14 * scale : 0
                 let position = CGPoint(x: point.x + offsetX, y: point.y)
-                let rect = CGRect(x: position.x - 8, y: position.y - 8, width: 16, height: 16)
+                let size: CGFloat = 16 * scale
+                let rect = CGRect(x: position.x - size / 2, y: position.y - size / 2, width: size, height: size)
                 
                 var circle = Path()
                 circle.addEllipse(in: rect)
                 context.fill(circle, with: .color(occupant.player.tint))
-                context.stroke(circle, with: .color(.black.opacity(0.5)), lineWidth: 1)
+                context.stroke(circle, with: .color(.black.opacity(0.5)), lineWidth: 1 * scale)
                 
                 let symbol = symbol(for: occupant.piece)
                 let text = Text(symbol)
-                    .font(.system(size: 8))
+                    .font(.system(size: 8 * scale))
                     .foregroundStyle(Color.black)
                 context.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
             }
@@ -748,6 +758,7 @@ extension UI.GameBoard {
             )
 
             let insetRect = baseRect.insetBy(dx: tileSize * 0.08, dy: tileSize * 0.08)
+            let scale = max(0.5, tileSize / self.tileSize)
 
             for (connectionID, featureID) in connectionMap {
                 guard let feature = topology.features[featureID] else { continue }
@@ -767,33 +778,35 @@ extension UI.GameBoard {
                 let pos = positions[abs(connectionID) % positions.count]
 
                 let text = Text(label)
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 9 * scale, weight: .semibold))
                     .foregroundColor(.white)
 
                 let resolved = context.resolve(text)
                 let textSize = resolved.measure(in: .zero)
                 let badgeRect = CGRect(
-                    x: pos.x - textSize.width / 2 - 4,
-                    y: pos.y - textSize.height / 2 - 2,
-                    width: textSize.width + 8,
-                    height: textSize.height + 4
+                    x: pos.x - textSize.width / 2 - 4 * scale,
+                    y: pos.y - textSize.height / 2 - 2 * scale,
+                    width: textSize.width + 8 * scale,
+                    height: textSize.height + 4 * scale
                 )
+                let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
                 context.fill(
-                    Path(roundedRect: badgeRect, cornerRadius: 4),
+                    badgePath,
                     with: .color(Color.black.opacity(0.55))
                 )
+                context.stroke(badgePath, with: .color(.white.opacity(0.35)), lineWidth: 0.75 * scale)
                 context.draw(resolved, at: pos, anchor: .center)
 
                 // slot markers – red if feature is still open, green otherwise
                 let slots = featureSlots(for: connectionID, in: coordinate)
                 for slot in slots {
                     let p = slotPoint(slot, in: baseRect)
-                    let r: CGFloat = 3
+                    let r: CGFloat = 3 * scale
                     var dot = Path()
                     dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
                     let color: Color = feature.openConnectors > 0 ? .red : .green
                     context.fill(dot, with: .color(color.opacity(0.9)))
-                    context.stroke(dot, with: .color(.black.opacity(0.5)), lineWidth: 0.5)
+                    context.stroke(dot, with: .color(.black.opacity(0.5)), lineWidth: 0.5 * scale)
                 }
             }
         }
