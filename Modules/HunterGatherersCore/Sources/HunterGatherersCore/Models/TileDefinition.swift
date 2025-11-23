@@ -54,6 +54,14 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
     }
 }
 
+extension TileDefinition: CustomDebugStringConvertible {
+    public var debugDescription: String {
+        let specials = special == .none ? "" : " special:\(special)"
+        let lake = hasLake ? " lake" : ""
+        return "TileDefinition(id:\(id) deck:\(deck)\(lake)\(specials))"
+    }
+}
+
 public struct TileConnection: Codable, Sendable {
     public let id: Int
     public let from: ConnectionEndpoint

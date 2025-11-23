@@ -5,6 +5,27 @@ public struct TopologySnapshot: Sendable {
     public let tileFeatures: [Coordinate: [Int: FeatureID]]
 }
 
+extension TopologySnapshot: CustomDebugStringConvertible {
+    public var debugDescription: String {
+        let total = features.count
+        let closed = features.values.filter { $0.openConnectors == 0 }.count
+        let rivers = features.values.filter { $0.type.isRiver }.count
+        let forests = features.values.filter { $0.type == .forest }.count
+        let grasslands = features.values.filter { $0.type == .grassland }.count
+
+        let sample = features.values
+            .sorted { $0.id.rawValue < $1.id.rawValue }
+            .prefix(4)
+            .map { feature in
+                let members = feature.memberTiles.count
+                return "#\(feature.id.rawValue):\(feature.type) tiles:\(members) open:\(feature.openConnectors)"
+            }
+            .joined(separator: " | ")
+
+        return "TopologySnapshot(features: \(total) [closed:\(closed) rivers:\(rivers) forests:\(forests) grass:\(grasslands)]\(sample.isEmpty ? "" : " { \(sample) }"))"
+    }
+}
+
 public actor TopologyManager {
     private var nextFeatureID: Int = 1
     private var parents: [FeatureID: FeatureID] = [:]

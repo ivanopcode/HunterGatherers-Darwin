@@ -70,3 +70,15 @@ public struct BoardSnapshot: Sendable {
         return open
     }
 }
+
+extension BoardSnapshot: CustomDebugStringConvertible {
+    public var debugDescription: String {
+        let sortedCoords = tiles.keys.sorted { lhs, rhs in
+            if lhs.y == rhs.y { return lhs.x < rhs.x }
+            return lhs.y < rhs.y
+        }
+        let preview = sortedCoords.prefix(6).map { "(\($0.x),\($0.y))" }.joined(separator: ", ")
+        let suffix = sortedCoords.count > 6 ? ", …" : ""
+        return "BoardSnapshot(\(tiles.count) tiles: [\(preview)\(suffix)])"
+    }
+}
