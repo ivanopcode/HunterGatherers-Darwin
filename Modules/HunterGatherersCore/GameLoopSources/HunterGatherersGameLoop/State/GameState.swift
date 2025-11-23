@@ -15,6 +15,7 @@ public actor GameState: Relux.BusinessState {
     public private(set) var meepleOptions: MeeplePlacementOptions?
     public private(set) var meepleHighlights: MeepleHighlights = .empty
     public private(set) var bonusStatus: BonusStatus?
+    public private(set) var placementMessage: String?
 
     public init() {}
 
@@ -34,8 +35,8 @@ public actor GameState: Relux.BusinessState {
             self.currentTile = tile
         case let .setDraftRotation(rotation):
             self.draftRotation = rotation
-        case .setPlacementMessage:
-            break
+        case let .setPlacementMessage(message):
+            self.placementMessage = message
         case .didScoreFeature:
             break
         case let .setMeepleOptions(options):
@@ -71,6 +72,7 @@ public actor GameState: Relux.BusinessState {
         meepleOptions = nil
         meepleHighlights = .empty
         bonusStatus = nil
+        placementMessage = nil
     }
 
     public func snapshot() -> GameStateSnapshot {
@@ -86,7 +88,8 @@ public actor GameState: Relux.BusinessState {
             scoredFeatures: scoredFeatures,
             meepleOptions: meepleOptions,
             meepleHighlights: meepleHighlights,
-            bonusStatus: bonusStatus
+            bonusStatus: bonusStatus,
+            placementMessage: placementMessage
         )
     }
 }
@@ -104,4 +107,5 @@ public struct GameStateSnapshot: Sendable {
     public let meepleOptions: MeeplePlacementOptions?
     public let meepleHighlights: MeepleHighlights
     public let bonusStatus: BonusStatus?
+    public let placementMessage: String?
 }

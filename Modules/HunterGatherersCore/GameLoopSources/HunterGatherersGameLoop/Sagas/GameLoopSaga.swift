@@ -485,6 +485,12 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
 
+        // Ensure we are placing on the tile that was just placed in this turn.
+        guard let lastPlaced = lastPlacedTile, lastPlaced.instance.coordinate == request.coordinate else {
+            await actions { GameAction.setPlacementMessage("Can only place meeple on the current tile.") }
+            return
+        }
+
         guard options.meepleTargets.contains(where: { $0.id == request.featureID && $0.pose == request.pose }) else {
             await actions { GameAction.setPlacementMessage("Cannot place on that feature.") }
             return
@@ -529,6 +535,12 @@ public actor GameLoopSaga: Relux.Saga {
     private func placeHut(_ request: HutPlacementRequest) async {
         guard let options = currentMeepleOptions else {
             await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            return
+        }
+
+        // Ensure we are placing on the tile that was just placed in this turn.
+        guard let lastPlaced = lastPlacedTile, lastPlaced.instance.coordinate == request.coordinate else {
+            await actions { GameAction.setPlacementMessage("Can only place hut on the current tile.") }
             return
         }
 

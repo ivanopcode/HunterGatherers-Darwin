@@ -128,19 +128,23 @@ extension UI.GameBoard {
         private var zoomGesture: some Gesture {
             MagnificationGesture()
                 .onChanged { scale in
+                    /*
                     zoom = min(max(0.25, baseZoom * scale), 4.0)
                     let deckSize = previewSize
                     let zoom = zoom
-                    performAsync {
+                     performAsync {
                         GameActionLog("[Board] zoom=\(String(format: "%.3f", zoom)) deckPreview=\(String(format: "%.1f", deckSize))")
                     }
+                     */
                 }
                 .onEnded { _ in
+                    /*
                     baseZoom = zoom
                     let baseZoom = baseZoom
                     performAsync {
                         GameActionLog("[Board] baseZoom=\(String(format: "%.3f", baseZoom))")
                     }
+                     */
                 }
         }
         

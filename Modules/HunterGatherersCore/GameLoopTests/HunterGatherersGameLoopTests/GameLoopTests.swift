@@ -232,6 +232,103 @@ struct GameLoopSagaTests {
         #expect(feature.occupants.contains { if case .hut = $0.piece { return true } else { return false } })
         #expect(updatedSnapshot.players.first?.inventory.hutCount == 2)
     }
+
+    @Test
+    func preventsPhantomPlacementOnOldTiles() async throws {
+        let relux = try await makeRelux()
+        
+        // Setup with Start + 2 Regular tiles (T1, T2)
+        // START: Forest North
+        // T1: Forest South (connects to START)
+        // T2: Any (Grass)
+        let start = TileDefinition(
+            id: "START",
+            deck: .start,
+            edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
+            connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
+        )
+        let t1 = TileDefinition(
+            id: "T1",
+            deck: .regular,
+            edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
+            connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
+        )
+        let t2 = TileDefinition(
+            id: "T2",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
+        )
+        
+        let setup = GameSetup(
+            tileDefinitions: [start, t1, t2],
+            decks: TileDeckSet(startTileID: "START", regularDeck: ["T1", "T2"], menhirDeck: []),
+            players: [Player(color: .yellow), Player(color: .red)]
+        )
+        
+        // Start Game. Yellow's Turn.
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+        
+        // Yellow draws T1. Places at (0,1) (North of Start).
+        // T1 South (Forest) connects to Start North (Forest).
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+        
+        // Pass meeple phase for Yellow.
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
+        
+        // Red's Turn. Red draws T2.
+        // Red must place T2 to enter Meeple Phase.
+        // Place T2 at (1, 0) (East of Start). Start East=Grass, T2 West=Grass. Valid.
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 1, y: 0), rotation: .degrees0))
+        }
+        
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        
+        // Verify T2 placed and phase is meepleAction
+        #expect(snapshot.board.tile(at: .init(x: 1, y: 0)) != nil, "T2 should be placed")
+        #expect(snapshot.phase == .meepleAction, "Phase should be meepleAction")
+        #expect(snapshot.meepleOptions != nil, "Meeple options should be available")
+        
+        // Now we are in Meeple Phase. Options exist for (1, 0).
+        // Red tries to place a meeple on T1 (at 0,1), which was placed last turn.
+        // We need to find a valid feature ID on (0,1).
+        let topology = try #require(snapshot.topology)
+        let t1Features = try #require(topology.tileFeatures[Coordinate(x: 0, y: 1)])
+        let forestFeatureID = try #require(t1Features[0]) // Connection 0 is Forest
+        
+        // Verify Red has full inventory
+        let red = try #require(snapshot.players.first(where: { $0.id == .red }))
+        #expect(red.inventory.meepleCount == 5)
+        
+        // ATTEMPT ILLEGAL PLACEMENT: Red places meeple on previous tile (0,1)
+        await relux.dispatcher.actions {
+            GameEffect.placeMeeple(.init(
+                featureID: forestFeatureID,
+                pose: .standing,
+                coordinate: Coordinate(x: 0, y: 1), // Previous tile coordinate
+                connectionID: 0
+            ))
+        }
+        
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+        
+        // Assertions:
+        // 1. Placement message indicates failure
+        #expect(snapshot.placementMessage == "Can only place meeple on the current tile.")
+        
+        // 2. Red's inventory is unchanged (placement rejected)
+        let redAfter = try #require(snapshot.players.first(where: { $0.id == .red }))
+        #expect(redAfter.inventory.meepleCount == 5)
+        
+        // 3. Feature is empty
+        let feature = try #require(snapshot.topology?.features[forestFeatureID])
+        #expect(feature.occupants.isEmpty)
+    }
 }
 
 private func makeSetup() -> GameSetup {
