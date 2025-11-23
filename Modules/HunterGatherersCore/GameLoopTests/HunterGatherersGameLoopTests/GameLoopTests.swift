@@ -196,6 +196,42 @@ struct GameLoopSagaTests {
         #expect(snapshot.activePlayerIndex == 1 % snapshot.players.count)
         #expect(snapshot.currentTile?.deck == .regular || snapshot.currentTile == nil)
     }
+
+    @Test
+    func placeHutUsesCorrectHighlightWhenMeepleAlsoAvailable() async throws {
+        let relux = try await makeRelux()
+        let setup = makeHutHighlightSetup()
+
+        await actions { GameEffect.startGame(setup) }
+
+        // Place the river-system tile above the start tile.
+        await actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+        let highlights = snapshot.meepleHighlights
+        let hutAnchor = try #require(highlights.anchors.first(where: {
+            if case .hut = $0.kind, $0.featureType.isRiver { return true }
+            return false
+        }))
+
+        await actions {
+            GameEffect.placeHut(.init(
+                featureID: hutAnchor.featureID,
+                coordinate: highlights.tileCoordinate,
+                connectionID: hutAnchor.connectionID
+            ))
+        }
+
+        let updated = await MainActor.run { relux.store.getState(GameState.self) }
+        let updatedSnapshot = await updated.snapshot()
+        let feature = try #require(updatedSnapshot.topology?.features[hutAnchor.featureID])
+
+        #expect(feature.occupants.contains { if case .hut = $0.piece { return true } else { return false } })
+        #expect(updatedSnapshot.players.first?.inventory.hutCount == 2)
+    }
 }
 
 private func makeSetup() -> GameSetup {
@@ -275,6 +311,43 @@ private func makeMenhirTestSetup(menhirDeck: [String], regularDeck: [String]) ->
             menhirDeck: menhirDeck
         ),
         players: [Player(color: .yellow), Player(color: .red)]
+    )
+}
+
+private func makeHutHighlightSetup() -> GameSetup {
+    let start = TileDefinition(
+        id: "START_RIVER_HUT",
+        deck: .start,
+        edges: [.north: .river, .east: .river, .south: .river, .west: .river],
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .riverSegment)],
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+
+    let riverSystemTile = TileDefinition(
+        id: "RIVER_SYSTEM_HUT",
+        deck: .regular,
+        edges: [.north: .river, .east: .river, .south: .river, .west: .river],
+        connections: [
+            TileConnection(
+                id: 0,
+                from: .center,
+                to: .center,
+                featureType: .riverSystem,
+                slots: [.nCenter, .eCenter, .sCenter, .wCenter]
+            )
+        ],
+        hasLake: true,
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+
+    return GameSetup(
+        tileDefinitions: [start, riverSystemTile],
+        decks: TileDeckSet(
+            startTileID: "START_RIVER_HUT",
+            regularDeck: ["RIVER_SYSTEM_HUT"],
+            menhirDeck: []
+        ),
+        players: [Player(color: .yellow)]
     )
 }
 

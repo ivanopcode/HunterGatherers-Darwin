@@ -483,16 +483,12 @@ public actor GameLoopSaga: Relux.Saga {
         }
 
         guard let highlights = currentMeepleHighlights,
-              let highlight = highlights.anchors.first(where: {
-                  $0.connectionID == request.connectionID && $0.featureID == request.featureID
-              })
-        else {
+              highlights.anchors.first(where: {
+                  guard $0.connectionID == request.connectionID, $0.featureID == request.featureID else { return false }
+                  if case let .meeple(pose) = $0.kind, pose == request.pose { return true }
+                  return false
+              }) != nil else {
             await actions { GameAction.setPlacementMessage("Invalid meeple anchor.") }
-            return
-        }
-
-        guard case let .meeple(expectedPose) = highlight.kind, expectedPose == request.pose else {
-            await actions { GameAction.setPlacementMessage("Meeple pose mismatch for that anchor.") }
             return
         }
 
@@ -534,11 +530,11 @@ public actor GameLoopSaga: Relux.Saga {
         }
 
         guard let highlights = currentMeepleHighlights,
-              let highlight = highlights.anchors.first(where: {
-                  $0.connectionID == request.connectionID && $0.featureID == request.featureID
-              }),
-              case .hut = highlight.kind
-        else {
+              highlights.anchors.contains(where: {
+                  guard $0.connectionID == request.connectionID, $0.featureID == request.featureID else { return false }
+                  if case .hut = $0.kind { return true }
+                  return false
+              }) else {
             await actions { GameAction.setPlacementMessage("Invalid hut anchor.") }
             return
         }
