@@ -16,6 +16,32 @@ public struct MenhirActionResolver {
         return HuntingTrapResult(points: max(0, total), scavengedAnimals: bucket)
     }
 
+    public func resolveHuntingTrap(
+        center: Coordinate,
+        board: BoardSnapshot,
+        topology: TopologySnapshot,
+        targetFeatureID: FeatureID
+    ) -> HuntingTrapResult {
+        let xRange = (center.x - 1)...(center.x + 1)
+        let yRange = (center.y - 1)...(center.y + 1)
+        var animals: [AnimalType] = []
+
+        for x in xRange {
+            for y in yRange {
+                let coordinate = Coordinate(x: x, y: y)
+                guard let tile = board.tile(at: coordinate),
+                      let mapping = topology.tileFeatures[coordinate]
+                else { continue }
+
+                // Only include animals from tiles whose grassland connects to the trap's grassland.
+                guard mapping.values.contains(targetFeatureID) else { continue }
+                animals.append(contentsOf: tile.definition.assets.animals)
+            }
+        }
+
+        return resolveHuntingTrap(animals: animals)
+    }
+
     public func resolveShamanTargets(on feature: Feature) -> ShamanResult {
         let meeples = feature.occupants.filter { occupant in
             switch occupant.piece {

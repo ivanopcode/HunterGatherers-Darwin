@@ -577,15 +577,36 @@ public actor GameLoopSaga: Relux.Saga {
             }
         case .huntingTrap:
             let connectionMap = topology.tileFeatures[tile.instance.coordinate] ?? [:]
-            let grassFeatures = connectionMap.values.compactMap { topology.features[$0] }.filter { $0.type == .grassland }
-            let animals = grassFeatures.flatMap { $0.animals }
-            let result = menhirResolver.resolveHuntingTrap(animals: animals)
-            if result.points > 0, players.indices.contains(activePlayerIndex) {
-                players[activePlayerIndex].score += result.points
+            let grassFeatureIDs: Set<FeatureID> = Set(
+                connectionMap.compactMap { _, featureID in
+                    guard let feature = topology.features[featureID], feature.type == .grassland else { return nil }
+                    return featureID
+                }
+            )
+
+            var totalPoints = 0
+            var scavenged: [AnimalType: Int] = [:]
+
+            for featureID in grassFeatureIDs {
+                let result = menhirResolver.resolveHuntingTrap(
+                    center: tile.instance.coordinate,
+                    board: board,
+                    topology: topology,
+                    targetFeatureID: featureID
+                )
+                totalPoints += result.points
+                for (animal, count) in result.scavengedAnimals {
+                    scavenged[animal, default: 0] += count
+                }
+            }
+
+            if totalPoints > 0, players.indices.contains(activePlayerIndex) {
+                players[activePlayerIndex].score += totalPoints
                 let player = players[activePlayerIndex].id
+                let points = totalPoints
                 await actions {
-                    GameAction.applyScore(player: player, delta: result.points)
-                    GameActionLog("Hunting Trap: +\(result.points) points for \(player.rawValue)")
+                    GameAction.applyScore(player: player, delta: points)
+                    GameActionLog("Hunting Trap: +\(points) points for \(player.rawValue)")
                 }
             }
         case .shaman:
