@@ -106,6 +106,96 @@ struct GameLoopSagaTests {
 
         #expect(updatedSnapshot.board.tile(at: .init(x: 1, y: 0)) == nil)
     }
+
+    @Test
+    func bonusDrawsMenhirAfterIllegalRequeue() async throws {
+        let relux = try await makeRelux()
+        let setup = makeMenhirTestSetup(
+            menhirDeck: ["M_ILLEGAL", "M_LEGAL"],
+            regularDeck: ["R1"]
+        )
+
+        await actions { GameEffect.startGame(setup) }
+
+        // Force bonus and populate the deck
+        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await actions { GameEffect.drawTile }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+
+        // Should have drawn the legal menhir tile, not the regular one.
+        #expect(snapshot.currentTile?.id == "M_LEGAL")
+        #expect(snapshot.deckState.isBonusTurn == true)
+        #expect(snapshot.deckState.menhirDeckCount == 1) // illegal one requeued
+    }
+
+    @Test
+    func bonusForfeitsWhenNoLegalMenhirMoves() async throws {
+        let relux = try await makeRelux()
+        let setup = makeMenhirTestSetup(
+            menhirDeck: ["M_ILLEGAL"],
+            regularDeck: ["R1", "R2"]
+        )
+
+        await actions { GameEffect.startGame(setup) }
+        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await actions { GameEffect.drawTile }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+
+        // Bonus should be cleared, active player advanced to next.
+        #expect(snapshot.deckState.isBonusTurn == false)
+        #expect(snapshot.activePlayerIndex == 1 % snapshot.players.count)
+        #expect(snapshot.currentTile?.deck == .regular || snapshot.currentTile == nil)
+    }
+
+    @Test
+    func menhirBonusEndsAndRegularResumes() async throws {
+        let relux = try await makeRelux()
+        let setup = makeMenhirTestSetup(
+            menhirDeck: ["M_LEGAL"],
+            regularDeck: ["R1"]
+        )
+
+        await actions { GameEffect.startGame(setup) }
+        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await actions { GameEffect.drawTile }
+
+        // Place the menhir tile legally at 0,1
+        await actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+        await actions { GameEffect.passMeepleAction } // resolve turn
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+
+        #expect(snapshot.deckState.isBonusTurn == false)
+        #expect(snapshot.currentTile?.deck == .regular || snapshot.currentTile == nil)
+    }
+
+    @Test
+    func bonusSkippedWhenMenhirDeckEmpty() async throws {
+        let relux = try await makeRelux()
+        // Empty menhir deck, but regular has tiles
+        let setup = makeMenhirTestSetup(
+            menhirDeck: [],
+            regularDeck: ["R1", "R2"]
+        )
+
+        await actions { GameEffect.startGame(setup) }
+        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await actions { GameEffect.drawTile }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+
+        #expect(snapshot.deckState.isBonusTurn == false)
+        #expect(snapshot.activePlayerIndex == 1 % snapshot.players.count)
+        #expect(snapshot.currentTile?.deck == .regular || snapshot.currentTile == nil)
+    }
 }
 
 private func makeSetup() -> GameSetup {
@@ -128,6 +218,63 @@ private func makeSetup() -> GameSetup {
         tileDefinitions: [start, tile],
         decks: TileDeckSet(startTileID: "START", regularDeck: ["T1"], menhirDeck: []),
         players: players
+    )
+}
+
+private func makeMenhirTestSetup(menhirDeck: [String], regularDeck: [String]) -> GameSetup {
+    // Illegal menhir: rivers only; legal menhir: grass everywhere
+    let mIllegal = TileDefinition(
+        id: "M_ILLEGAL",
+        deck: .menhir,
+        edges: [.north: .river, .east: .river, .south: .river, .west: .river],
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment)],
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+    let mLegal = TileDefinition(
+        id: "M_LEGAL",
+        deck: .menhir,
+        edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+    let regular = TileDefinition(
+        id: "R1",
+        deck: .regular,
+        edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+
+    let start = TileDefinition(
+        id: "START_MENHIR_TEST",
+        deck: .start,
+        edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
+        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    )
+
+    var defs: [TileDefinition] = [start, mIllegal, mLegal, regular]
+
+    // include a second regular if provided
+    if regularDeck.contains("R2") {
+        let r2 = TileDefinition(
+            id: "R2",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
+            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        )
+        defs.append(r2)
+    }
+
+    return GameSetup(
+        tileDefinitions: defs,
+        decks: TileDeckSet(
+            startTileID: "START_MENHIR_TEST",
+            regularDeck: regularDeck,
+            menhirDeck: menhirDeck
+        ),
+        players: [Player(color: .yellow), Player(color: .red)]
     )
 }
 
