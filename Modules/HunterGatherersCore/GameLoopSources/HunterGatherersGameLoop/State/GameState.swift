@@ -19,13 +19,7 @@ public actor GameState: Relux.BusinessState {
     public init() {}
 
     public func reduce(with action: any Relux.Action) async {
-        guard let action = action as? GameAction else {
-            switch action as? GameActionLog {
-            case let .some(log): print("[GameLoop]", log.message)
-            default: break
-            }
-            return
-        }
+        guard let action = action as? GameAction else { return }
 
         switch action {
         case let .setPhase(newPhase):
