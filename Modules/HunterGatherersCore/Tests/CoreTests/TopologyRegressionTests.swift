@@ -19,10 +19,10 @@ struct TopologyRegressionTests {
                     from: .center,
                     to: .center,
                     featureType: .forest,
-                    slots: Direction.cardinals.flatMap { $0.fullSlots }
+                    slots: Direction.cardinals.flatMap { $0.fullSlots },
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 2, menhir: false)
                 )
-            ],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 2, menhir: false)
+            ]
         )
 
         let forestB = TileDefinition(
@@ -35,10 +35,10 @@ struct TopologyRegressionTests {
                     from: .center,
                     to: .center,
                     featureType: .forest,
-                    slots: Direction.cardinals.flatMap { $0.fullSlots }
+                    slots: Direction.cardinals.flatMap { $0.fullSlots },
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 3, menhir: false)
                 )
-            ],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 3, menhir: false)
+            ]
         )
 
         var harness = LayoutHarness()

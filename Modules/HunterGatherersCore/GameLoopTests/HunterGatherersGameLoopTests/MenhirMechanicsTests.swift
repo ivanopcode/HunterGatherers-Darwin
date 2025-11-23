@@ -13,36 +13,39 @@ struct MenhirMechanicsTests {
             id: "START_EMPTY",
             deck: .start,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
         )
         let menhirCap = TileDefinition(
             id: "MEN_FOREST_CAP_E",
             deck: .regular,
             edges: [.north: .grass, .east: .forest, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .east, to: .east, featureType: .forest)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: true)
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .east,
+                    to: .east,
+                    featureType: .forest,
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: true)
+                )
+            ]
         )
         let forestCapWest = TileDefinition(
             id: "FOREST_CAP_W",
             deck: .regular,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .forest],
-            connections: [TileConnection(id: 0, from: .west, to: .west, featureType: .forest)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .west, to: .west, featureType: .forest)]
         )
         let bridge = TileDefinition(
             id: "FOREST_BRIDGE",
             deck: .regular,
             edges: [.north: .grass, .east: .forest, .south: .grass, .west: .forest],
-            connections: [TileConnection(id: 0, from: .west, to: .east, featureType: .forest)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .west, to: .east, featureType: .forest)]
         )
         let menhirBonusTile = TileDefinition(
             id: "MEN_FILL",
             deck: .menhir,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
         )
 
         let setup = GameSetup(
@@ -55,17 +58,17 @@ struct MenhirMechanicsTests {
             players: [Player(color: .red), Player(color: .blue), Player(color: .yellow)]
         )
 
-        await actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
 
         // Red turn: place menhir cap on the left with a meeple.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: -1, y: 0), rotation: .degrees0))
         }
         var state = await MainActor.run { relux.store.getState(GameState.self) }
         var snapshot = await state.snapshot()
         guard let highlight = snapshot.meepleHighlights.anchors.first(where: { $0.featureType == .forest }) else { return }
         let redCoordinate = snapshot.meepleHighlights.tileCoordinate
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeMeeple(.init(
                 featureID: highlight.featureID,
                 pose: .standing,
@@ -73,19 +76,19 @@ struct MenhirMechanicsTests {
                 connectionID: highlight.connectionID
             ))
         }
-        await actions { GameEffect.passMeepleAction }
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
 
         // Blue turn: place opposing cap with meeple.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 1, y: 0), rotation: .degrees0))
         }
-        await actions { GameEffect.passMeepleAction }
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
 
         // Yellow turn: place bridge to connect and close, no meeple.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 0), rotation: .degrees0))
         }
-        await actions { GameEffect.passMeepleAction }
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
 
         state = await MainActor.run { relux.store.getState(GameState.self) }
         snapshot = await state.snapshot()
@@ -105,36 +108,31 @@ struct MenhirMechanicsTests {
             id: "START_EMPTY",
             deck: .start,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
         )
         let capEast = TileDefinition(
             id: "FOREST_CAP_E",
             deck: .regular,
             edges: [.north: .grass, .east: .forest, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .east, to: .east, featureType: .forest)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .east, to: .east, featureType: .forest)]
         )
         let capWest = TileDefinition(
             id: "FOREST_CAP_W",
             deck: .regular,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .forest],
-            connections: [TileConnection(id: 0, from: .west, to: .west, featureType: .forest)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .west, to: .west, featureType: .forest)]
         )
         let bridge = TileDefinition(
             id: "FOREST_BRIDGE",
             deck: .regular,
             edges: [.north: .grass, .east: .forest, .south: .grass, .west: .forest],
-            connections: [TileConnection(id: 0, from: .west, to: .east, featureType: .forest)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .west, to: .east, featureType: .forest)]
         )
         let filler = TileDefinition(
             id: "FILLER",
             deck: .regular,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
         )
 
         let setup = GameSetup(
@@ -147,17 +145,17 @@ struct MenhirMechanicsTests {
             players: [Player(color: .red), Player(color: .blue), Player(color: .yellow)]
         )
 
-        await actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
 
         // Red places forest cap on the left and meeple.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: -1, y: 0), rotation: .degrees0))
         }
         var state = await MainActor.run { relux.store.getState(GameState.self) }
         var snapshot = await state.snapshot()
         guard let redHighlight = snapshot.meepleHighlights.anchors.first(where: { $0.featureType == .forest }) else { return }
         let redCoord = snapshot.meepleHighlights.tileCoordinate
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeMeeple(.init(
                 featureID: redHighlight.featureID,
                 pose: .standing,
@@ -165,17 +163,17 @@ struct MenhirMechanicsTests {
                 connectionID: redHighlight.connectionID
             ))
         }
-        await actions { GameEffect.passMeepleAction }
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
 
         // Blue places forest cap on the right and meeple.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 1, y: 0), rotation: .degrees0))
         }
         state = await MainActor.run { relux.store.getState(GameState.self) }
         snapshot = await state.snapshot()
         guard let blueHighlight = snapshot.meepleHighlights.anchors.first(where: { $0.featureType == .forest }) else { return }
         let blueCoord = snapshot.meepleHighlights.tileCoordinate
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeMeeple(.init(
                 featureID: blueHighlight.featureID,
                 pose: .standing,
@@ -183,13 +181,13 @@ struct MenhirMechanicsTests {
                 connectionID: blueHighlight.connectionID
             ))
         }
-        await actions { GameEffect.passMeepleAction }
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
 
         // Yellow places bridge to merge and close the forest.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 0), rotation: .degrees0))
         }
-        await actions { GameEffect.passMeepleAction }
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
 
         state = await MainActor.run { relux.store.getState(GameState.self) }
         snapshot = await state.snapshot()
@@ -203,15 +201,18 @@ struct MenhirMechanicsTests {
 
 @MainActor
 private func makeRelux() async throws -> Relux {
-    if let existing = Relux.shared {
-        return existing
-    }
     let relux = await Relux(
         logger: Relux.Testing.Logger(),
         appStore: Relux.Store(),
-        rootSaga: Relux.RootSaga()
+        rootSaga: Relux.RootSaga(),
+        bindToShared: false
     )
     let module = GameLoopModule()
     _ = await relux.register { module }
+    
+    if let saga = module.sagas.first as? GameLoopSaga {
+        await saga.injectDispatcher(relux.dispatcher)
+    }
+    
     return relux
 }

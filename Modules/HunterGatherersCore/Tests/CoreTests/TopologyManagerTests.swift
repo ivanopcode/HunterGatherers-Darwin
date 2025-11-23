@@ -11,7 +11,7 @@ struct TopologyManagerTests {
         let snapshot = await manager.integrate(tile: tile, board: board)
         board.place(tile)
 
-        let forestFeatures = snapshot.features.values.filter { $0.type == .forest }
+        let forestFeatures = snapshot.features.values.filter { $0.type == FeatureType.forest }
         #expect(forestFeatures.count == 1)
         #expect(forestFeatures.first?.memberTiles.count == 1)
         #expect(forestFeatures.first?.openConnectors == 2)
@@ -29,7 +29,7 @@ struct TopologyManagerTests {
         let snapshot = await manager.integrate(tile: neighbor, board: board)
         board.place(neighbor)
 
-        let forestFeatures = snapshot.features.values.filter { $0.type == .forest }
+        let forestFeatures = snapshot.features.values.filter { $0.type == FeatureType.forest }
         #expect(forestFeatures.count == 1)
         let feature = try #require(forestFeatures.first)
         #expect(feature.memberTiles.count == 2)
@@ -102,16 +102,21 @@ struct TopologyManagerTests {
         let snapshot = await harness.place(river, at: .init(x: 1, y: 1), rotation: .degrees90)
 
         let riverFeatures = snapshot.features.values.filter { $0.type.isRiver }
-        #expect(riverFeatures.count == 1)
+        #expect(riverFeatures.count == 3)
 
-        let feature = try #require(riverFeatures.first)
-        #expect(feature.memberTiles.contains(.init(x: 0, y: 1)))
-        #expect(feature.memberTiles.contains(.init(x: 1, y: 1)))
-        #expect(feature.openConnectors == 3)
+        let systemIDs = Set(riverFeatures.compactMap { $0.systemID })
+        #expect(systemIDs.count == 1)
 
         let leftTileFeature = try #require(snapshot.tileFeatures[.init(x: 0, y: 1)]?[0])
         let rightTileFeature = try #require(snapshot.tileFeatures[.init(x: 1, y: 1)]?[0])
-        #expect(leftTileFeature == rightTileFeature)
+        
+        // Features should be distinct (meeple blocking)
+        #expect(leftTileFeature != rightTileFeature)
+        
+        // But they should belong to the same system (hut scoring)
+        let leftFeature = try #require(snapshot.features[leftTileFeature])
+        let rightFeature = try #require(snapshot.features[rightTileFeature])
+        #expect(leftFeature.systemID == rightFeature.systemID)
     }
 
     @Test("Feature IDs never reuse existing values when generator lags behind")

@@ -11,29 +11,41 @@ struct TileDefinitionValidatorTests {
                 id: startTileID,
                 deck: .start,
                 edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-                connections: [],
-                assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+                connections: []
             ),
             TileDefinition(
                 id: "REG_1",
                 deck: .regular,
                 edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
-                connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)],
-                assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+                connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
             ),
             TileDefinition(
                 id: "REG_2",
                 deck: .regular,
                 edges: [.north: .river, .east: .grass, .south: .river, .west: .grass],
-                connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment)],
-                assets: TileAssets(fish: 1, animals: [], mushrooms: 0, menhir: false)
+                connections: [
+                    TileConnection(
+                        id: 0,
+                        from: .north,
+                        to: .south,
+                        featureType: .riverSegment,
+                        assets: TileAssets(fish: 1, animals: [], mushrooms: 0, menhir: false)
+                    )
+                ]
             ),
             TileDefinition(
                 id: "MEN_1",
                 deck: .menhir,
                 edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-                connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .forest)],
-                assets: TileAssets(fish: 0, animals: [.mammoth], mushrooms: 0, menhir: false),
+                connections: [
+                    TileConnection(
+                        id: 0,
+                        from: .center,
+                        to: .center,
+                        featureType: .forest,
+                        assets: TileAssets(fish: 0, animals: [.mammoth], mushrooms: 0, menhir: false)
+                    )
+                ],
                 special: .huntingTrap
             )
         ]

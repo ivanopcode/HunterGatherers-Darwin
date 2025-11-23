@@ -9,7 +9,7 @@ struct GameLoopSagaTests {
     func startsAndDrawsTile() async throws {
         let relux = try await makeRelux()
         let setup = makeSetup()
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.startGame(setup)
         }
         let state = await MainActor.run { relux.store.getState(GameState.self) }
@@ -23,10 +23,10 @@ struct GameLoopSagaTests {
     func placesTileAndAdvancesTurn() async throws {
         let relux = try await makeRelux()
         let setup = makeSetup()
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.startGame(setup)
         }
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
         }
         var state = await MainActor.run { relux.store.getState(GameState.self) }
@@ -34,7 +34,7 @@ struct GameLoopSagaTests {
         #expect(snapshot.board.tile(at: Coordinate(x: 0, y: 1)) != nil)
         #expect(snapshot.phase == GamePhase.meepleAction)
 
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.passMeepleAction
         }
 
@@ -48,10 +48,10 @@ struct GameLoopSagaTests {
     func returnsMeepleAfterScoringClosedFeature() async throws {
         let relux = try await makeRelux()
         let setup = makeScoringSetup()
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.startGame(setup)
         }
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
         }
 
@@ -64,7 +64,7 @@ struct GameLoopSagaTests {
         let featureID = highlight.featureID
         let connectionID = highlight.connectionID
 
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeMeeple(.init(
                 featureID: featureID,
                 pose: .standing,
@@ -84,7 +84,7 @@ struct GameLoopSagaTests {
     func blocksRegularTileDuringBonusTurn() async throws {
         let relux = try await makeRelux()
         let setup = makeSetup()
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.startGame(setup)
         }
 
@@ -93,11 +93,11 @@ struct GameLoopSagaTests {
         let snapshot = await state.snapshot()
         let regularTile = try #require(snapshot.currentTile)
 
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.debugForceBonus(tile: regularTile, isBonus: true)
         }
 
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 1, y: 0), rotation: .degrees0))
         }
 
@@ -115,11 +115,11 @@ struct GameLoopSagaTests {
             regularDeck: ["R1"]
         )
 
-        await actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
 
         // Force bonus and populate the deck
-        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
-        await actions { GameEffect.drawTile }
+        await relux.dispatcher.actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await relux.dispatcher.actions { GameEffect.drawTile }
 
         let state = await MainActor.run { relux.store.getState(GameState.self) }
         let snapshot = await state.snapshot()
@@ -138,9 +138,9 @@ struct GameLoopSagaTests {
             regularDeck: ["R1", "R2"]
         )
 
-        await actions { GameEffect.startGame(setup) }
-        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
-        await actions { GameEffect.drawTile }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await relux.dispatcher.actions { GameEffect.drawTile }
 
         let state = await MainActor.run { relux.store.getState(GameState.self) }
         let snapshot = await state.snapshot()
@@ -159,15 +159,15 @@ struct GameLoopSagaTests {
             regularDeck: ["R1"]
         )
 
-        await actions { GameEffect.startGame(setup) }
-        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
-        await actions { GameEffect.drawTile }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await relux.dispatcher.actions { GameEffect.drawTile }
 
         // Place the menhir tile legally at 0,1
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
         }
-        await actions { GameEffect.passMeepleAction } // resolve turn
+        await relux.dispatcher.actions { GameEffect.passMeepleAction } // resolve turn
 
         let state = await MainActor.run { relux.store.getState(GameState.self) }
         let snapshot = await state.snapshot()
@@ -185,9 +185,9 @@ struct GameLoopSagaTests {
             regularDeck: ["R1", "R2"]
         )
 
-        await actions { GameEffect.startGame(setup) }
-        await actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
-        await actions { GameEffect.drawTile }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.debugForceBonus(tile: nil, isBonus: true) }
+        await relux.dispatcher.actions { GameEffect.drawTile }
 
         let state = await MainActor.run { relux.store.getState(GameState.self) }
         let snapshot = await state.snapshot()
@@ -202,10 +202,10 @@ struct GameLoopSagaTests {
         let relux = try await makeRelux()
         let setup = makeHutHighlightSetup()
 
-        await actions { GameEffect.startGame(setup) }
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
 
         // Place the river-system tile above the start tile.
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
         }
 
@@ -217,7 +217,7 @@ struct GameLoopSagaTests {
             return false
         }))
 
-        await actions {
+        await relux.dispatcher.actions {
             GameEffect.placeHut(.init(
                 featureID: hutAnchor.featureID,
                 coordinate: highlights.tileCoordinate,
@@ -239,15 +239,13 @@ private func makeSetup() -> GameSetup {
         id: "START",
         deck: .start,
         edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
-        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
     )
     let tile = TileDefinition(
         id: "T1",
         deck: .regular,
         edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
-        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
     )
     let players = [Player(color: .yellow), Player(color: .red)]
     return GameSetup(
@@ -263,30 +261,26 @@ private func makeMenhirTestSetup(menhirDeck: [String], regularDeck: [String]) ->
         id: "M_ILLEGAL",
         deck: .menhir,
         edges: [.north: .river, .east: .river, .south: .river, .west: .river],
-        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment)]
     )
     let mLegal = TileDefinition(
         id: "M_LEGAL",
         deck: .menhir,
         edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
     )
     let regular = TileDefinition(
         id: "R1",
         deck: .regular,
         edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
     )
 
     let start = TileDefinition(
         id: "START_MENHIR_TEST",
         deck: .start,
         edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
     )
 
     var defs: [TileDefinition] = [start, mIllegal, mLegal, regular]
@@ -297,8 +291,7 @@ private func makeMenhirTestSetup(menhirDeck: [String], regularDeck: [String]) ->
             id: "R2",
             deck: .regular,
             edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)],
-            assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
         )
         defs.append(r2)
     }
@@ -319,8 +312,7 @@ private func makeHutHighlightSetup() -> GameSetup {
         id: "START_RIVER_HUT",
         deck: .start,
         edges: [.north: .river, .east: .river, .south: .river, .west: .river],
-        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .riverSegment)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .riverSegment)]
     )
 
     let riverSystemTile = TileDefinition(
@@ -336,8 +328,7 @@ private func makeHutHighlightSetup() -> GameSetup {
                 slots: [.nCenter, .eCenter, .sCenter, .wCenter]
             )
         ],
-        hasLake: true,
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        hasLake: true
     )
 
     return GameSetup(
@@ -356,15 +347,13 @@ private func makeScoringSetup() -> GameSetup {
         id: "START_SCORING",
         deck: .start,
         edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .grassland)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .grassland)]
     )
     let closedForest = TileDefinition(
         id: "T_CLOSED_FOREST",
         deck: .regular,
         edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
-        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .forest)],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .forest)]
     )
     let players = [Player(color: .yellow)]
     return GameSetup(
@@ -376,15 +365,20 @@ private func makeScoringSetup() -> GameSetup {
 
 @MainActor
 private func makeRelux() async throws -> Relux {
-    if let existing = Relux.shared {
-        return existing
-    }
+    // Create isolated Relux instance for testing
     let relux = await Relux(
         logger: Relux.Testing.Logger(),
         appStore: Relux.Store(),
-        rootSaga: Relux.RootSaga()
+        rootSaga: Relux.RootSaga(),
+        bindToShared: false
     )
     let module = GameLoopModule()
     _ = await relux.register { module }
+    
+    // Inject the isolated dispatcher into the saga so it doesn't use Relux.shared
+    if let saga = module.sagas.first as? GameLoopSaga {
+        await saga.injectDispatcher(relux.dispatcher)
+    }
+    
     return relux
 }

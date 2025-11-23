@@ -182,7 +182,7 @@ public actor TopologyManager {
         let openConnectors = slots.isEmpty
             ? connection.cardinalDirections.count
             : slots.count
-        let assets = tile.definition.assets
+        let assets = connection.assets
         let fish = connection.featureType.isRiver ? assets.fish : 0
         let mushrooms = connection.featureType == .forest ? assets.mushrooms : 0
         let animals = connection.featureType == .grassland ? assets.animals : []
@@ -198,7 +198,7 @@ public actor TopologyManager {
             fish: fish,
             mushrooms: mushrooms,
             animals: animals,
-            hasMenhir: tile.definition.assets.menhir && connection.featureType == .forest,
+            hasMenhir: assets.menhir && connection.featureType == .forest,
             lakeCount: lakeCount,
             systemID: systemID,
             isLake: isLake
@@ -352,15 +352,24 @@ public actor TopologyManager {
     }
 
     private func unifySystemIDs(primary: FeatureID, others: [FeatureID]) {
-        guard var primaryData = featureData[primary] else { return }
+        let primaryRoot = find(primary)
+        guard var primaryData = featureData[primaryRoot] else { return }
+        
+        // Ensure primary has a system ID
         let system = primaryData.systemID ?? UUID()
-        primaryData.systemID = system
-        featureData[primary] = primaryData
+        if primaryData.systemID == nil {
+            primaryData.systemID = system
+            featureData[primaryRoot] = primaryData
+        }
 
         for id in others {
-            guard var data = featureData[id] else { continue }
-            data.systemID = system
-            featureData[id] = data
+            let root = find(id)
+            guard var data = featureData[root] else { continue }
+            // Do NOT merge the features. Only sync the systemID.
+            if data.systemID != system {
+                data.systemID = system
+                featureData[root] = data
+            }
         }
     }
 

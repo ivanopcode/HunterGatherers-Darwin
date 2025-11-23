@@ -9,7 +9,6 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
     public let edges: EdgeMap
     public let connections: [TileConnection]
     public let hasLake: Bool
-    public let assets: TileAssets
     public let special: SpecialLogic
     public let visualAnchors: VisualAnchors?
 
@@ -19,7 +18,6 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
         edges: EdgeMap,
         connections: [TileConnection],
         hasLake: Bool = false,
-        assets: TileAssets,
         special: SpecialLogic = .none,
         visualAnchors: VisualAnchors? = nil
     ) {
@@ -28,7 +26,6 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
         self.edges = edges
         self.connections = connections
         self.hasLake = hasLake
-        self.assets = assets
         self.special = special
         self.visualAnchors = visualAnchors
     }
@@ -48,7 +45,6 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
         self.edges = mappedEdges
         self.connections = try container.decode([TileConnection].self, forKey: .connections)
         self.hasLake = try container.decodeIfPresent(Bool.self, forKey: .hasLake) ?? false
-        self.assets = try container.decode(TileAssets.self, forKey: .assets)
         self.special = try container.decodeIfPresent(SpecialLogic.self, forKey: .special) ?? .none
         self.visualAnchors = try container.decodeIfPresent(VisualAnchors.self, forKey: .visualAnchors)
     }
@@ -68,19 +64,22 @@ public struct TileConnection: Codable, Sendable {
     public let to: ConnectionEndpoint
     public let featureType: FeatureType
     public let slots: [EdgeSlot]
+    public let assets: TileAssets
 
     public init(
         id: Int,
         from: ConnectionEndpoint,
         to: ConnectionEndpoint,
         featureType: FeatureType,
-        slots: [EdgeSlot] = []
+        slots: [EdgeSlot] = [],
+        assets: TileAssets = .empty
     ) {
         self.id = id
         self.from = from
         self.to = to
         self.featureType = featureType
         self.slots = slots
+        self.assets = assets
     }
 
     public init(from decoder: Decoder) throws {
@@ -89,6 +88,7 @@ public struct TileConnection: Codable, Sendable {
         self.from = try container.decodeIfPresent(ConnectionEndpoint.self, forKey: .from) ?? .center
         self.to = try container.decodeIfPresent(ConnectionEndpoint.self, forKey: .to) ?? self.from
         self.featureType = try container.decode(FeatureType.self, forKey: .featureType)
+        self.assets = try container.decodeIfPresent(TileAssets.self, forKey: .assets) ?? .empty
 
         if let connects = try container.decodeIfPresent([String].self, forKey: .connects) {
             let mapped = connects.compactMap { EdgeSlot.slots(for: $0) }.flatMap { $0 }
@@ -116,6 +116,7 @@ public struct TileConnection: Codable, Sendable {
         try container.encode(from, forKey: .from)
         try container.encode(to, forKey: .to)
         try container.encode(featureType, forKey: .featureType)
+        try container.encode(assets, forKey: .assets)
 
         if !slots.isEmpty {
             let keywords = slots.map { slot -> String in
@@ -211,6 +212,10 @@ public struct TileAssets: Codable, Sendable {
         self.mushrooms = mushrooms
         self.menhir = menhir
     }
+
+    public static var empty: TileAssets {
+        TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+    }
 }
 
 public struct VisualAnchors: Codable, Sendable {
@@ -237,7 +242,7 @@ public struct VisualAnchor: Codable, Sendable {
 
 extension TileDefinition {
     enum CodingKeys: String, CodingKey {
-        case id, deck, edges, connections, assets, special
+        case id, deck, edges, connections, special
         case hasLake = "has_lake"
         case visualAnchors = "visual_anchors"
     }
@@ -245,7 +250,7 @@ extension TileDefinition {
 
 extension TileConnection {
     enum CodingKeys: String, CodingKey {
-        case id, from, to
+        case id, from, to, assets
         case featureType = "type"
         case connects
     }

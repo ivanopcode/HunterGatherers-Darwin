@@ -25,6 +25,19 @@ public actor GameLoopSaga: Relux.Saga {
     private let menhirResolver: MenhirActionResolver
     private let finalScorer: FinalScorer
 
+    private var _injectedDispatcher: Relux.Dispatcher?
+
+    public func injectDispatcher(_ dispatcher: Relux.Dispatcher) {
+        self._injectedDispatcher = dispatcher
+    }
+
+    public var dispatcher: Relux.Dispatcher {
+        get async {
+            if let d = _injectedDispatcher { return d }
+            return await Relux.shared.dispatcher
+        }
+    }
+
     public init(
         placementValidator: PlacementValidator = .init(),
         topologyManager: TopologyManager = .init(),

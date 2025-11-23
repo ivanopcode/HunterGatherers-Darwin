@@ -14,8 +14,7 @@ enum TestTiles {
         connections: [
             TileConnection(id: 0, from: .north, to: .south, featureType: .forest),
             TileConnection(id: 1, from: .east, to: .west, featureType: .grassland)
-        ],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        ]
     )
 
     static let riverStraight = TileDefinition(
@@ -30,8 +29,7 @@ enum TestTiles {
         connections: [
             TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment),
             TileConnection(id: 1, from: .east, to: .west, featureType: .grassland)
-        ],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        ]
     )
 
     static let riverCap = TileDefinition(
@@ -46,8 +44,7 @@ enum TestTiles {
         connections: [
             TileConnection(id: 0, from: .north, to: .north, featureType: .riverSegment),
             TileConnection(id: 1, from: .east, to: .west, featureType: .grassland)
-        ],
-        assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+        ]
     )
 
     static func boardTile(

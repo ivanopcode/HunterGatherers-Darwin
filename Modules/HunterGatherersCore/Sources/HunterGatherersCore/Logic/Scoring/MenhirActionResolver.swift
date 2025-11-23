@@ -33,9 +33,12 @@ public struct MenhirActionResolver {
                       let mapping = topology.tileFeatures[coordinate]
                 else { continue }
 
-                // Only include animals from tiles whose grassland connects to the trap's grassland.
-                guard mapping.values.contains(targetFeatureID) else { continue }
-                animals.append(contentsOf: tile.definition.assets.animals)
+                // Only include animals from connections that are part of the target grassland feature.
+                for connection in tile.definition.connections {
+                    if mapping[connection.id] == targetFeatureID {
+                        animals.append(contentsOf: connection.assets.animals)
+                    }
+                }
             }
         }
 

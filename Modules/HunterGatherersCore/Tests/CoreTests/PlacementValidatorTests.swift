@@ -33,7 +33,7 @@ struct PlacementValidatorTests {
         )
 
         #expect(!result.isValid)
-        #expect(result.errors.contains(.noAdjacentTile))
+        #expect(result.errors.contains(PlacementValidationError.noAdjacentTile))
     }
 
     @Test("Rejects mismatched edges")
@@ -50,7 +50,7 @@ struct PlacementValidatorTests {
         )
 
         #expect(!result.isValid)
-        #expect(result.errors.contains(.edgeMismatch(.south)) || result.errors.contains(.edgeMismatch(.north)))
+        #expect(result.errors.contains(PlacementValidationError.edgeMismatch(.south)) || result.errors.contains(PlacementValidationError.edgeMismatch(.north)))
     }
 
     @Test("Accepts matching edges")
