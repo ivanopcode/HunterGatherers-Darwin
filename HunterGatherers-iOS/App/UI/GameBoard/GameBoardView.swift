@@ -129,9 +129,11 @@ extension UI.GameBoard {
             MagnificationGesture()
                 .onChanged { scale in
                     zoom = min(max(0.25, baseZoom * scale), 4.0)
+                    print("[Board] zoom updated: \(zoom)")
                 }
                 .onEnded { _ in
                     baseZoom = zoom
+                    print("[Board] baseZoom set: \(baseZoom)")
                 }
         }
         
@@ -163,7 +165,7 @@ extension UI.GameBoard {
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.8))
                     previewTile(for: tile)
-                        .frame(width: 80, height: 80)
+                        .frame(width: previewSize, height: previewSize)
                         .gesture(tileDragGesture)
                     HStack {
                         Button(action: rotateCounterClockwise) {
@@ -183,6 +185,10 @@ extension UI.GameBoard {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
+        }
+
+        private var previewSize: CGFloat {
+            tileSize * zoom
         }
         
         private var placementMessageBanner: some SwiftUI.View {
@@ -396,10 +402,6 @@ extension UI.GameBoard {
                 }
             }
             .frame(width: previewSize, height: previewSize)
-        }
-
-        private var previewSize: CGFloat {
-            min(max(60, tileSize * zoom), 200)
         }
         
         private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
