@@ -40,3 +40,5 @@ DerivedData/
 .packages
 .packages-*
 .packages-main
+
+*.repo
