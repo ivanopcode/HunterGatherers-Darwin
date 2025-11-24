@@ -766,11 +766,12 @@ extension UI.GameBoard {
                 guard !drawnFeatures.contains(featureID) else { continue }
                 drawnFeatures.insert(featureID)
 
-                // Find a stable visual anchor for the badge
+                // Find a stable visual anchor for the badge.
+                // NOTE: For debug badges, we deliberately ignore the JSON 'visual_anchors'.
+                // We calculate the geometric center of the connection slots (fallbackVisualAnchor)
+                // to ensure the label reflects the actual Topological Definition.
                 let anchorPos: CGPoint
-                if let anchor = tile.definition.visualAnchors?.features.first(where: { $0.connectionID == connectionID }) {
-                     anchorPos = rotatedAnchorPoint(for: anchor, in: baseRect, rotation: rotation)
-                } else if let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
+                if let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
                     let fallback = fallbackVisualAnchor(for: connection)
                     anchorPos = rotatedAnchorPoint(for: fallback, in: baseRect, rotation: rotation)
                 } else {
