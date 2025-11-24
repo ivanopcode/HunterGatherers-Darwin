@@ -48,8 +48,27 @@ extension UI.GameBoard {
                                      canvasSize: size)
                     }
                     
-                    scoreboardPanel
-                        .padding()
+                    if state.isHUDVisible {
+                        scoreboardPanel
+                            .padding()
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            state.isHUDVisible.toggle()
+                        }
+                    }) {
+                        Image(systemName: state.isHUDVisible ? "eye.slash.fill" : "eye.fill")
+                            .font(.system(size: 20))
+                            .foregroundColor(.white)
+                            .padding(12)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 4)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     
                     currentTilePreview
                         .padding()
@@ -1013,7 +1032,17 @@ extension UI.GameBoard {
         
         private var deckStacks: some SwiftUI.View {
             let isBonus = state.deckState.isBonusTurn
+            let activePlayerColor = state.players.indices.contains(state.activePlayerIndex)
+                ? state.players[state.activePlayerIndex].id.tint
+                : .clear
+
             return HStack(spacing: 16) {
+                Circle()
+                    .fill(activePlayerColor)
+                    .frame(width: 12, height: 12)
+                    .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
+                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
+
                 DeckStackView(
                     type: .regular,
                     count: state.deckState.regularDeckCount,
