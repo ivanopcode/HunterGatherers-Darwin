@@ -452,27 +452,51 @@ extension UI.GameBoard {
         ) {
             let scale = max(0.5, tileSize / self.tileSize)
             let rect = CGRect(x: center.x - tileSize / 2, y: center.y - tileSize / 2, width: tileSize, height: tileSize)
-            let background = Path(rect)
-            context.fill(background, with: .color(Color.gray.opacity(0.35)))
-            let strokeStyle = StrokeStyle(lineWidth: 1.5 * scale, lineJoin: .round)
-            context.stroke(background, with: .color(Color.white.opacity(0.2)), style: strokeStyle)
             
-            let edges = tile.rotatedEdges()
-            for direction in Direction.cardinals {
-                guard let terrain = edges[direction] else { continue }
-                let edgeRect = edgeRect(for: direction, baseRect: rect, thickness: tileSize * 0.15)
-                context.fill(Path(edgeRect), with: .color(color(for: terrain)))
+            if state.renderMode == .assets {
+                // Asset Mode
+                var layerContext = context
+                layerContext.translateBy(x: center.x, y: center.y)
+                let angle = Angle.degrees(Double(tile.instance.rotation.angle))
+                layerContext.rotate(by: angle)
+                layerContext.translateBy(x: -center.x, y: -center.y)
+                
+                // Draw the image
+                // Assuming the Asset Catalog has images with names matching tile IDs
+                let image = Image(tile.definition.id)
+                layerContext.draw(image, in: rect)
+                
+                // Draw minimal overlay for debugging (coordinates/IDs) if needed?
+                // For now, let's keep visual anchors and occupants as they are essential for gameplay.
+                // We might want to hide the complex skeleton lines.
+                
+            } else {
+                // Skeleton Mode (Legacy)
+                let background = Path(rect)
+                context.fill(background, with: .color(Color.gray.opacity(0.35)))
+                let strokeStyle = StrokeStyle(lineWidth: 1.5 * scale, lineJoin: .round)
+                context.stroke(background, with: .color(Color.white.opacity(0.2)), style: strokeStyle)
+                
+                let edges = tile.rotatedEdges()
+                for direction in Direction.cardinals {
+                    guard let terrain = edges[direction] else { continue }
+                    let edgeRect = edgeRect(for: direction, baseRect: rect, thickness: tileSize * 0.15)
+                    context.fill(Path(edgeRect), with: .color(color(for: terrain)))
+                }
+                
+                let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
+                context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
+                
+                drawSlotOverlays(for: tile, in: rect, scale: scale, context: &context)
+                drawConnections(for: tile, in: rect, scale: scale, context: &context)
             }
             
-            let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
-            context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
-            
-            drawSlotOverlays(for: tile, in: rect, scale: scale, context: &context)
-            // Skeleton overlay legend (see Docs/architecture/...Rendering Specification §7.5):
-            //  - colored borders = edge terrain, white diagonals + #ID = connection graph
-            //  - white dots = visual anchor coordinates
-            drawConnections(for: tile, in: rect, scale: scale, context: &context)
-            drawVisualAnchors(for: tile, in: rect, scale: scale, context: &context)
+            // Common Overlays (Meeples, Anchors)
+            // In Asset mode, we might not need connection lines, but anchors/meeples are needed.
+            // Let's draw visual anchors and occupants on top of assets too.
+            if state.renderMode == .skeleton {
+                drawVisualAnchors(for: tile, in: rect, scale: scale, context: &context)
+            }
             drawMeepleOccupants(for: tile, in: rect, scale: scale, topology: topologySnapshot, context: &context)
         }
 
@@ -954,6 +978,14 @@ extension UI.GameBoard {
                 Divider().background(Color.white.opacity(0.2))
 
                 deckStacks
+                
+                Picker("Mode", selection: $state.renderMode) {
+                    ForEach(RenderMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 
                 if let bonus = state.bonusStatus {
                     bonusBanner(for: bonus)

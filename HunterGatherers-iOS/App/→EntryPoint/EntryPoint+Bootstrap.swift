@@ -31,10 +31,10 @@ private actor DemoBootstrapper {
     }
 
     func makeSetup() async throws -> GameSetup {
-        let loader = TileDefinitionLoader(bundle: .main, resourceName: "tile_db")
+        let loader = TileDefinitionLoader(bundle: .main, resourceName: "tile_db_new")
         let startTileID = "START_01"
         let definitions = try await loader.loadDefinitions()
-        logCountsIfMismatched(definitions)
+        // logCountsIfMismatched(definitions) // Disabled for new DB
         guard let startTile = definitions.first(where: { $0.id == startTileID }) else {
             throw TileDataError.missingStartTile
         }

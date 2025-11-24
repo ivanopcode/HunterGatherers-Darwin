@@ -21,8 +21,19 @@ extension UI.GameBoard {
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
+        
+        @Published var renderMode: RenderMode {
+            didSet {
+                UserDefaults.standard.set(renderMode.rawValue, forKey: "renderMode")
+            }
+        }
 
         private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
+        
+        init() {
+            let savedMode = UserDefaults.standard.string(forKey: "renderMode")
+            self.renderMode = savedMode.flatMap(RenderMode.init) ?? .skeleton
+        }
 
         func reduce(with action: any Relux.Action) async {
             switch action as? GameAction {
