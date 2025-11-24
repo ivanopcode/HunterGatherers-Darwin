@@ -1047,24 +1047,37 @@ extension UI.GameBoard {
                 ? state.players[state.activePlayerIndex].id.tint
                 : .clear
 
-            return HStack(spacing: 16) {
-                Circle()
-                    .fill(activePlayerColor)
-                    .frame(width: 12, height: 12)
-                    .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
-                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
-
-                DeckStackView(
-                    type: .regular,
-                    count: state.deckState.regularDeckCount,
-                    isActive: !isBonus
-                )
-                DeckStackView(
-                    type: .menhir,
-                    count: state.deckState.menhirDeckCount,
-                    isActive: isBonus
-                )
+            return HStack(spacing: 20) {
+                HStack(spacing: 6) {
+                    if !isBonus {
+                        turnIndicatorDot(color: activePlayerColor)
+                    }
+                    DeckStackView(
+                        type: .regular,
+                        count: state.deckState.regularDeckCount,
+                        isActive: !isBonus
+                    )
+                }
+                
+                HStack(spacing: 6) {
+                    if isBonus {
+                        turnIndicatorDot(color: activePlayerColor)
+                    }
+                    DeckStackView(
+                        type: .menhir,
+                        count: state.deckState.menhirDeckCount,
+                        isActive: isBonus
+                    )
+                }
             }
+        }
+        
+        private func turnIndicatorDot(color: Color) -> some SwiftUI.View {
+            Circle()
+                .fill(color)
+                .frame(width: 10, height: 10)
+                .shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 1)
+                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
         }
         
         private func bonusBanner(for status: BonusStatus) -> some SwiftUI.View {
