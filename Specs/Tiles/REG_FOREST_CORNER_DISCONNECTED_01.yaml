@@ -1,0 +1,56 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_FOREST_CORNER_DISCONNECTED_01
+deck: REGULAR
+description: >
+  A forest cuts diagonally across the tile from West to South.
+  This barrier visually isolates the North Grassland from the East Grassland.
+
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: FOREST
+    note: "Diagonal barrier"
+    connects: 
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 1
+    type: GRASSLAND
+    note: "North Bay (Isolated)"
+    connects: 
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "East Bay (Isolated)"
+    connects: 
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.30, y: 0.70 } # Forest
+  - { id: 1, x: 0.50, y: 0.20 } # Grass N
+  - { id: 2, x: 0.80, y: 0.50 } # Grass E

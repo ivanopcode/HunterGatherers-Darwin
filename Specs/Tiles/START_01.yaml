@@ -1,0 +1,62 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: START_01
+deck: START
+description: >
+  The starting tile. 
+  A River Spring flows North.
+  A large Forest connects the West and South edges.
+  A Grassland connects the East edge and wraps around the river source.
+  Contains 1 Fish and 1 Aurochs.
+
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Source/Spring"
+    connects: [N_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: FOREST
+    note: "South-West Connection"
+    connects: 
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "Wraparound Field"
+    connects: 
+      - N_LEFT
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      animals: [AUROCHS]
+
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 } # River Spring
+  - { id: 1, x: 0.30, y: 0.70 } # Forest
+  - { id: 2, x: 0.70, y: 0.40 } # Grass

@@ -1,0 +1,58 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_CURVE_GRASS_TIGER_01
+deck: REGULAR
+description: >
+  A River Curve connecting North and East. The entire surrounding terrain 
+  is Grassland, split by the river into a small inner corner and a large 
+  outer field containing a Tiger.
+
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY (L, C, R)
+# Codes: G=Grass, F=Forest, R=River, S=System(Lake)
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]  # Grass, River, Grass
+  E: [G, R, G]  # Grass, River, Grass
+  S: [G, G, G]  # Full Grass
+  W: [G, G, G]  # Full Grass
+
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS (The Graph)
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "The curved river"
+    connects: [N_CENTER, E_CENTER]
+    assets: 
+      fish: 0
+
+  - id: 1
+    type: GRASSLAND
+    note: "Inner corner (Top-Right)"
+    connects: [N_RIGHT, E_LEFT]
+    
+  - id: 2
+    type: GRASSLAND
+    note: "Outer field (Main)"
+    connects: 
+      - N_LEFT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+      - E_RIGHT
+    assets:
+      animals: [TIGER]
+
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.70, y: 0.30 } # River
+  - { id: 1, x: 0.85, y: 0.15 } # Inner Grass
+  - { id: 2, x: 0.40, y: 0.60 } # Outer Grass

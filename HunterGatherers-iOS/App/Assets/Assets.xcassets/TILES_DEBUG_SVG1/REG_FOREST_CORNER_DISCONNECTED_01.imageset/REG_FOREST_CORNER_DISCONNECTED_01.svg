@@ -1,0 +1,104 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Grass Texture -->
+    <pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#e4d96f" />
+      <circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5" />
+      <circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5" />
+    </pattern>
+    
+    <!-- Forest Texture -->
+    <pattern id="forestPattern" width="50" height="50" patternUnits="userSpaceOnUse">
+      <rect width="50" height="50" fill="#2e7d32" />
+      <circle cx="25" cy="25" r="15" fill="#1b5e20" opacity="0.3" />
+    </pattern>
+  </defs>
+
+  <!-- 1. BACKGROUND: GRASSLAND -->
+  <rect width="400" height="400" fill="url(#grassPattern)" />
+
+  <!-- 2. WEST FOREST CAP (Connection #0) -->
+  <!-- Occupies West Edge (0,0 to 0,400). Curves inward. -->
+  <path d="M0 0 C40 50 80 100 80 200 C80 300 40 350 0 400 Z" 
+        fill="url(#forestPattern)" stroke="#2c6e38" stroke-width="4" />
+  
+  <!-- West Forest Detail -->
+  <g fill="#255930" opacity="0.6">
+    <circle cx="20" cy="100" r="15" />
+    <circle cx="40" cy="200" r="20" />
+    <circle cx="20" cy="300" r="15" />
+  </g>
+
+  <!-- 3. SOUTH FOREST CAP (Connection #1) -->
+  <!-- Occupies South Edge (0,400 to 400,400). Curves inward. -->
+  <path d="M0 400 C50 360 100 320 200 320 C300 320 350 360 400 400 Z" 
+        fill="url(#forestPattern)" stroke="#2c6e38" stroke-width="4" />
+
+  <!-- South Forest Detail -->
+  <g fill="#255930" opacity="0.6">
+    <circle cx="100" cy="370" r="18" />
+    <circle cx="200" cy="350" r="25" />
+    <circle cx="300" cy="370" r="18" />
+  </g>
+  
+  <!-- 4. ASSET: DEER (Improved Style) -->
+  <g transform="translate(250, 120) scale(1.2)">
+      <!-- Back Legs -->
+      <path d="M10 35 L10 50 L15 50 L18 38" fill="none" stroke="#5d4037" stroke-width="2" stroke-linecap="round"/>
+      <!-- Front Legs -->
+      <path d="M35 35 L35 50 L40 50 L38 38" fill="none" stroke="#5d4037" stroke-width="2" stroke-linecap="round"/>
+      
+      <!-- Body -->
+      <path d="M10 35 Q10 20 25 20 Q40 20 40 35 Q40 45 25 45 Q10 45 10 35" 
+            fill="#a1887f" stroke="#5d4037" stroke-width="1"/>
+            
+      <!-- Neck & Head -->
+      <path d="M35 25 Q35 10 30 10 L38 10 L35 25" fill="#a1887f" stroke="#5d4037" stroke-width="1"/>
+      <!-- Snout -->
+      <path d="M38 10 L42 12 L38 14" fill="#a1887f" stroke="#5d4037" stroke-width="1"/>
+      
+      <!-- Antlers -->
+      <path d="M32 10 L30 0 M32 10 L36 2" stroke="#3e2723" stroke-width="1.5" fill="none"/>
+
+      <!-- Asset Label -->
+      <text x="25" y="65" font-family="Arial" font-size="10" text-anchor="middle" fill="#3e2723">Deer</text>
+  </g>
+
+  <!-- 5. DEBUG LAYER: ID & SLOTS -->
+  <g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle">
+      
+      <!-- NORTH EDGE (Grassland) - Black Text -->
+      <g transform="translate(0, 25)">
+          <circle cx="67" cy="-15" r="4" fill="none" stroke="black" /> <text x="67" y="0" fill="black">N_L</text>
+          <circle cx="200" cy="-15" r="4" fill="none" stroke="black" /> <text x="200" y="0" fill="black">N_C</text>
+          <circle cx="333" cy="-15" r="4" fill="none" stroke="black" /> <text x="333" y="0" fill="black">N_R</text>
+      </g>
+
+      <!-- EAST EDGE (Grassland) - Black Text -->
+      <g transform="translate(375, 0)">
+          <circle cx="15" cy="67" r="4" fill="none" stroke="black" /> <text x="0" y="70" fill="black">E_L</text>
+          <circle cx="15" cy="200" r="4" fill="none" stroke="black" /> <text x="0" y="203" fill="black">E_C</text>
+          <circle cx="15" cy="333" r="4" fill="none" stroke="black" /> <text x="0" y="336" fill="black">E_R</text>
+      </g>
+
+      <!-- SOUTH EDGE (Forest) - White Text -->
+      <g transform="translate(0, 380)">
+          <circle cx="333" cy="10" r="4" fill="none" stroke="white" /> <text x="333" y="0" fill="white">S_L</text>
+          <circle cx="200" cy="10" r="4" fill="none" stroke="white" /> <text x="200" y="0" fill="white">S_C</text>
+          <circle cx="67" cy="10" r="4" fill="none" stroke="white" /> <text x="67" y="0" fill="white">S_R</text>
+      </g>
+
+      <!-- WEST EDGE (Forest) - White Text -->
+      <g transform="translate(25, 0)">
+          <circle cx="-15" cy="333" r="4" fill="none" stroke="white" /> <text x="0" y="336" fill="white">W_L</text>
+          <circle cx="-15" cy="200" r="4" fill="none" stroke="white" /> <text x="0" y="203" fill="white">W_C</text>
+          <circle cx="-15" cy="67" r="4" fill="none" stroke="white" /> <text x="0" y="70" fill="white">W_R</text>
+      </g>
+  </g>
+
+  <!-- Tile ID -->
+  <text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#000" opacity="0.5">REG_FOREST_CORNER_DISCONNECTED_01</text>
+
+  <!-- Card Border -->
+  <rect width="400" height="400" fill="none" stroke="#333" stroke-width="4" />
+</svg>

@@ -1,0 +1,63 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_CURVE_FOREST_SW_01
+deck: REGULAR
+description: >
+  A River Curve connecting West and South. Contains a Fish.
+  A Forest Cap occupies the entire East edge.
+  Grasslands occupy the North edge and the river banks.
+
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [G, R, G]
+
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Curve W->S"
+    connects: [W_CENTER, S_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: FOREST
+    note: "East Cap"
+    connects: 
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "Inner Corner (Bottom-Left)"
+    connects: 
+      - W_RIGHT
+      - S_LEFT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Outer Field (Wraparound)"
+    connects: 
+      - W_LEFT
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - S_RIGHT
+
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.30, y: 0.70 } # River
+  - { id: 1, x: 0.85, y: 0.50 } # Forest
+  - { id: 2, x: 0.15, y: 0.85 } # Inner Grass
+  - { id: 3, x: 0.50, y: 0.30 } # Outer Grass

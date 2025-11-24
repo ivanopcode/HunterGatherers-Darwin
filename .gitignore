@@ -42,3 +42,6 @@ DerivedData/
 .packages-main
 
 *.repo
+
+# Python virtual environment
+.venv/
