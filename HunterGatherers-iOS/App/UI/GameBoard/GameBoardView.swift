@@ -52,6 +52,7 @@ extension UI.GameBoard {
                         scoreboardPanel
                             .padding()
                             .transition(.move(edge: .top).combined(with: .opacity))
+                            .zIndex(100)
                     }
                     
                     Button(action: {
@@ -183,9 +184,19 @@ extension UI.GameBoard {
         private var currentTilePreview: some SwiftUI.View {
             VStack(alignment: .trailing, spacing: 12) {
                 if let tile = state.currentTile {
-                    Text("Drag the tile onto the board")
-                        .font(.caption)
-                        .foregroundColor(.white.opacity(0.8))
+                    HStack {
+                        // Turn Indicator
+                        if state.players.indices.contains(state.activePlayerIndex) {
+                            Circle()
+                                .fill(state.players[state.activePlayerIndex].id.tint)
+                                .frame(width: 10, height: 10)
+                                .shadow(radius: 2)
+                        }
+                        
+                        Text("Drag the tile onto the board")
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.8))
+                    }
                     previewTile(for: tile)
                         .frame(width: previewSize, height: previewSize)
                         .gesture(tileDragGesture)

@@ -21,7 +21,7 @@ extension UI.GameBoard {
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
-        @Published var isHUDVisible: Bool = true
+        @Published var isHUDVisible: Bool = false
         
         @Published var renderMode: RenderMode {
             didSet {
