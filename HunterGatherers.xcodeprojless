@@ -462,7 +462,7 @@
       "sources" : [
         "HunterGatherers-iOS\/App",
         {
-          "path" : "Specs\/tile_db.json",
+          "path" : "Specs\/tile_db_new.json",
           "type" : "file",
           "buildPhase" : "resources",
           "group" : "Specs"
