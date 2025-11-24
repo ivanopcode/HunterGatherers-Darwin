@@ -271,12 +271,13 @@ extension UI.GameBoard {
                 height: size
             )
             
-            let positioned = layoutHighlights(highlights.anchors, in: rect)
+            // Fetch rotation for the tile to correctly position anchors
+            let rotation = state.tiles[highlights.tileCoordinate]?.instance.rotation ?? .degrees0
 
             return ZStack {
-                ForEach(positioned, id: \.highlight.id) { item in
-                    let highlight = item.highlight
-                    let position = item.position
+                ForEach(highlights.anchors, id: \.id) { highlight in
+                    let position = rotatedAnchorPoint(for: highlight.anchor, in: rect, rotation: rotation)
+                    
                     Button(action: { handleHighlightTap(highlight) }) {
                         HStack(spacing: 6) {
                             Image(systemName: iconName(for: highlight))
