@@ -802,58 +802,73 @@ extension UI.GameBoard {
             let insetRect = baseRect.insetBy(dx: tileSize * 0.08, dy: tileSize * 0.08)
             let scale = max(0.5, tileSize / self.tileSize)
 
+            var drawnFeatures: Set<FeatureID> = []
+
             for (connectionID, featureID) in connectionMap {
+                // 1. Draw Slot Indicators (Red/Green Dots) - Keep these for all connections
                 guard let feature = topology.features[featureID] else { continue }
                 let isOpen = feature.openConnectors > 0
-                let label = isOpen ? "F\(featureID.rawValue) o:\(feature.openConnectors)" : "F\(featureID.rawValue) CLOSED"
-
-                // Position labels at connection corners/sides deterministically.
-                let positions: [CGPoint] = [
-                    CGPoint(x: insetRect.minX, y: insetRect.minY), // 0
-                    CGPoint(x: insetRect.midX, y: insetRect.minY), // 1
-                    CGPoint(x: insetRect.maxX, y: insetRect.minY), // 2
-                    CGPoint(x: insetRect.maxX, y: insetRect.midY), // 3
-                    CGPoint(x: insetRect.maxX, y: insetRect.maxY), // 4
-                    CGPoint(x: insetRect.midX, y: insetRect.maxY), // 5
-                    CGPoint(x: insetRect.minX, y: insetRect.maxY), // 6
-                    CGPoint(x: insetRect.minX, y: insetRect.midY)  // 7
-                ]
-                let pos = positions[abs(connectionID) % positions.count]
-
-                let text = Text(label)
-                    .font(.system(size: 9 * scale, weight: .bold))
-                    .foregroundColor(isOpen ? .white : .green)
-
-                let resolved = context.resolve(text)
-                let textSize = resolved.measure(in: .zero)
-                let badgeRect = CGRect(
-                    x: pos.x - textSize.width / 2 - 4 * scale,
-                    y: pos.y - textSize.height / 2 - 2 * scale,
-                    width: textSize.width + 8 * scale,
-                    height: textSize.height + 4 * scale
-                )
-                let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
-                context.fill(
-                    badgePath,
-                    with: .color(Color.black.opacity(0.7))
-                )
-                context.stroke(badgePath, with: .color(isOpen ? .white.opacity(0.35) : .green.opacity(0.8)), lineWidth: 1 * scale)
-                context.draw(resolved, at: pos, anchor: .center)
-
-                // slot markers – red if feature is still open, green otherwise
+                
                 let rawSlots = featureSlots(for: connectionID, in: coordinate)
                 let rotation = state.tiles[coordinate]?.instance.rotation ?? .degrees0
                 let slots = rawSlots.map { $0.rotated(by: rotation) }
                 
                 for slot in slots {
                     let p = slotPoint(slot, in: baseRect)
-                    // Increased dot size to cover static asset debug markers
                     let r: CGFloat = 5 * scale
                     var dot = Path()
                     dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
                     let color: Color = isOpen ? .red : .green
                     context.fill(dot, with: .color(color.opacity(0.9)))
                     context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
+                }
+
+                // 2. Draw Feature ID Badge - Only once per feature per tile, centered on the feature
+                guard !drawnFeatures.contains(featureID) else { continue }
+                drawnFeatures.insert(featureID)
+
+                // Find a stable visual anchor for the badge
+                let anchorPos: CGPoint
+                if let anchor = tile.definition.visualAnchors?.features.first(where: { $0.connectionID == connectionID }) {
+                     anchorPos = rotatedAnchorPoint(for: anchor, in: baseRect, rotation: rotation)
+                } else if let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
+                    let fallback = fallbackVisualAnchor(for: connection)
+                    anchorPos = rotatedAnchorPoint(for: fallback, in: baseRect, rotation: rotation)
+                } else {
+                    anchorPos = CGPoint(x: baseRect.midX, y: baseRect.midY)
+                }
+
+                let label = "F\(featureID.rawValue)"
+                let text = Text(label)
+                    .font(.system(size: 10 * scale, weight: .heavy))
+                    .foregroundColor(.white)
+
+                let resolved = context.resolve(text)
+                let textSize = resolved.measure(in: .zero)
+                let badgeRect = CGRect(
+                    x: anchorPos.x - textSize.width / 2 - 6 * scale,
+                    y: anchorPos.y - textSize.height / 2 - 4 * scale,
+                    width: textSize.width + 12 * scale,
+                    height: textSize.height + 8 * scale
+                )
+                let badgePath = Path(roundedRect: badgeRect, cornerRadius: 6 * scale)
+                
+                // Green background for closed, Dark Gray for open (less intrusive than red)
+                let badgeColor = isOpen ? Color.black.opacity(0.6) : Color.green.opacity(0.8)
+                
+                context.fill(badgePath, with: .color(badgeColor))
+                context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.5 * scale)
+                context.draw(resolved, at: anchorPos, anchor: .center)
+                
+                // Optional: Draw "o:3" (open count) below if open
+                if isOpen {
+                    let subLabel = "o:\(feature.openConnectors)"
+                    let subText = Text(subLabel)
+                        .font(.system(size: 8 * scale, weight: .medium))
+                        .foregroundColor(.yellow)
+                    let subResolved = context.resolve(subText)
+                    let subPos = CGPoint(x: anchorPos.x, y: anchorPos.y + textSize.height * 0.8)
+                    context.draw(subResolved, at: subPos, anchor: .center)
                 }
             }
         }
