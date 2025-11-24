@@ -4,8 +4,10 @@
 id: REG_FOREST_CORNER_DISCONNECTED_01
 deck: REGULAR
 description: >
-  A forest cuts diagonally across the tile from West to South.
-  This barrier visually isolates the North Grassland from the East Grassland.
+  Two separate Forest Caps occupy the West and South edges.
+  They visually touch at the Bottom-Left corner but remain topologically distinct.
+  A large connected Grassland occupies the North and East edges.
+  Contains a Deer in the Grassland.
 
 # ------------------------------------------------------------------
 # 12-SLOT TOPOLOGY
@@ -22,35 +24,37 @@ edges:
 features:
   - id: 0
     type: FOREST
-    note: "Diagonal barrier"
+    note: "West Cap (Isolated)"
     connects: 
       - W_LEFT
       - W_CENTER
       - W_RIGHT
+
+  - id: 1
+    type: FOREST
+    note: "South Cap (Isolated)"
+    connects: 
       - S_LEFT
       - S_CENTER
       - S_RIGHT
 
-  - id: 1
+  - id: 2
     type: GRASSLAND
-    note: "North Bay (Isolated)"
+    note: "Main Field (North to East)"
     connects: 
       - N_LEFT
       - N_CENTER
       - N_RIGHT
-
-  - id: 2
-    type: GRASSLAND
-    note: "East Bay (Isolated)"
-    connects: 
       - E_LEFT
       - E_CENTER
       - E_RIGHT
+    assets:
+      animals: [DEER]
 
 # ------------------------------------------------------------------
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.70 } # Forest
-  - { id: 1, x: 0.50, y: 0.20 } # Grass N
-  - { id: 2, x: 0.80, y: 0.50 } # Grass E
+  - { id: 0, x: 0.15, y: 0.50 } # West Forest
+  - { id: 1, x: 0.50, y: 0.85 } # South Forest
+  - { id: 2, x: 0.60, y: 0.40 } # Grassland
