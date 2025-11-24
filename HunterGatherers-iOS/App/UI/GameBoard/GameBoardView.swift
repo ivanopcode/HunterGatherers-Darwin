@@ -858,29 +858,8 @@ extension UI.GameBoard {
                 let badgeColor = isOpen ? Color.black.opacity(0.7) : Color.green.opacity(0.9)
                 
                 context.fill(badgePath, with: .color(badgeColor))
-                context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.0 * scale)
+                context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.5 * scale)
                 context.draw(resolved, at: anchorPos, anchor: .center)
-                
-                // Optional: Draw "o:3" (open count) below if open
-                if isOpen {
-                    let subLabel = "o:\(feature.openConnectors)"
-                    let subText = Text(subLabel)
-                        .font(.system(size: 7 * scale, weight: .medium))
-                        .foregroundColor(.yellow)
-                    let subResolved = context.resolve(subText)
-                    let subPos = CGPoint(x: anchorPos.x, y: anchorPos.y + textSize.height * 0.85)
-                    
-                    // Add tiny background for sublabel readability
-                    let subSize = subResolved.measure(in: .zero)
-                    let subRect = CGRect(
-                        x: subPos.x - subSize.width / 2 - 2 * scale,
-                        y: subPos.y - subSize.height / 2,
-                        width: subSize.width + 4 * scale,
-                        height: subSize.height
-                    )
-                    context.fill(Path(roundedRect: subRect, cornerRadius: 2), with: .color(Color.black.opacity(0.6)))
-                    context.draw(subResolved, at: subPos, anchor: .center)
-                }
             }
         }
 
