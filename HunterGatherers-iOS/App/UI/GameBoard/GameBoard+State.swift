@@ -27,12 +27,21 @@ extension UI.GameBoard {
                 UserDefaults.standard.set(renderMode.rawValue, forKey: "renderMode")
             }
         }
+        
+        @Published var databaseMode: TileDatabaseMode {
+            didSet {
+                UserDefaults.standard.set(databaseMode.rawValue, forKey: "tileDatabaseMode")
+            }
+        }
 
         private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
         
         init() {
-            let savedMode = UserDefaults.standard.string(forKey: "renderMode")
-            self.renderMode = savedMode.flatMap(RenderMode.init) ?? .skeleton
+            let savedRenderMode = UserDefaults.standard.string(forKey: "renderMode")
+            self.renderMode = savedRenderMode.flatMap(RenderMode.init) ?? .skeleton
+            
+            let savedDbMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
+            self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
         }
 
         func reduce(with action: any Relux.Action) async {

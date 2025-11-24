@@ -87,6 +87,11 @@ extension UI.GameBoard {
                 .onChange(of: state.currentTile?.id) { _ in
                     resetDrag()
                 }
+                .onChange(of: state.databaseMode) { _ in
+                    Task {
+                        await EntryPoint.restartGame()
+                    }
+                }
             }
         }
         
@@ -976,6 +981,14 @@ extension UI.GameBoard {
                 
                 Picker("Mode", selection: $state.renderMode) {
                     ForEach(RenderMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                
+                Picker("DB", selection: $state.databaseMode) {
+                    ForEach(TileDatabaseMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
                     }
                 }

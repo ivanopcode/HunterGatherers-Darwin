@@ -7,6 +7,11 @@ extension EntryPoint {
     @MainActor
     static func bootstrapDemoGame() async {
         guard await DemoBootstrapper.shared.shouldBootstrap else { return }
+        await restartGame()
+    }
+    
+    @MainActor
+    static func restartGame() async {
         do {
             let setup = try await DemoBootstrapper.shared.makeSetup()
             await actions {
@@ -31,7 +36,13 @@ private actor DemoBootstrapper {
     }
 
     func makeSetup() async throws -> GameSetup {
-        let loader = TileDefinitionLoader(bundle: .main, resourceName: "tile_db_new")
+        let savedMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
+        let mode = savedMode.flatMap(TileDatabaseMode.init(rawValue:)) ?? .new
+        let resourceName = mode.filename
+        
+        print("[DemoBootstrapper] Loading DB: \(resourceName)")
+        
+        let loader = TileDefinitionLoader(bundle: .main, resourceName: resourceName)
         let startTileID = "START_01"
         let definitions = try await loader.loadDefinitions()
         // logCountsIfMismatched(definitions) // Disabled for new DB
