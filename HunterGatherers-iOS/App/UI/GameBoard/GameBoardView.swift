@@ -309,7 +309,9 @@ extension UI.GameBoard {
             var items: [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] = []
             
             // 2. Initial Placement & Stacking
-            for connectionID in grouped.keys {
+            let sortedKeys = grouped.keys.sorted()
+            
+            for connectionID in sortedKeys {
                 let groupItems = grouped[connectionID]!.sorted { lhs, rhs in
                     if case .hut = lhs.kind { return false }
                     return true
