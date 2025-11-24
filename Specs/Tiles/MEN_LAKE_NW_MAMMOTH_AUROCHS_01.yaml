@@ -1,0 +1,65 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_LAKE_NW_MAMMOTH_AUROCHS_01
+deck: MENHIR
+description: >
+  A Lake tile with river arms entering from North and West.
+  The lake splits the tile into two Grassland fields:
+  a small Northwest corner between the arms, and a large outer field
+  wrapping around from East to South. Contains a Fish in the lake,
+  and a Mammoth and Aurochs in the outer grassland.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [G, G, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at lake)"
+    connects: [W_CENTER]
+
+  - id: 2
+    type: GRASSLAND
+    note: "Northwest corner (inner)"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Outer field (large)"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+      - W_LEFT
+    assets:
+      animals: [MAMMOTH, AUROCHS]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.20, y: 0.50 }  # River (West arm)
+  - { id: 2, x: 0.15, y: 0.15 }  # Northwest Grass (inner)
+  - { id: 3, x: 0.70, y: 0.70 }  # Outer Grass (Mammoth, Aurochs)

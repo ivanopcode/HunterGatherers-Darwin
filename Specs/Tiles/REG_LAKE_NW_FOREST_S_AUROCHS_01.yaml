@@ -1,0 +1,77 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_LAKE_NW_FOREST_S_AUROCHS_01
+deck: REGULAR
+description: >
+  A Lake tile with river arms entering from North and West, the lake
+  body extending to touch the Forest Cap on the South edge.
+  The lake and forest together split the terrain into three separate Grassland fields:
+  a small inner corner (Northwest), the East field with an Aurochs,
+  and a tiny Southwest pocket. Contains a Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at lake)"
+    connects: [W_CENTER]
+
+  - id: 2
+    type: GRASSLAND
+    note: "Inner corner (Northwest)"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+
+  - id: 3
+    type: FOREST
+    note: "South Cap (touches lake)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 4
+    type: GRASSLAND
+    note: "East field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      animals: [AUROCHS]
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southwest pocket (isolated)"
+    connects:
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.20, y: 0.50 }  # River (West arm)
+  - { id: 2, x: 0.15, y: 0.15 }  # Inner Grass
+  - { id: 3, x: 0.50, y: 0.85 }  # Forest
+  - { id: 4, x: 0.85, y: 0.40 }  # East Grass (Aurochs)
+  - { id: 5, x: 0.15, y: 0.85 }  # Southwest Grass pocket

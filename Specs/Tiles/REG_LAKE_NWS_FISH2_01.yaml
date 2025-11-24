@@ -1,0 +1,72 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: START_01
+deck: START
+description: >
+  The starting tile. 
+  A River Spring (Lake) flows to the North.
+  A large Forest occupies the West and South edges.
+  The River splits the Grassland into two separate features:
+  1. A small isolated patch on the North-Left.
+  2. A large field connecting North-Right and the full East edge.
+  Contains 1 Fish, 1 Aurochs (East), and 1 Menhir (Forest).
+
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Source/Spring flowing North"
+    connects: [N_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: FOREST
+    note: "Main Forest (South-West)"
+    connects: 
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+    assets:
+      menhir: true
+
+  - id: 2
+    type: GRASSLAND
+    note: "Small Corner (North-Left)"
+    # Trapped between the River (N_C) and the Forest (W_L)
+    connects: [N_LEFT]
+
+  - id: 3
+    type: GRASSLAND
+    note: "Main Field (North-Right to East)"
+    connects: 
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      animals: [AUROCHS]
+
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 } # River Spring
+  - { id: 1, x: 0.30, y: 0.70 } # Forest
+  - { id: 2, x: 0.10, y: 0.10 } # Grass (Small isolated)
+  - { id: 3, x: 0.80, y: 0.40 } # Grass (Main)

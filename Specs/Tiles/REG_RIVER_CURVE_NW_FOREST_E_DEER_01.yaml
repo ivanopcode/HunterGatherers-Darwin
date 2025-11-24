@@ -1,0 +1,62 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_CURVE_NW_FOREST_E_DEER_01
+deck: REGULAR
+description: >
+  A River Curve connecting North and West.
+  A Forest Cap occupies the entire East edge.
+  The river splits the remaining terrain into two Grassland fields:
+  a small inner corner (Northwest) and an outer field wrapping around
+  the South. Contains a Deer in the inner grassland.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [G, G, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "River curve N->W"
+    connects: [N_CENTER, W_CENTER]
+
+  - id: 1
+    type: GRASSLAND
+    note: "Inner corner (Northwest)"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+    assets:
+      animals: [DEER]
+
+  - id: 2
+    type: FOREST
+    note: "East Cap"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Outer field (wraparound)"
+    connects:
+      - N_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.30, y: 0.30 }  # River (curve)
+  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass (Deer)
+  - { id: 2, x: 0.85, y: 0.50 }  # Forest
+  - { id: 3, x: 0.50, y: 0.80 }  # Outer Grass

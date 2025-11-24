@@ -1,0 +1,62 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_CURVE_NW_FOREST_ES_MENHIR_02
+deck: REGULAR
+description: >
+  A River Curve connecting North and West.
+  A connected Forest occupies the entire East and South edges, containing a Menhir.
+  The river splits the remaining terrain into two Grassland fields:
+  a small inner corner (Northwest) and a small outer pocket between
+  the river and forest.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [F, F, F]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "River curve N->W"
+    connects: [N_CENTER, W_CENTER]
+
+  - id: 1
+    type: GRASSLAND
+    note: "Inner corner (Northwest)"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+
+  - id: 2
+    type: FOREST
+    note: "East-South connected forest"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      menhir: true
+
+  - id: 3
+    type: GRASSLAND
+    note: "Outer pocket (between river and forest)"
+    connects:
+      - N_RIGHT
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.30, y: 0.30 }  # River (curve)
+  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass
+  - { id: 2, x: 0.70, y: 0.70 }  # Forest (Menhir)
+  - { id: 3, x: 0.50, y: 0.50 }  # Outer Grass pocket

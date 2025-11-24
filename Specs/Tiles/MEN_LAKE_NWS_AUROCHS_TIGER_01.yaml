@@ -1,0 +1,78 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_LAKE_NWS_AUROCHS_TIGER_01
+deck: MENHIR
+description: >
+  A Lake tile with river arms entering from North, West, and South.
+  The lake splits the tile into three separate Grassland fields:
+  a large East field, a small Northwest corner, and a small Southwest corner.
+  Contains a Fish in the lake, an Aurochs in the East grassland,
+  and a Tiger in the Northwest grassland.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [G, R, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at lake)"
+    connects: [W_CENTER]
+
+  - id: 2
+    type: RIVER_SEGMENT
+    note: "South arm (terminates at lake)"
+    connects: [S_CENTER]
+
+  - id: 3
+    type: GRASSLAND
+    note: "East field (large)"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+    assets:
+      animals: [AUROCHS]
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northwest corner"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+    assets:
+      animals: [TIGER]
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southwest corner"
+    connects:
+      - S_RIGHT
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.20, y: 0.50 }  # River (West arm)
+  - { id: 2, x: 0.40, y: 0.80 }  # River (South arm)
+  - { id: 3, x: 0.80, y: 0.50 }  # East Grass (Aurochs)
+  - { id: 4, x: 0.15, y: 0.15 }  # Northwest Grass (Tiger)
+  - { id: 5, x: 0.15, y: 0.85 }  # Southwest Grass

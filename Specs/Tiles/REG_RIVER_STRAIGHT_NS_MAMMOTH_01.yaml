@@ -1,0 +1,54 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_STRAIGHT_NS_DEER_02
+deck: REGULAR
+description: >
+  A straight River connecting North and South.
+  The river splits the tile into two separate Grassland fields:
+  West field and East field. Contains a Deer in the East grassland.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [G, R, G]
+  W: [G, G, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Straight river N->S"
+    connects: [N_CENTER, S_CENTER]
+
+  - id: 1
+    type: GRASSLAND
+    note: "West field"
+    connects:
+      - N_LEFT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "East field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+    assets:
+      animals: [DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.50 }  # River (straight)
+  - { id: 1, x: 0.20, y: 0.50 }  # West Grass
+  - { id: 2, x: 0.80, y: 0.50 }  # East Grass (Deer)
