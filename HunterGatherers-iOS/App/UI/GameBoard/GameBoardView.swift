@@ -789,7 +789,8 @@ extension UI.GameBoard {
             tileSize: CGFloat
         ) {
             guard let topology = topologySnapshot,
-                  let connectionMap = topology.tileFeatures[coordinate]
+                  let connectionMap = topology.tileFeatures[coordinate],
+                  let tile = state.tiles[coordinate]
             else { return }
 
             let baseRect = CGRect(
@@ -810,7 +811,7 @@ extension UI.GameBoard {
                 let isOpen = feature.openConnectors > 0
                 
                 let rawSlots = featureSlots(for: connectionID, in: coordinate)
-                let rotation = state.tiles[coordinate]?.instance.rotation ?? .degrees0
+                let rotation = tile.instance.rotation
                 let slots = rawSlots.map { $0.rotated(by: rotation) }
                 
                 for slot in slots {
