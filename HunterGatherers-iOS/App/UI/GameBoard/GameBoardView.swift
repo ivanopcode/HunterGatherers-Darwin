@@ -518,19 +518,8 @@ extension UI.GameBoard {
                     bounding = bounding.map { $0.union(slotRect) } ?? slotRect
                 }
                 if let box = bounding {
-                    let labelText: String
-                    if let featureID = featureMap[connection.id] {
-                        labelText = "\(featureID.rawValue)"
-                    } else {
-                        labelText = "\(connection.id)"
-                    }
                     let bg = Path(roundedRect: box.insetBy(dx: box.width * -0.05, dy: box.height * -0.05), cornerRadius: 4)
                     context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1 * scale)
-                    let labelPoint = CGPoint(x: box.midX, y: box.midY)
-                    let text = Text(labelText)
-                        .font(.system(size: 10 * scale, weight: .bold))
-                        .foregroundStyle(Color.black)
-                    context.draw(text, at: labelPoint)
                 }
             }
         }
@@ -659,12 +648,6 @@ extension UI.GameBoard {
                 context.stroke(path,
                                with: .color(color(for: connection.featureType).opacity(0.6)),
                                style: stroke)
-                
-                let midpoint = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
-                let label = Text("#\(connection.id)")
-                    .font(.system(size: 10 * scale))
-                    .foregroundStyle(Color.white)
-                context.draw(label, at: midpoint)
             }
         }
         
