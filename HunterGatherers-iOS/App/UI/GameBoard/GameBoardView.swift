@@ -272,47 +272,96 @@ extension UI.GameBoard {
             )
             
             let rotation = state.tiles[highlights.tileCoordinate]?.instance.rotation ?? .degrees0
-            let grouped = Dictionary(grouping: highlights.anchors, by: { $0.connectionID })
+            let layoutItems = resolveButtonLayout(highlights: highlights.anchors, rect: rect, rotation: rotation)
 
             return ZStack {
-                ForEach(Array(grouped.keys), id: \.self) { connectionID in
-                    let items = grouped[connectionID]!.sorted { lhs, rhs in
-                        // Sort Hut to bottom, Meeple to top for consistency
-                        if case .hut = lhs.kind { return false }
-                        return true
-                    }
-                    
-                    let anchor = items[0].anchor
-                    let basePosition = rotatedAnchorPoint(for: anchor, in: rect, rotation: rotation)
-                    
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, highlight in
-                        // Stack vertically if multiple items share an anchor
-                        let count = items.count
-                        let spacing: CGFloat = 28
-                        let yOffset = CGFloat(index) * spacing - (CGFloat(count - 1) * (spacing / 2))
-                        let position = CGPoint(x: basePosition.x, y: basePosition.y + yOffset)
-                        
-                        Button(action: { handleHighlightTap(highlight) }) {
-                            HStack(spacing: 6) {
-                                Image(systemName: iconName(for: highlight))
-                                    .font(.caption)
-                                Text(label(for: highlight))
-                                    .font(.caption2)
-                                    .lineLimit(1)
-                            }
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(backgroundColor(for: highlight))
-                            .clipShape(Capsule())
-                            .shadow(radius: 2)
+                ForEach(layoutItems, id: \.highlight.id) { item in
+                    Button(action: { handleHighlightTap(item.highlight) }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: iconName(for: item.highlight))
+                                .font(.caption)
+                            Text(label(for: item.highlight))
+                                .font(.caption2)
+                                .lineLimit(1)
                         }
-                        .disabled(!isHighlightEnabled(highlight))
-                        .position(position)
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(backgroundColor(for: item.highlight))
+                        .clipShape(Capsule())
+                        .shadow(radius: 2)
                     }
+                    .disabled(!isHighlightEnabled(item.highlight))
+                    .position(item.position)
                 }
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
+        }
+        
+        private func resolveButtonLayout(
+            highlights: [MeepleHighlights.AnchorHighlight],
+            rect: CGRect,
+            rotation: Rotation
+        ) -> [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] {
+            
+            // 1. Group by connection
+            let grouped = Dictionary(grouping: highlights, by: { $0.connectionID })
+            var items: [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] = []
+            
+            // 2. Initial Placement & Stacking
+            for connectionID in grouped.keys {
+                let groupItems = grouped[connectionID]!.sorted { lhs, rhs in
+                    if case .hut = lhs.kind { return false }
+                    return true
+                }
+                
+                let anchor = groupItems[0].anchor
+                let basePosition = rotatedAnchorPoint(for: anchor, in: rect, rotation: rotation)
+                let count = groupItems.count
+                let spacing: CGFloat = 28
+                
+                for (index, highlight) in groupItems.enumerated() {
+                    let yOffset = CGFloat(index) * spacing - (CGFloat(count - 1) * (spacing / 2))
+                    let position = CGPoint(x: basePosition.x, y: basePosition.y + yOffset)
+                    items.append((highlight, position))
+                }
+            }
+            
+            // 3. Collision Resolution
+            // Sort by Y to process top-down
+            items.sort { $0.position.y < $1.position.y }
+            
+            // Simple iterative solver
+            // Estimated button size (includes padding/shadow margin)
+            let buttonHeight: CGFloat = 34
+            let buttonWidth: CGFloat = 140
+            
+            for i in 0..<items.count {
+                for j in (i + 1)..<items.count {
+                    let posA = items[i].position
+                    let posB = items[j].position
+                    
+                    let dy = abs(posA.y - posB.y)
+                    let dx = abs(posA.x - posB.x)
+                    
+                    // Check intersection
+                    if dy < buttonHeight && dx < buttonWidth {
+                        // Collision detected. Move the lower one (B) down.
+                        // Amount to move: overlap amount + minimal padding
+                        let overlap = buttonHeight - dy
+                        items[j].position.y += (overlap + 4)
+                    }
+                }
+                
+                // Re-sort locally if needed? No, just pushing down preserves relative Y order mostly.
+                // But multiple overlaps might require multiple passes or a smarter layout engine.
+                // For < 10 items, simple pair check is okay but might cascade poorly.
+                // Let's try purely accumulative push?
+                // No, just simple check against previous processed items is safer?
+                // The O(N^2) above checks everything below against current.
+            }
+            
+            return items
         }
 
         private func layoutHighlights(_ anchors: [MeepleHighlights.AnchorHighlight], in rect: CGRect) -> [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] {
