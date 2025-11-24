@@ -922,16 +922,60 @@ extension UI.GameBoard {
         }
         
         private func fallbackVisualAnchor(for connection: TileConnection) -> VisualAnchor {
-            let direction = connection.from.direction ?? connection.to.direction
-            let coords: (Double, Double)
-            switch direction {
-                case .north: coords = (0.5, 0.1)
-                case .south: coords = (0.5, 0.9)
-                case .east: coords = (0.9, 0.5)
-                case .west: coords = (0.1, 0.5)
-                case .center, .none: coords = (0.5, 0.5)
+            // 1. Try to calculate center from explicit slots
+            if !connection.slots.isEmpty {
+                let points = connection.slots.map { slotNormalizedPosition($0) }
+                let avgX = points.map(\.x).reduce(0, +) / CGFloat(points.count)
+                let avgY = points.map(\.y).reduce(0, +) / CGFloat(points.count)
+                // Pull towards center slightly to avoid edge clipping
+                let centeredX = 0.5 + (avgX - 0.5) * 0.7
+                let centeredY = 0.5 + (avgY - 0.5) * 0.7
+                return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: centeredX, y: centeredY)
             }
-            return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: coords.0, y: coords.1)
+            
+            // 2. Fallback to cardinal directions
+            let directions = connection.cardinalDirections
+            if !directions.isEmpty {
+                let points = directions.compactMap { directionNormalizedPosition($0) }
+                if !points.isEmpty {
+                    let avgX = points.map(\.x).reduce(0, +) / CGFloat(points.count)
+                    let avgY = points.map(\.y).reduce(0, +) / CGFloat(points.count)
+                    return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: avgX, y: avgY)
+                }
+            }
+            
+            // 3. Absolute fallback
+            return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: 0.5, y: 0.5)
+        }
+        
+        private func slotNormalizedPosition(_ slot: EdgeSlot) -> CGPoint {
+            switch slot {
+            case .nLeft:   return CGPoint(x: 0.2, y: 0.05)
+            case .nCenter: return CGPoint(x: 0.5, y: 0.05)
+            case .nRight:  return CGPoint(x: 0.8, y: 0.05)
+            
+            case .eLeft:   return CGPoint(x: 0.95, y: 0.2)
+            case .eCenter: return CGPoint(x: 0.95, y: 0.5)
+            case .eRight:  return CGPoint(x: 0.95, y: 0.8)
+            
+            case .sRight:  return CGPoint(x: 0.2, y: 0.95)
+            case .sCenter: return CGPoint(x: 0.5, y: 0.95)
+            case .sLeft:   return CGPoint(x: 0.8, y: 0.95)
+            
+            case .wRight:  return CGPoint(x: 0.05, y: 0.2)
+            case .wCenter: return CGPoint(x: 0.05, y: 0.5)
+            case .wLeft:   return CGPoint(x: 0.05, y: 0.8)
+            }
+        }
+        
+        private func directionNormalizedPosition(_ direction: Direction) -> CGPoint? {
+            switch direction {
+            case .north: return CGPoint(x: 0.5, y: 0.1)
+            case .east:  return CGPoint(x: 0.9, y: 0.5)
+            case .south: return CGPoint(x: 0.5, y: 0.9)
+            case .west:  return CGPoint(x: 0.1, y: 0.5)
+            case .center: return CGPoint(x: 0.5, y: 0.5)
+            }
         }
         
         private func symbol(for piece: Piece) -> String {
