@@ -805,7 +805,8 @@ extension UI.GameBoard {
 
             for (connectionID, featureID) in connectionMap {
                 guard let feature = topology.features[featureID] else { continue }
-                let label = "F\(featureID.rawValue) o:\(feature.openConnectors)"
+                let isOpen = feature.openConnectors > 0
+                let label = isOpen ? "F\(featureID.rawValue) o:\(feature.openConnectors)" : "F\(featureID.rawValue) CLOSED"
 
                 // Position labels at connection corners/sides deterministically.
                 let positions: [CGPoint] = [
@@ -821,8 +822,8 @@ extension UI.GameBoard {
                 let pos = positions[abs(connectionID) % positions.count]
 
                 let text = Text(label)
-                    .font(.system(size: 9 * scale, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 9 * scale, weight: .bold))
+                    .foregroundColor(isOpen ? .white : .green)
 
                 let resolved = context.resolve(text)
                 let textSize = resolved.measure(in: .zero)
@@ -835,21 +836,22 @@ extension UI.GameBoard {
                 let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
                 context.fill(
                     badgePath,
-                    with: .color(Color.black.opacity(0.55))
+                    with: .color(Color.black.opacity(0.7))
                 )
-                context.stroke(badgePath, with: .color(.white.opacity(0.35)), lineWidth: 0.75 * scale)
+                context.stroke(badgePath, with: .color(isOpen ? .white.opacity(0.35) : .green.opacity(0.8)), lineWidth: 1 * scale)
                 context.draw(resolved, at: pos, anchor: .center)
 
                 // slot markers – red if feature is still open, green otherwise
                 let slots = featureSlots(for: connectionID, in: coordinate)
                 for slot in slots {
                     let p = slotPoint(slot, in: baseRect)
-                    let r: CGFloat = 3 * scale
+                    // Increased dot size to cover static asset debug markers
+                    let r: CGFloat = 5 * scale
                     var dot = Path()
                     dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-                    let color: Color = feature.openConnectors > 0 ? .red : .green
+                    let color: Color = isOpen ? .red : .green
                     context.fill(dot, with: .color(color.opacity(0.9)))
-                    context.stroke(dot, with: .color(.black.opacity(0.5)), lineWidth: 0.5 * scale)
+                    context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
                 }
             }
         }
