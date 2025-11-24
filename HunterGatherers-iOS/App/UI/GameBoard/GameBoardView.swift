@@ -462,9 +462,15 @@ extension UI.GameBoard {
                 layerContext.translateBy(x: -center.x, y: -center.y)
                 
                 // Draw the image
-                // Assuming the Asset Catalog has images with names matching tile IDs
-                let image = Image(tile.definition.id)
-                layerContext.draw(image, in: rect)
+                // Assets are namespaced in Xcode (folder: TILES_DEBUG_SVG1)
+                let imageName = "TILES_DEBUG_SVG1/\(tile.definition.id)"
+                if let resolved = context.resolveSymbol(id: imageName) {
+                    layerContext.draw(resolved, in: rect)
+                } else {
+                    // Try loading directly (standard Image)
+                    let image = Image(imageName)
+                    layerContext.draw(image, in: rect)
+                }
                 
                 // Draw minimal overlay for debugging (coordinates/IDs) if needed?
                 // For now, let's keep visual anchors and occupants as they are essential for gameplay.
