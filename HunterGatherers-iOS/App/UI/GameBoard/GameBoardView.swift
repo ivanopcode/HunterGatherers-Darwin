@@ -78,12 +78,6 @@ extension UI.GameBoard {
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     
-                    if let highlights = activeMeepleHighlights,
-                       let size = optionalBoardSize,
-                       state.phase == .meepleAction {
-                        meepleHighlightsOverlay(highlights: highlights, canvasSize: size)
-                    }
-                    
                     meepleActionPanel
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -222,20 +216,51 @@ extension UI.GameBoard {
         private var meepleActionPanel: some SwiftUI.View {
             Group {
                 if state.phase == .meepleAction, let options = state.meepleOptions {
-                    VStack(alignment: .trailing, spacing: 8) {
+                    VStack(alignment: .trailing, spacing: 12) {
+                        // Inventory
                         HStack(spacing: 12) {
                             Label("Meeples: \(options.inventory.meepleCount)", systemImage: "person.fill")
                                 .font(.footnote)
                             Label("Huts: \(options.inventory.hutCount)", systemImage: "house.fill")
                                 .font(.footnote)
                         }
+                        .foregroundColor(.white)
+                        
+                        // Placement Options
+                        if !state.meepleHighlights.anchors.isEmpty {
+                            VStack(alignment: .trailing, spacing: 6) {
+                                Text("Available Placements")
+                                    .font(.caption2)
+                                    .foregroundColor(.white.opacity(0.7))
+                                    .padding(.bottom, 2)
+                                
+                                ForEach(state.meepleHighlights.anchors, id: \.id) { highlight in
+                                    Button(action: { handleHighlightTap(highlight) }) {
+                                        HStack {
+                                            Image(systemName: iconName(for: highlight))
+                                            Text(label(for: highlight))
+                                            Spacer()
+                                        }
+                                        .padding(.vertical, 4)
+                                        .frame(minWidth: 140)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .disabled(!isHighlightEnabled(highlight))
+                                }
+                            }
+                        }
+                        
+                        Divider().background(Color.white.opacity(0.2))
+                        
+                        // Turn Actions
                         HStack(spacing: 8) {
                             Button("Pass") {
                                 performAsync {
                                     GameEffect.passMeepleAction
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
+                            .tint(.red)
                             
                             if !options.shamanTargets.isEmpty {
                                 Menu {
@@ -256,146 +281,9 @@ extension UI.GameBoard {
                     .padding(12)
                     .background(.ultraThinMaterial)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .shadow(radius: 10)
                 }
             }
-        }
-        
-        private func meepleHighlightsOverlay(highlights: MeepleHighlights, canvasSize: CGSize) -> some SwiftUI.View {
-            let origin = boardOrigin(for: canvasSize)
-            let center = point(for: highlights.tileCoordinate, in: canvasSize, origin: origin)
-            let size = tileSize * zoom
-            let rect = CGRect(
-                x: center.x - (size / 2),
-                y: center.y - (size / 2),
-                width: size,
-                height: size
-            )
-            
-            let rotation = state.tiles[highlights.tileCoordinate]?.instance.rotation ?? .degrees0
-            let layoutItems = resolveButtonLayout(highlights: highlights.anchors, rect: rect, rotation: rotation)
-
-            return ZStack {
-                ForEach(layoutItems, id: \.highlight.id) { item in
-                    Button(action: { handleHighlightTap(item.highlight) }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: iconName(for: item.highlight))
-                                .font(.caption)
-                            Text(label(for: item.highlight))
-                                .font(.caption2)
-                                .lineLimit(1)
-                        }
-                        .foregroundColor(.black)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(backgroundColor(for: item.highlight))
-                        .clipShape(Capsule())
-                        .shadow(radius: 2)
-                    }
-                    .disabled(!isHighlightEnabled(item.highlight))
-                    .position(item.position)
-                }
-            }
-            .frame(width: canvasSize.width, height: canvasSize.height)
-        }
-        
-        private func resolveButtonLayout(
-            highlights: [MeepleHighlights.AnchorHighlight],
-            rect: CGRect,
-            rotation: Rotation
-        ) -> [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] {
-            
-            // 1. Group by connection
-            let grouped = Dictionary(grouping: highlights, by: { $0.connectionID })
-            var items: [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] = []
-            
-            // 2. Initial Placement & Stacking
-            let sortedKeys = grouped.keys.sorted()
-            
-            for connectionID in sortedKeys {
-                let groupItems = grouped[connectionID]!.sorted { lhs, rhs in
-                    if case .hut = lhs.kind { return false }
-                    return true
-                }
-                
-                let anchor = groupItems[0].anchor
-                let basePosition = rotatedAnchorPoint(for: anchor, in: rect, rotation: rotation)
-                let count = groupItems.count
-                let spacing: CGFloat = 28
-                
-                for (index, highlight) in groupItems.enumerated() {
-                    let yOffset = CGFloat(index) * spacing - (CGFloat(count - 1) * (spacing / 2))
-                    let position = CGPoint(x: basePosition.x, y: basePosition.y + yOffset)
-                    items.append((highlight, position))
-                }
-            }
-            
-            // 3. Collision Resolution
-            // Sort by Y to process top-down
-            items.sort { $0.position.y < $1.position.y }
-            
-            // Simple iterative solver
-            // Estimated button size (includes padding/shadow margin)
-            let buttonHeight: CGFloat = 34
-            let buttonWidth: CGFloat = 140
-            
-            for i in 0..<items.count {
-                for j in (i + 1)..<items.count {
-                    let posA = items[i].position
-                    let posB = items[j].position
-                    
-                    let dy = abs(posA.y - posB.y)
-                    let dx = abs(posA.x - posB.x)
-                    
-                    // Check intersection
-                    if dy < buttonHeight && dx < buttonWidth {
-                        // Collision detected. Move the lower one (B) down.
-                        // Amount to move: overlap amount + minimal padding
-                        let overlap = buttonHeight - dy
-                        items[j].position.y += (overlap + 4)
-                    }
-                }
-                
-                // Re-sort locally if needed? No, just pushing down preserves relative Y order mostly.
-                // But multiple overlaps might require multiple passes or a smarter layout engine.
-                // For < 10 items, simple pair check is okay but might cascade poorly.
-                // Let's try purely accumulative push?
-                // No, just simple check against previous processed items is safer?
-                // The O(N^2) above checks everything below against current.
-            }
-            
-            return items
-        }
-
-        private func layoutHighlights(_ anchors: [MeepleHighlights.AnchorHighlight], in rect: CGRect) -> [(highlight: MeepleHighlights.AnchorHighlight, position: CGPoint)] {
-            // Group anchors by normalized anchor point to avoid overlapping badges.
-            let groups = Dictionary(grouping: anchors) { anchor in
-                AnchorKey(x: anchor.anchor.x, y: anchor.anchor.y)
-            }
-
-            var positioned: [(MeepleHighlights.AnchorHighlight, CGPoint)] = []
-            let spacing: CGFloat = 22
-
-            for group in groups.values {
-                let sorted = group.sorted { $0.id < $1.id }
-                guard let first = sorted.first else { continue }
-                let base = CGPoint(
-                    x: rect.minX + CGFloat(first.anchor.x) * rect.width,
-                    y: rect.minY + CGFloat(first.anchor.y) * rect.height
-                )
-                let mid = CGFloat(sorted.count - 1) / 2
-                for (idx, item) in sorted.enumerated() {
-                    let dy = (CGFloat(idx) - mid) * spacing
-                    let pos = CGPoint(x: base.x, y: base.y + dy)
-                    positioned.append((item, pos))
-                }
-            }
-
-            return positioned
-        }
-
-        private struct AnchorKey: Hashable {
-            let x: Double
-            let y: Double
         }
         
         private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
