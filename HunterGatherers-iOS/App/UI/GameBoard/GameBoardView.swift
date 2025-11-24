@@ -834,7 +834,10 @@ extension UI.GameBoard {
                 context.draw(resolved, at: pos, anchor: .center)
 
                 // slot markers – red if feature is still open, green otherwise
-                let slots = featureSlots(for: connectionID, in: coordinate)
+                let rawSlots = featureSlots(for: connectionID, in: coordinate)
+                let rotation = state.tiles[coordinate]?.instance.rotation ?? .degrees0
+                let slots = rawSlots.map { $0.rotated(by: rotation) }
+                
                 for slot in slots {
                     let p = slotPoint(slot, in: baseRect)
                     // Increased dot size to cover static asset debug markers
