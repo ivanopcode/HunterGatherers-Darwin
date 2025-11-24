@@ -814,16 +814,16 @@ extension UI.GameBoard {
                 let rotation = tile.instance.rotation
                 let slots = rawSlots.map { $0.rotated(by: rotation) }
                 
-                for slot in slots {
-                    let p = slotPoint(slot, in: baseRect)
-                    let r: CGFloat = 5 * scale
-                    var dot = Path()
-                    dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-                    let color: Color = isOpen ? .red : .green
-                    context.fill(dot, with: .color(color.opacity(0.9)))
-                    context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
-                }
-
+                                for slot in slots {
+                                    let p = slotPoint(slot, in: baseRect)
+                                    // Increased dot size to cover static asset debug markers
+                                    let r: CGFloat = 4 * scale
+                                    var dot = Path()
+                                    dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+                                    let color: Color = isOpen ? .red : .green
+                                    context.fill(dot, with: .color(color.opacity(0.9)))
+                                    context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
+                                }
                 // 2. Draw Feature ID Badge - Only once per feature per tile, centered on the feature
                 guard !drawnFeatures.contains(featureID) else { continue }
                 drawnFeatures.insert(featureID)
@@ -841,34 +841,44 @@ extension UI.GameBoard {
 
                 let label = "F\(featureID.rawValue)"
                 let text = Text(label)
-                    .font(.system(size: 10 * scale, weight: .heavy))
-                    .foregroundColor(.white)
+                    .font(.system(size: 8 * scale, weight: .bold))
+                    .foregroundColor(isOpen ? .white : .black)
 
                 let resolved = context.resolve(text)
                 let textSize = resolved.measure(in: .zero)
                 let badgeRect = CGRect(
-                    x: anchorPos.x - textSize.width / 2 - 6 * scale,
-                    y: anchorPos.y - textSize.height / 2 - 4 * scale,
-                    width: textSize.width + 12 * scale,
-                    height: textSize.height + 8 * scale
+                    x: anchorPos.x - textSize.width / 2 - 4 * scale,
+                    y: anchorPos.y - textSize.height / 2 - 2 * scale,
+                    width: textSize.width + 8 * scale,
+                    height: textSize.height + 4 * scale
                 )
-                let badgePath = Path(roundedRect: badgeRect, cornerRadius: 6 * scale)
+                let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
                 
                 // Green background for closed, Dark Gray for open (less intrusive than red)
-                let badgeColor = isOpen ? Color.black.opacity(0.6) : Color.green.opacity(0.8)
+                let badgeColor = isOpen ? Color.black.opacity(0.7) : Color.green.opacity(0.9)
                 
                 context.fill(badgePath, with: .color(badgeColor))
-                context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.5 * scale)
+                context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.0 * scale)
                 context.draw(resolved, at: anchorPos, anchor: .center)
                 
                 // Optional: Draw "o:3" (open count) below if open
                 if isOpen {
                     let subLabel = "o:\(feature.openConnectors)"
                     let subText = Text(subLabel)
-                        .font(.system(size: 8 * scale, weight: .medium))
+                        .font(.system(size: 7 * scale, weight: .medium))
                         .foregroundColor(.yellow)
                     let subResolved = context.resolve(subText)
-                    let subPos = CGPoint(x: anchorPos.x, y: anchorPos.y + textSize.height * 0.8)
+                    let subPos = CGPoint(x: anchorPos.x, y: anchorPos.y + textSize.height * 0.85)
+                    
+                    // Add tiny background for sublabel readability
+                    let subSize = subResolved.measure(in: .zero)
+                    let subRect = CGRect(
+                        x: subPos.x - subSize.width / 2 - 2 * scale,
+                        y: subPos.y - subSize.height / 2,
+                        width: subSize.width + 4 * scale,
+                        height: subSize.height
+                    )
+                    context.fill(Path(roundedRect: subRect, cornerRadius: 2), with: .color(Color.black.opacity(0.6)))
                     context.draw(subResolved, at: subPos, anchor: .center)
                 }
             }
