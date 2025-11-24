@@ -271,30 +271,45 @@ extension UI.GameBoard {
                 height: size
             )
             
-            // Fetch rotation for the tile to correctly position anchors
             let rotation = state.tiles[highlights.tileCoordinate]?.instance.rotation ?? .degrees0
+            let grouped = Dictionary(grouping: highlights.anchors, by: { $0.connectionID })
 
             return ZStack {
-                ForEach(highlights.anchors, id: \.id) { highlight in
-                    let position = rotatedAnchorPoint(for: highlight.anchor, in: rect, rotation: rotation)
-                    
-                    Button(action: { handleHighlightTap(highlight) }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: iconName(for: highlight))
-                                .font(.caption)
-                            Text(label(for: highlight))
-                                .font(.caption2)
-                                .lineLimit(1)
-                        }
-                        .foregroundColor(.black)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(backgroundColor(for: highlight))
-                        .clipShape(Capsule())
-                        .shadow(radius: 2)
+                ForEach(Array(grouped.keys), id: \.self) { connectionID in
+                    let items = grouped[connectionID]!.sorted { lhs, rhs in
+                        // Sort Hut to bottom, Meeple to top for consistency
+                        if case .hut = lhs.kind { return false }
+                        return true
                     }
-                    .disabled(!isHighlightEnabled(highlight))
-                    .position(position)
+                    
+                    let anchor = items[0].anchor
+                    let basePosition = rotatedAnchorPoint(for: anchor, in: rect, rotation: rotation)
+                    
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, highlight in
+                        // Stack vertically if multiple items share an anchor
+                        let count = items.count
+                        let spacing: CGFloat = 28
+                        let yOffset = CGFloat(index) * spacing - (CGFloat(count - 1) * (spacing / 2))
+                        let position = CGPoint(x: basePosition.x, y: basePosition.y + yOffset)
+                        
+                        Button(action: { handleHighlightTap(highlight) }) {
+                            HStack(spacing: 6) {
+                                Image(systemName: iconName(for: highlight))
+                                    .font(.caption)
+                                Text(label(for: highlight))
+                                    .font(.caption2)
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(backgroundColor(for: highlight))
+                            .clipShape(Capsule())
+                            .shadow(radius: 2)
+                        }
+                        .disabled(!isHighlightEnabled(highlight))
+                        .position(position)
+                    }
                 }
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
