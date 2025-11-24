@@ -7,8 +7,6 @@ extension UI.GameBoard {
     struct View: SwiftUI.View {
         @ObservedObject var state: GameBoardState
         @State private var boardOffset: CGSize = .zero
-        @State private var boardDragOffset: CGSize = .zero
-        @State private var baseZoom: CGFloat = 1.0
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
         @State private var boardFrame: CGRect = .zero
@@ -36,9 +34,10 @@ extension UI.GameBoard {
                         }
                     }
                     .background(Color.black.opacity(0.95))
-                .gesture(panGesture)
-                .simultaneousGesture(zoomGesture)
-                .coordinateSpace(name: "boardSpace")
+                    .coordinateSpace(name: "boardSpace")
+                    
+                    // Gesture handling layer (transparent)
+                    BoardGestureView(zoom: $zoom, offset: $boardOffset)
                     
                     if let coordinate = dragCoordinate,
                        let tile = state.currentTile,
@@ -137,28 +136,6 @@ extension UI.GameBoard {
         }
         
         private var topologySnapshot: TopologySnapshot? { state.topology }
-        
-        private var panGesture: some Gesture {
-            DragGesture()
-                .onChanged { value in
-                    boardDragOffset = value.translation
-                }
-                .onEnded { value in
-                    boardOffset.width += value.translation.width
-                    boardOffset.height += value.translation.height
-                    boardDragOffset = .zero
-                }
-        }
-        
-        private var zoomGesture: some Gesture {
-            MagnificationGesture()
-                .onChanged { scale in
-                    zoom = min(max(0.25, baseZoom * scale), 4.0)
-                }
-                .onEnded { _ in
-                    baseZoom = zoom
-                }
-        }
         
         private var tileDragGesture: some Gesture {
             DragGesture(coordinateSpace: .global)
@@ -623,8 +600,8 @@ extension UI.GameBoard {
         
         private func boardOrigin(for size: CGSize) -> CGPoint {
             CGPoint(
-                x: (size.width / 2) + boardOffset.width + boardDragOffset.width,
-                y: (size.height / 2) + boardOffset.height + boardDragOffset.height
+                x: (size.width / 2) + boardOffset.width,
+                y: (size.height / 2) + boardOffset.height
             )
         }
         
