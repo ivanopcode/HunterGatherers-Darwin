@@ -1,0 +1,59 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_STRAIGHT_NS_FOREST_W_01
+deck: REGULAR
+description: >
+  A straight River connecting North and South.
+  A Forest Cap occupies the entire West edge, not touching the river.
+  The river splits the terrain into two Grassland fields:
+  a West field between the forest and river, and an East field.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [G, R, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Straight river N->S"
+    connects: [N_CENTER, S_CENTER]
+
+  - id: 1
+    type: FOREST
+    note: "West Cap"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "West field (between forest and river)"
+    connects:
+      - N_LEFT
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "East field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.50 }  # River (straight)
+  - { id: 1, x: 0.15, y: 0.50 }  # Forest
+  - { id: 2, x: 0.30, y: 0.50 }  # West Grass
+  - { id: 3, x: 0.80, y: 0.50 }  # East Grass

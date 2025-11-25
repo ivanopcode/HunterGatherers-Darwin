@@ -1,0 +1,66 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_CURVE_NE_FOREST_W_S_01
+deck: REGULAR
+description: >
+  A River Curve connecting North and East.
+  Two separate Forest Caps occupy the West and South edges - not connected.
+  The river splits the terrain into two Grassland fields:
+  a small inner corner (Northeast) and an outer field wrapping around
+  between the forests and river.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, R, G]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "River curve N->E"
+    connects: [N_CENTER, E_CENTER]
+
+  - id: 1
+    type: FOREST
+    note: "West Cap (isolated)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: FOREST
+    note: "South Cap (isolated)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Inner corner (Northeast)"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Outer field (between forests and river)"
+    connects:
+      - N_LEFT
+      - E_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.70, y: 0.30 }  # River (curve)
+  - { id: 1, x: 0.15, y: 0.50 }  # West Forest
+  - { id: 2, x: 0.50, y: 0.85 }  # South Forest
+  - { id: 3, x: 0.85, y: 0.15 }  # Inner Grass
+  - { id: 4, x: 0.40, y: 0.60 }  # Outer Grass

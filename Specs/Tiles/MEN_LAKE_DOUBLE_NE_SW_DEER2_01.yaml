@@ -1,0 +1,83 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_LAKE_DOUBLE_NE_SW_DEER2_01
+deck: MENHIR
+description: >
+  A tile with two separate lakes. The Northeast lake has river arms entering
+  from North and East with two Fish. The Southwest lake has river arms entering
+  from West and South with two Fish. The lakes separate the terrain into three
+  Grassland fields: a small Northeast pocket, a small Southwest pocket, and a
+  large diagonal field stretching from Northwest to Southeast with two Deer.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, R, G]
+  S: [G, R, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at NE lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 2
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "East arm (terminates at NE lake)"
+    connects: [E_CENTER]
+
+  - id: 2
+    type: RIVER_SEGMENT
+    note: "South arm (terminates at SW lake)"
+    connects: [S_CENTER]
+    assets:
+      fish: 2
+
+  - id: 3
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at SW lake)"
+    connects: [W_CENTER]
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northeast pocket (inner)"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southwest pocket (inner)"
+    connects:
+      - S_RIGHT
+      - W_LEFT
+
+  - id: 6
+    type: GRASSLAND
+    note: "Main diagonal (Northwest to Southeast)"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+      - E_RIGHT
+      - S_LEFT
+    assets:
+      animals: [DEER, DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.15 }  # River (North arm)
+  - { id: 1, x: 0.85, y: 0.50 }  # River (East arm)
+  - { id: 2, x: 0.50, y: 0.85 }  # River (South arm)
+  - { id: 3, x: 0.15, y: 0.50 }  # River (West arm)
+  - { id: 4, x: 0.75, y: 0.25 }  # NE pocket
+  - { id: 5, x: 0.25, y: 0.75 }  # SW pocket
+  - { id: 6, x: 0.50, y: 0.50 }  # Main diagonal (Deer x2)

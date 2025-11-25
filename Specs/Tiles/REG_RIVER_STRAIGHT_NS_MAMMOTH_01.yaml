@@ -1,12 +1,12 @@
 # ------------------------------------------------------------------
 # TILE DEFINITION
 # ------------------------------------------------------------------
-id: REG_RIVER_STRAIGHT_NS_DEER_02
+id: REG_RIVER_STRAIGHT_NS_MAMMOTH_01
 deck: REGULAR
 description: >
   A straight River connecting North and South.
   The river splits the tile into two separate Grassland fields:
-  West field and East field. Contains a Deer in the East grassland.
+  West field and East field. Contains a Mammoth in the East grassland.
 # ------------------------------------------------------------------
 # 12-SLOT TOPOLOGY
 # ------------------------------------------------------------------
@@ -44,11 +44,11 @@ features:
       - E_RIGHT
       - S_LEFT
     assets:
-      animals: [DEER]
+      animals: [MAMMOTH]
 # ------------------------------------------------------------------
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
   - { id: 0, x: 0.50, y: 0.50 }  # River (straight)
   - { id: 1, x: 0.20, y: 0.50 }  # West Grass
-  - { id: 2, x: 0.80, y: 0.50 }  # East Grass (Deer)
+  - { id: 2, x: 0.80, y: 0.50 }  # East Grass (Mammoth)

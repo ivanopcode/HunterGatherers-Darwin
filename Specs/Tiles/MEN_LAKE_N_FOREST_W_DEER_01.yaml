@@ -1,0 +1,66 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_LAKE_N_FOREST_W_DEER_01
+deck: MENHIR
+description: >
+  A Lake tile with a river arm entering from North.
+  A Forest Cap occupies the entire West edge. The lake touches the forest,
+  separating the terrain into two distinct Grassland fields: a small 
+  Northwest corner and a large East-South field with a Deer.
+  Contains two Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [G, G, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 2
+
+  - id: 1
+    type: FOREST
+    note: "West Cap"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "Northwest corner (isolated)"
+    connects:
+      - N_LEFT
+
+  - id: 3
+    type: GRASSLAND
+    note: "East-South field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      animals: [DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.15, y: 0.50 }  # Forest
+  - { id: 2, x: 0.15, y: 0.15 }  # Northwest Grass
+  - { id: 3, x: 0.75, y: 0.75 }  # East-South Grass (Deer)

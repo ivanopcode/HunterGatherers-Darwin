@@ -1,0 +1,69 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_SPRING_N_FOREST_WS_DIAGONAL_MENHIR_01
+deck: REGULAR
+description: >
+  A River Spring tile where the river enters from the North and terminates
+  inside the connected West-South forest (closing the river segment).
+  The forest stretches diagonally toward the northeast, creating an isolated
+  East grassland "cap". Contains a Menhir stone in the forest.
+  Three separate Grassland pockets: Northwest, Northeast, and East cap.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "River spring (terminates in forest)"
+    connects: [N_CENTER]
+
+  - id: 1
+    type: FOREST
+    note: "West-South connected forest (diagonal stretch)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      menhir: true
+
+  - id: 2
+    type: GRASSLAND
+    note: "Northwest pocket"
+    connects:
+      - N_LEFT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Northeast pocket"
+    connects:
+      - N_RIGHT
+
+  - id: 4
+    type: GRASSLAND
+    note: "East cap (isolated)"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.25 }  # River (spring)
+  - { id: 1, x: 0.30, y: 0.70 }  # Forest (Menhir)
+  - { id: 2, x: 0.20, y: 0.15 }  # NW pocket
+  - { id: 3, x: 0.70, y: 0.25 }  # NE pocket
+  - { id: 4, x: 0.85, y: 0.60 }  # East cap

@@ -1,0 +1,69 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_RIVER_SPRING_S_FOREST_WE_MUSHROOMS_01
+deck: MENHIR
+description: >
+  A River Spring tile where the river enters from the South and terminates
+  inside the forest (closing the river segment). A connected Forest spans
+  from the West edge to the East edge, containing 3 Mushrooms.
+  The terrain is split into three Grassland fields: a strip on the North edge
+  and two small pockets flanking the river on the South.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "River spring (terminates in forest)"
+    connects: [S_CENTER]
+
+  - id: 1
+    type: FOREST
+    note: "West-East connected forest"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      mushrooms: 3
+
+  - id: 2
+    type: GRASSLAND
+    note: "North strip"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "South-left pocket"
+    connects:
+      - S_LEFT
+
+  - id: 4
+    type: GRASSLAND
+    note: "South-right pocket"
+    connects:
+      - S_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.80 }  # River (spring)
+  - { id: 1, x: 0.50, y: 0.40 }  # Forest (Mushrooms)
+  - { id: 2, x: 0.50, y: 0.10 }  # North Grass
+  - { id: 3, x: 0.25, y: 0.90 }  # South-left Grass pocket
+  - { id: 4, x: 0.75, y: 0.90 }  # South-right Grass pocket

@@ -1,13 +1,13 @@
 # ------------------------------------------------------------------
 # TILE DEFINITION
 # ------------------------------------------------------------------
-id: REG_RIVER_CURVE_NW_DEER_01
+id: REG_RIVER_CURVE_NW_DEER_02
 deck: REGULAR
 description: >
   A River Curve connecting North and West.
   The river splits the tile into two Grassland fields:
   a small inner corner (Northwest) and a large outer field
-  wrapping around from East to South. Contains a Deer in the outer grassland.
+  wrapping around from East to South. Contains a Deer in the inner grassland.
 # ------------------------------------------------------------------
 # 12-SLOT TOPOLOGY
 # ------------------------------------------------------------------
@@ -31,6 +31,8 @@ features:
     connects:
       - N_LEFT
       - W_RIGHT
+    assets:
+      animals: [DEER]
 
   - id: 2
     type: GRASSLAND
@@ -44,12 +46,10 @@ features:
       - S_CENTER
       - S_RIGHT
       - W_LEFT
-    assets:
-      animals: [DEER]
 # ------------------------------------------------------------------
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
   - { id: 0, x: 0.30, y: 0.30 }  # River (curve)
-  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass
-  - { id: 2, x: 0.70, y: 0.70 }  # Outer Grass (Deer)
+  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass (Deer)
+  - { id: 2, x: 0.70, y: 0.70 }  # Outer Grass

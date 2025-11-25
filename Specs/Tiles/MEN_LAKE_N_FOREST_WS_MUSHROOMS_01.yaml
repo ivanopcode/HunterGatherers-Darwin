@@ -1,0 +1,64 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_LAKE_N_FOREST_WS_MUSHROOMS_01
+deck: MENHIR
+description: >
+  A Lake tile with a river arm entering from North.
+  A connected Forest occupies the entire West and South edges, containing
+  3 Mushrooms. The lake touches the forest, separating the terrain into
+  two distinct Grassland fields: a small Northwest corner and an East field.
+  Contains two Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 2
+
+  - id: 1
+    type: FOREST
+    note: "West-South connected forest"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      mushrooms: 3
+
+  - id: 2
+    type: GRASSLAND
+    note: "Northwest corner (isolated)"
+    connects:
+      - N_LEFT
+
+  - id: 3
+    type: GRASSLAND
+    note: "East field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.30, y: 0.70 }

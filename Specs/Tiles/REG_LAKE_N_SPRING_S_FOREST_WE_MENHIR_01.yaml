@@ -1,0 +1,84 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_LAKE_N_SPRING_S_FOREST_WE_MENHIR_01
+deck: REGULAR
+description: >
+  A connected Forest spans from West to East edges, containing a Menhir stone.
+  A Lake on the north has a river arm entering from the North, touching the forest.
+  A River Spring enters the forest from the South (closing the river segment).
+  The lake, river, and forest create four small Grassland pockets: two flanking
+  the north river arm and two flanking the south river arm.
+  Contains two Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 2
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "South spring (terminates in forest)"
+    connects: [S_CENTER]
+
+  - id: 2
+    type: FOREST
+    note: "West-East connected forest"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      menhir: true
+
+  - id: 3
+    type: GRASSLAND
+    note: "Northwest pocket"
+    connects:
+      - N_LEFT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northeast pocket"
+    connects:
+      - N_RIGHT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southwest pocket"
+    connects:
+      - S_LEFT
+
+  - id: 6
+    type: GRASSLAND
+    note: "Southeast pocket"
+    connects:
+      - S_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm / lake)
+  - { id: 1, x: 0.50, y: 0.85 }  # River (South spring)
+  - { id: 2, x: 0.50, y: 0.50 }  # Forest (Menhir)
+  - { id: 3, x: 0.20, y: 0.15 }  # NW pocket
+  - { id: 4, x: 0.80, y: 0.15 }  # NE pocket
+  - { id: 5, x: 0.20, y: 0.90 }  # SW pocket
+  - { id: 6, x: 0.80, y: 0.90 }  # SE pocket

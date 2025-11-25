@@ -1,0 +1,75 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_SPRING_N_FOREST_W_S_E_TIGER_01
+deck: REGULAR
+description: >
+  A River Spring tile where the river enters from the North and terminates
+  inside the West forest cap (closing the river segment). Three separate
+  Forest Caps occupy the West, South, and East edges - none are connected.
+  The terrain has two small Grassland pockets flanking the river on the North.
+  Contains a Tiger in the Northeast grassland pocket.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "River spring (terminates in west forest)"
+    connects: [N_CENTER]
+
+  - id: 1
+    type: FOREST
+    note: "West Cap (isolated)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: FOREST
+    note: "South Cap (isolated)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 3
+    type: FOREST
+    note: "East Cap (isolated)"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northwest pocket"
+    connects:
+      - N_LEFT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Northeast pocket"
+    connects:
+      - N_RIGHT
+    assets:
+      animals: [TIGER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.30 }  # River (spring)
+  - { id: 1, x: 0.15, y: 0.50 }  # West Forest
+  - { id: 2, x: 0.50, y: 0.85 }  # South Forest
+  - { id: 3, x: 0.85, y: 0.50 }  # East Forest
+  - { id: 4, x: 0.25, y: 0.15 }  # NW pocket
+  - { id: 5, x: 0.60, y: 0.50 }  # NE pocket (Tiger)

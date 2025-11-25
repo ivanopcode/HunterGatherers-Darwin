@@ -1,0 +1,70 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_LAKE_N_FOREST_W_S_01
+deck: REGULAR
+description: >
+  A Lake tile with a river arm entering from North.
+  Two separate Forest Caps occupy the West and South edges, both touching
+  the lake. The lake and forests split the terrain into two Grassland fields:
+  a small Northwest pocket and a larger East field.
+  Contains two Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 2
+
+  - id: 1
+    type: FOREST
+    note: "West Cap (touches lake)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: FOREST
+    note: "South Cap (touches lake)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Northwest pocket"
+    connects:
+      - N_LEFT
+
+  - id: 4
+    type: GRASSLAND
+    note: "East field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.15, y: 0.50 }  # West Forest
+  - { id: 2, x: 0.50, y: 0.85 }  # South Forest
+  - { id: 3, x: 0.20, y: 0.15 }  # NW pocket
+  - { id: 4, x: 0.80, y: 0.50 }  # East field

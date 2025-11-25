@@ -1,0 +1,88 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_LAKE_NESW_DEER2_01
+deck: REGULAR
+description: >
+  A Lake tile with river arms entering from all four sides (North, East,
+  South, West). The central lake splits the terrain into four separate
+  Grassland pockets in each corner. Contains two Fish in the lake and
+  a Deer in the Northeast pocket and a Deer in the Southeast pocket.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, R, G]
+  S: [G, R, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 2
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "East arm (terminates at lake)"
+    connects: [E_CENTER]
+
+  - id: 2
+    type: RIVER_SEGMENT
+    note: "South arm (terminates at lake)"
+    connects: [S_CENTER]
+
+  - id: 3
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at lake)"
+    connects: [W_CENTER]
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northwest pocket"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Northeast pocket"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+    assets:
+      animals: [DEER]
+
+  - id: 6
+    type: GRASSLAND
+    note: "Southeast pocket"
+    connects:
+      - E_RIGHT
+      - S_LEFT
+    assets:
+      animals: [DEER]
+
+  - id: 7
+    type: GRASSLAND
+    note: "Southwest pocket"
+    connects:
+      - S_RIGHT
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.15 }  # River (North arm)
+  - { id: 1, x: 0.85, y: 0.50 }  # River (East arm)
+  - { id: 2, x: 0.50, y: 0.85 }  # River (South arm)
+  - { id: 3, x: 0.15, y: 0.50 }  # River (West arm)
+  - { id: 4, x: 0.15, y: 0.15 }  # NW pocket
+  - { id: 5, x: 0.85, y: 0.15 }  # NE pocket (Deer)
+  - { id: 6, x: 0.85, y: 0.85 }  # SE pocket (Deer)
+  - { id: 7, x: 0.15, y: 0.85 }  # SW pocket

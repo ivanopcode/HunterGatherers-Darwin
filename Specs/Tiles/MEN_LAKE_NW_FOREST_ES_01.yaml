@@ -1,0 +1,76 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_LAKE_NW_FOREST_ES_01
+deck: MENHIR
+description: >
+  A Lake tile with river arms entering from North and West.
+  A connected Forest occupies the entire East and South edges.
+  The lake touches the forest, separating the terrain into three distinct
+  Grassland fields: a Northwest corner between the river arms, a tiny
+  Northeast pocket, and a tiny Southwest pocket.
+  Contains three Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [F, F, F]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "North arm (terminates at lake)"
+    connects: [N_CENTER]
+    assets:
+      fish: 3
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at lake)"
+    connects: [W_CENTER]
+
+  - id: 2
+    type: FOREST
+    note: "East-South connected forest"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Northwest corner (inner)"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northeast pocket (isolated)"
+    connects:
+      - N_RIGHT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southwest pocket (isolated)"
+    connects:
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
+  - { id: 1, x: 0.20, y: 0.50 }  # River (West arm)
+  - { id: 2, x: 0.70, y: 0.70 }  # Forest
+  - { id: 3, x: 0.15, y: 0.15 }  # Northwest Grass
+  - { id: 4, x: 0.85, y: 0.15 }  # Northeast Grass pocket
+  - { id: 5, x: 0.15, y: 0.85 }  # Southwest Grass pocket

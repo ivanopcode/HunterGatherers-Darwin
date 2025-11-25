@@ -1,0 +1,64 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_STRAIGHT_NS_FOREST_E_DEER_01
+deck: REGULAR
+description: >
+  A straight River connecting North and South.
+  A Forest Cap occupies the entire East edge.
+  The river splits the remaining terrain into two Grassland fields:
+  a West field and an East field between the river and forest.
+  Contains one Fish in the river and a Deer in the East grassland.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [G, G, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Straight river N->S"
+    connects: [N_CENTER, S_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: FOREST
+    note: "East Cap"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "West field"
+    connects:
+      - N_LEFT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "East field (between river and forest)"
+    connects:
+      - N_RIGHT
+      - S_LEFT
+    assets:
+      animals: [DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.40, y: 0.50 }  # River (straight)
+  - { id: 1, x: 0.90, y: 0.50 }  # Forest
+  - { id: 2, x: 0.15, y: 0.50 }  # West Grass
+  - { id: 3, x: 0.65, y: 0.60 }  # East Grass (Deer)
