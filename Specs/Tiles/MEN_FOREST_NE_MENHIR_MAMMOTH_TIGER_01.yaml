@@ -1,0 +1,52 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_FOREST_NE_MENHIR_MAMMOTH_TIGER_01
+deck: MENHIR
+description: >
+  A Menhir deck tile with a connected Forest spanning the full North edge
+  and full East edge, containing a Menhir stone. A connected Grassland
+  occupies the West and South edges, containing a Mammoth and a Tiger.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [F, F, F]
+  E: [F, F, F]
+  S: [G, G, G]
+  W: [G, G, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: FOREST
+    note: "North-East connected forest"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      menhir: true
+
+  - id: 1
+    type: GRASSLAND
+    note: "West-South grassland"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      animals: [MAMMOTH, TIGER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.75, y: 0.25 }  # Forest (Menhir)
+  - { id: 1, x: 0.25, y: 0.75 }  # Grassland (Mammoth, Tiger)

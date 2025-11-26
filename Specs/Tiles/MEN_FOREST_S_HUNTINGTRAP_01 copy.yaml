@@ -1,0 +1,42 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: MEN_GRASSLAND_WILDFIRE_01
+deck: MENHIR
+description: >
+  A Menhir deck tile with Grassland covering the entire tile.
+  Contains a Wildfire special effect.
+special: WILDFIRE
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [G, G, G]
+  S: [G, G, G]
+  W: [G, G, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: GRASSLAND
+    note: "Full grassland"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.50 }  # Grassland (Wildfire)
