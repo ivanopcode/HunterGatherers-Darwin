@@ -3,11 +3,12 @@
 # ------------------------------------------------------------------
 id: MEN_FOREST_S_HUNTINGTRAP_01
 deck: MENHIR
+# NOTE: Special logic enum in code is HUNTING_TRAP
+special: HUNTING_TRAP
 description: >
   A Menhir deck tile with a Forest Cap occupying the full South edge.
   A connected Grassland spans the North, East, and West edges,
   containing a Hunting Trap.
-special: HUNTINGTRAP
 # ------------------------------------------------------------------
 # 12-SLOT TOPOLOGY
 # ------------------------------------------------------------------

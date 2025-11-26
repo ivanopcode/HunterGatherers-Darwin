@@ -22,24 +22,19 @@ public struct GameSetup: Sendable {
 
 extension GameSetup: CustomStringConvertible, CustomDebugStringConvertible {
     public var description: String {
-        let totals = tileTotals()
-        return "GameSetup(total:\(totals.total) reg:\(totals.regular) menhir:\(totals.menhir) start:\(totals.start) startTile:\(decks.startTileID) decks(reg:\(decks.regularDeck.count) menhir:\(decks.menhirDeck.count))"
+        prettyDescription
     }
 
     public var debugDescription: String {
+        prettyDescription
+    }
+
+    private var prettyDescription: String {
         let totals = tileTotals()
-        let regularList = summarize(decks.regularDeck)
-        let menhirList = summarize(decks.menhirDeck)
-        let playerList = players.map(\.id.rawValue).joined(separator: ", ")
-        return """
-        GameSetup:
-          tiles: total \(totals.total) (regular \(totals.regular), menhir \(totals.menhir), start \(totals.start))
-          start: \(decks.startTileID) @ \(startCoordinate)
-          decks:
-            regular (\(decks.regularDeck.count)): \(regularList)
-            menhir  (\(decks.menhirDeck.count)): \(menhirList)
-          players: [\(playerList)]
-        """
+        let playersText = players.map(\.id.rawValue).joined(separator: ", ")
+        let regularList = decks.regularDeck.joined(separator: ", ")
+        let menhirList = decks.menhirDeck.joined(separator: ", ")
+        return "GameSetup totals total \(totals.total) | start \(totals.start) | regular \(totals.regular) | menhir \(totals.menhir) ; start \(decks.startTileID) @ \(startCoordinate) ; decks regular (\(decks.regularDeck.count)): [\(regularList)] ; menhir (\(decks.menhirDeck.count)): [\(menhirList)] ; players [\(playersText)]"
     }
 
     private func tileTotals() -> (total: Int, regular: Int, menhir: Int, start: Int) {

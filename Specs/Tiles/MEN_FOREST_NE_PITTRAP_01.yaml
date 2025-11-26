@@ -3,11 +3,12 @@
 # ------------------------------------------------------------------
 id: MEN_FOREST_NE_PITTRAP_01
 deck: MENHIR
+# NOTE: Special logic enum in code is PIT_TRAP
+special: PIT_TRAP
 description: >
   A Menhir deck tile with a connected Forest spanning the full North edge
   and full East edge. A connected Grassland occupies the West and South edges.
   The grassland contains a Pit Trap.
-special: PITTRAP
 # ------------------------------------------------------------------
 # 12-SLOT TOPOLOGY
 # ------------------------------------------------------------------
