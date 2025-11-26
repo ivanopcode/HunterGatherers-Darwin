@@ -1,0 +1,74 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_LAKE_S_FOREST_NEW_MENHIR_01
+deck: REGULAR
+description: >
+  A Lake tile with a river arm entering from South.
+  A connected Forest surrounds the lake on North, East, and West edges,
+  containing a Menhir stone. The lake touches the forest.
+  The terrain has two small Grassland pockets flanking the river on the South.
+  Contains one Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [F, F, F]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "South arm (terminates at lake)"
+    connects: [S_CENTER]
+    assets:
+      fish: 0
+
+  - id: 1
+    type: FOREST
+    note: "Connected forest (N-E-W)"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+    assets:
+      menhir: true
+
+  - id: 2
+    type: GRASSLAND
+    note: "Southwest pocket"
+    connects:
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Southeast pocket"
+    connects:
+      - S_LEFT
+
+  - id: 4
+    type: LAKE
+    note: "Lake center"
+    connects: [CENTER]
+    assets:
+      fish: 1
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.80 }  # River (South arm)
+  - { id: 1, x: 0.50, y: 0.25 }  # Forest (Menhir)
+  - { id: 2, x: 0.25, y: 0.90 }  # SW pocket
+  - { id: 3, x: 0.75, y: 0.90 }  # SE pocket
+  - { id: 4, x: 0.50, y: 0.50 }  # Lake
