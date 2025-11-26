@@ -18,6 +18,8 @@ public actor GameLoopSaga: Relux.Saga {
     private var lastPlacedTile: BoardTile?
     private var isBonusTurn: Bool = false
     private var menhirBonusPending: Bool = false
+    private var totalRegularCount: Int = 0
+    private var totalMenhirCount: Int = 0
 
     private let placementValidator: PlacementValidator
     private let topologyManager: TopologyManager
@@ -95,6 +97,8 @@ public actor GameLoopSaga: Relux.Saga {
         let deduplicated = deduplicateDefinitions(setup.tileDefinitions)
         definitions = deduplicated.lookup
         deck = setup.decks
+        totalRegularCount = deck.regularDeck.count
+        totalMenhirCount = deck.menhirDeck.count
         activePlayerIndex = 0
         players = setup.players
         playerCount = max(1, players.count)
@@ -307,6 +311,8 @@ public actor GameLoopSaga: Relux.Saga {
         DeckState(
             regularDeckCount: deck.regularDeck.count,
             menhirDeckCount: deck.menhirDeck.count,
+            regularTotalCount: totalRegularCount,
+            menhirTotalCount: totalMenhirCount,
             isBonusTurn: isBonusTurn || menhirBonusPending
         )
     }

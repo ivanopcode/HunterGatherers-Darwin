@@ -1014,6 +1014,8 @@ extension UI.GameBoard {
             let activePlayerColor = state.players.indices.contains(state.activePlayerIndex)
                 ? state.players[state.activePlayerIndex].id.tint
                 : .clear
+            let inHandRegular = state.currentTile?.deck == .regular ? 1 : 0
+            let inHandMenhir = state.currentTile?.deck == .menhir ? 1 : 0
 
             return HStack(spacing: 20) {
                 HStack(spacing: 6) {
@@ -1022,7 +1024,9 @@ extension UI.GameBoard {
                     }
                     DeckStackView(
                         type: .regular,
-                        count: state.deckState.regularDeckCount,
+                        remaining: state.deckState.regularDeckCount,
+                        total: state.deckState.regularTotalCount,
+                        inHand: inHandRegular,
                         isActive: !isBonus
                     )
                 }
@@ -1033,7 +1037,9 @@ extension UI.GameBoard {
                     }
                     DeckStackView(
                         type: .menhir,
-                        count: state.deckState.menhirDeckCount,
+                        remaining: state.deckState.menhirDeckCount,
+                        total: state.deckState.menhirTotalCount,
+                        inHand: inHandMenhir,
                         isActive: isBonus
                     )
                 }

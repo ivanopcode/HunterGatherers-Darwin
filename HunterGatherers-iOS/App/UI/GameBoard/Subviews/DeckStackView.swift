@@ -28,7 +28,9 @@ struct DeckStackView: View {
     }
 
     let type: DeckType
-    let count: Int
+    let remaining: Int
+    let total: Int
+    let inHand: Int
     let isActive: Bool
 
     var body: some View {
@@ -55,10 +57,14 @@ struct DeckStackView: View {
                         Label(type.title, systemImage: type.iconName)
                             .font(.caption.bold())
                             .foregroundColor(.white)
-                        Text("\(count)")
-                            .font(.largeTitle.bold())
+                        Text("\(remaining) / \(total)")
+                            .font(.title2.bold())
                             .foregroundColor(.white)
                             .shadow(radius: 4)
+                        Text(inHand > 0 ? "\(remaining) remaining · \(inHand) in hand"
+                                         : "\(remaining) remaining")
+                            .font(.caption2)
+                            .foregroundColor(.white.opacity(0.9))
                     }
                     .padding(.vertical, 12)
                 )
