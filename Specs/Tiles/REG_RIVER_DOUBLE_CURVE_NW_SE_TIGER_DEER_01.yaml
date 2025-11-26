@@ -1,0 +1,68 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_DOUBLE_CURVE_NW_SE_TIGER_DEER_01
+deck: REGULAR
+description: >
+  A tile with two separate river curves that don't cross.
+  One curve connects North to West, another connects South to East.
+  The rivers split the terrain into three Grassland fields:
+  a small Northwest inner pocket with a Tiger, a small Southeast inner
+  pocket with a Deer, and a large diagonal field connecting the outer edges.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [G, R, G]
+  S: [G, R, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Curve N->W"
+    connects: [N_CENTER, W_CENTER]
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "Curve S->E"
+    connects: [S_CENTER, E_CENTER]
+
+  - id: 2
+    type: GRASSLAND
+    note: "Northwest inner pocket"
+    connects:
+      - N_LEFT
+      - W_RIGHT
+    assets:
+      animals: [TIGER]
+
+  - id: 3
+    type: GRASSLAND
+    note: "Southeast inner pocket"
+    connects:
+      - S_LEFT
+      - E_RIGHT
+    assets:
+      animals: [DEER]
+
+  - id: 4
+    type: GRASSLAND
+    note: "Outer diagonal field"
+    connects:
+      - N_RIGHT
+      - E_LEFT
+      - S_RIGHT
+      - W_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.30, y: 0.30 }  # River (N->W curve)
+  - { id: 1, x: 0.70, y: 0.70 }  # River (S->E curve)
+  - { id: 2, x: 0.15, y: 0.15 }  # NW pocket (Tiger)
+  - { id: 3, x: 0.85, y: 0.85 }  # SE pocket (Deer)
+  - { id: 4, x: 0.50, y: 0.50 }  # Outer diagonal

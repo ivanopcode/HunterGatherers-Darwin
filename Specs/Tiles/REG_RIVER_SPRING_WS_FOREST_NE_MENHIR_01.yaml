@@ -1,0 +1,74 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_SPRING_WS_FOREST_NE_MENHIR_01
+deck: REGULAR
+description: >
+  A tile with two River Springs - one entering from West and one from South,
+  both terminating inside the connected North-East forest (closing the river
+  segments). The forest contains a Menhir stone. The rivers and forest split
+  the terrain into three Grassland pockets: a small Northwest wedge, a
+  Southwest corner, and a small Southeast wedge.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [F, F, F]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "West spring (terminates in forest)"
+    connects: [W_CENTER]
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "South spring (terminates in forest)"
+    connects: [S_CENTER]
+
+  - id: 2
+    type: FOREST
+    note: "North-East connected forest"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      menhir: true
+
+  - id: 3
+    type: GRASSLAND
+    note: "Northwest wedge"
+    connects:
+      - W_RIGHT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Southwest corner"
+    connects:
+      - W_LEFT
+      - S_RIGHT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southeast wedge"
+    connects:
+      - S_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.25, y: 0.50 }  # River (West spring)
+  - { id: 1, x: 0.50, y: 0.75 }  # River (South spring)
+  - { id: 2, x: 0.70, y: 0.30 }  # Forest (Menhir)
+  - { id: 3, x: 0.25, y: 0.25 }  # NW wedge
+  - { id: 4, x: 0.25, y: 0.75 }  # SW corner
+  - { id: 5, x: 0.75, y: 0.75 }  # SE wedge

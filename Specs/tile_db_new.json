@@ -1,6 +1,1447 @@
 {
   "tiles": [
     {
+      "id": "MEN_LAKE_DOUBLE_NE_SW_DEER2_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "RIVER",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "E_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER",
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 7,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 4,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.15
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "RIVER",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.25
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.25,
+            "y": 0.75
+          },
+          {
+            "connection_id": 6,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_NWS_AUROCHS_TIGER_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "TIGER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_NWS_LOGBOAT_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "LOGBOAT",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_NWS_RAFT_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "RAFT",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_NW_FOREST_ES_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 3,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_NW_MAMMOTH_AUROCHS_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "MAMMOTH",
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.7
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_N_FOREST_WS_MUSHROOMS_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 3,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.3,
+            "y": 0.7
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_LAKE_N_FOREST_W_DEER_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "GRASS",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.75
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "MEN_RIVER_CURVE_NW_FOREST_E_MAMMOTH_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "MAMMOTH"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.4,
+            "y": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "MEN_RIVER_CURVE_NW_FOREST_E_SHAMAN_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "SHAMAN",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.4,
+            "y": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "MEN_RIVER_SPRING_S_FOREST_WE_MUSHROOMS_01",
+      "deck": "MENHIR",
+      "edges": {
+        "N": "GRASS",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 3,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "N_CENTER",
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.8
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.4
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.1
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.25,
+            "y": 0.9
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.9
+          }
+        ]
+      }
+    },
+    {
       "id": "REG_FOREST_CORNER_DISCONNECTED_01",
       "deck": "REGULAR",
       "edges": {
@@ -16,7 +1457,19 @@
           "connects": [
             "W_LEFT",
             "W_CENTER",
-            "W_RIGHT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
             "S_LEFT",
             "S_CENTER",
             "S_RIGHT"
@@ -29,31 +1482,21 @@
           }
         },
         {
-          "id": 1,
+          "id": 2,
           "type": "GRASSLAND",
           "connects": [
             "N_LEFT",
             "N_CENTER",
-            "N_RIGHT"
-          ],
-          "assets": {
-            "fish": 0,
-            "animals": [],
-            "mushrooms": 0,
-            "menhir": false
-          }
-        },
-        {
-          "id": 2,
-          "type": "GRASSLAND",
-          "connects": [
+            "N_RIGHT",
             "E_LEFT",
             "E_CENTER",
             "E_RIGHT"
           ],
           "assets": {
             "fish": 0,
-            "animals": [],
+            "animals": [
+              "DEER"
+            ],
             "mushrooms": 0,
             "menhir": false
           }
@@ -65,20 +1508,20 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.3,
-            "y": 0.7
+            "x": 0.15,
+            "y": 0.5
           },
           {
             "connection_id": 1,
-            "type": "GRASSLAND",
+            "type": "FOREST",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.85
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.5
+            "x": 0.6,
+            "y": 0.4
           }
         ]
       }
@@ -165,6 +1608,2454 @@
           }
         ]
       }
+    },
+    {
+      "id": "REG_LAKE_NESW_DEER2_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "RIVER",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "E_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "GRASSLAND",
+          "connects": [
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 7,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 8,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.15
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "RIVER",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.15
+          },
+          {
+            "connection_id": 6,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.85
+          },
+          {
+            "connection_id": 7,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWE_FOREST_S_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "RIVER",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "E_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "GRASSLAND",
+          "connects": [
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 7,
+          "type": "GRASSLAND",
+          "connects": [
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 8,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.9
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.15
+          },
+          {
+            "connection_id": 6,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          },
+          {
+            "connection_id": 7,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_DEER_02",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_DEER_03",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_FISH2_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_MAMMOTH_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "MAMMOTH"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NWS_TIGER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "TIGER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.8
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_NW_FOREST_S_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 3,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.4
+          },
+          {
+            "connection_id": 5,
+            "type": "LAKE",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_N_FOREST_ES_MENHIR_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.4
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.15
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_N_FOREST_WS_E_MENHIR_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.25,
+            "y": 0.75
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.25,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.15
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_N_FOREST_W_S_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_N_SPRING_S_FOREST_WE_MENHIR_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 7,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.9
+          },
+          {
+            "connection_id": 6,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.9
+          }
+        ]
+      },
+      "has_lake": true
+    },
+    {
+      "id": "REG_LAKE_WE_FOREST_S_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "GRASS",
+        "E": "RIVER",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "E_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "N_CENTER",
+            "N_RIGHT",
+            "W_RIGHT",
+            "E_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 3,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.2,
+            "y": 0.4
+          },
+          {
+            "connection_id": 1,
+            "type": "RIVER",
+            "x": 0.8,
+            "y": 0.4
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.7
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.7
+          },
+          {
+            "connection_id": 6,
+            "type": "LAKE",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      },
+      "has_lake": true
     },
     {
       "id": "REG_RIVER_CURVE_FOREST_01",
@@ -456,6 +4347,3043 @@
       }
     },
     {
+      "id": "REG_RIVER_CURVE_NE_FOREST_W_S_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "RIVER",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "E_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.7,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.4,
+            "y": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_DEER_02",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_DEER_FISH_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_ES_MENHIR_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_ES_MENHIR_02",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_ES_MENHIR_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.4,
+            "y": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_ES_MENHIR_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.85
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_E_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 2,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "W_LEFT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.15
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_E_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "GRASS",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_E_S_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_CURVE_NW_FOREST_S_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "FOREST",
+        "W": "RIVER"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "W_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "W_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.3,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.15
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_SPRING_N_FOREST_S_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "FOREST",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.4
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_SPRING_N_FOREST_WS_DIAGONAL_MENHIR_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.25
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.3,
+            "y": 0.7
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.15
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.25
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.85,
+            "y": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_SPRING_N_FOREST_W_ES_MENHIR_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": true
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.7,
+            "y": 0.7
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.25,
+            "y": 0.2
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.75,
+            "y": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_SPRING_N_FOREST_W_S_E_TIGER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "FOREST",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "S_LEFT",
+            "S_CENTER",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "TIGER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.3
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.5,
+            "y": 0.85
+          },
+          {
+            "connection_id": 3,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.25,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.6,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_AUROCHS_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "AUROCHS"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_DEER_02",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_DEER_TIGER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "TIGER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_FOREST_E_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.4,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.9,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.65,
+            "y": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_FOREST_W_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.3,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_FOREST_W_E_DEER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.3,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_FOREST_W_E_DEER_02",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 5,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "DEER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "GRASSLAND",
+          "connects": [
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.3,
+            "y": 0.15
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.15
+          },
+          {
+            "connection_id": 5,
+            "type": "GRASSLAND",
+            "x": 0.3,
+            "y": 0.85
+          },
+          {
+            "connection_id": 6,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.85
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_FOREST_W_E_FISH_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 1,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.3,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_FOREST_W_E_TIGER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "FOREST",
+        "S": "RIVER",
+        "W": "FOREST"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "FOREST",
+          "connects": [
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "FOREST",
+          "connects": [
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "TIGER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "FOREST",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "FOREST",
+            "x": 0.85,
+            "y": 0.5
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.3,
+            "y": 0.5
+          },
+          {
+            "connection_id": 4,
+            "type": "GRASSLAND",
+            "x": 0.7,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_MAMMOTH_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "MAMMOTH"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "REG_RIVER_STRAIGHT_NS_TIGER_01",
+      "deck": "REGULAR",
+      "edges": {
+        "N": "RIVER",
+        "E": "GRASS",
+        "S": "RIVER",
+        "W": "GRASS"
+      },
+      "connections": [
+        {
+          "id": 0,
+          "type": "RIVER_SEGMENT",
+          "connects": [
+            "N_CENTER",
+            "S_CENTER"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 1,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_LEFT",
+            "W_LEFT",
+            "W_CENTER",
+            "W_RIGHT",
+            "S_RIGHT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 2,
+          "type": "GRASSLAND",
+          "connects": [
+            "N_RIGHT",
+            "E_LEFT",
+            "E_CENTER",
+            "E_RIGHT",
+            "S_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [
+              "TIGER"
+            ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        }
+      ],
+      "special": "NONE",
+      "visual_anchors": {
+        "features": [
+          {
+            "connection_id": 0,
+            "type": "RIVER",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "connection_id": 1,
+            "type": "GRASSLAND",
+            "x": 0.2,
+            "y": 0.5
+          },
+          {
+            "connection_id": 2,
+            "type": "GRASSLAND",
+            "x": 0.8,
+            "y": 0.5
+          }
+        ]
+      }
+    },
+    {
       "id": "START_01",
       "deck": "START",
       "edges": {
@@ -493,14 +7421,26 @@
             "fish": 0,
             "animals": [],
             "mushrooms": 0,
-            "menhir": false
+            "menhir": true
           }
         },
         {
           "id": 2,
           "type": "GRASSLAND",
           "connects": [
-            "N_LEFT",
+            "N_LEFT"
+          ],
+          "assets": {
+            "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 3,
+          "type": "GRASSLAND",
+          "connects": [
             "N_RIGHT",
             "E_LEFT",
             "E_CENTER",
@@ -534,7 +7474,13 @@
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.7,
+            "x": 0.1,
+            "y": 0.1
+          },
+          {
+            "connection_id": 3,
+            "type": "GRASSLAND",
+            "x": 0.8,
             "y": 0.4
           }
         ]

@@ -1,0 +1,82 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_RIVER_STRAIGHT_NS_FOREST_W_E_DEER_02
+deck: REGULAR
+description: >
+  A straight River connecting North and South.
+  Two separate Forest Caps occupy the West and East edges, both touching
+  the river. The river and forests split the terrain into four small
+  Grassland pockets in each corner. Contains one Fish in the river
+  and a Deer in the Southwest pocket.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, R, G]
+  E: [F, F, F]
+  S: [G, R, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "Straight river N->S"
+    connects: [N_CENTER, S_CENTER]
+    assets:
+      fish: 1
+
+  - id: 1
+    type: FOREST
+    note: "West Cap (touches river)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: FOREST
+    note: "East Cap (touches river)"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "Northwest pocket"
+    connects:
+      - N_LEFT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Northeast pocket"
+    connects:
+      - N_RIGHT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southwest pocket"
+    connects:
+      - S_RIGHT
+    assets:
+      animals: [DEER]
+
+  - id: 6
+    type: GRASSLAND
+    note: "Southeast pocket"
+    connects:
+      - S_LEFT
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.50 }  # River (straight)
+  - { id: 1, x: 0.15, y: 0.50 }  # West Forest
+  - { id: 2, x: 0.85, y: 0.50 }  # East Forest
+  - { id: 3, x: 0.30, y: 0.15 }  # NW pocket
+  - { id: 4, x: 0.70, y: 0.15 }  # NE pocket
+  - { id: 5, x: 0.30, y: 0.85 }  # SW pocket (Deer)
+  - { id: 6, x: 0.70, y: 0.85 }  # SE pocket
