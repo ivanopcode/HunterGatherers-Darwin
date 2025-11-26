@@ -1,0 +1,63 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_FOREST_N_DIAGONAL_DEER_01
+deck: REGULAR
+description: >
+  A Forest Cap occupies the full North edge with diagonal stretches to the
+  Southeast and Southwest corners, separating the terrain into three
+  disconnected Grassland pockets: East, South, and West.
+  The West grassland contains a Deer.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [F, F, F]
+  E: [G, G, G]
+  S: [G, G, G]
+  W: [G, G, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: FOREST
+    note: "North Cap with diagonal stretch to SE and SW corners"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+
+  - id: 1
+    type: GRASSLAND
+    note: "East pocket (isolated)"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "South pocket (isolated)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "West pocket (isolated)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+    assets:
+      animals: [DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.20 }  # Forest
+  - { id: 1, x: 0.85, y: 0.50 }  # East Grassland
+  - { id: 2, x: 0.50, y: 0.85 }  # South Grassland
+  - { id: 3, x: 0.15, y: 0.50 }  # West Grassland (Deer)

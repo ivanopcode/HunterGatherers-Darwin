@@ -1,0 +1,51 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_FOREST_WS_MENHIR_TIGER_01
+deck: REGULAR
+description: >
+  A connected Forest spans the West and South edges, containing a Menhir stone.
+  A connected Grassland occupies the North and East edges, containing a Tiger.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: FOREST
+    note: "West-South connected forest"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      menhir: true
+
+  - id: 1
+    type: GRASSLAND
+    note: "North-East grassland"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      animals: [TIGER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.25, y: 0.75 }  # Forest (Menhir)
+  - { id: 1, x: 0.75, y: 0.25 }  # Grassland (Tiger)

@@ -1,0 +1,55 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_FOREST_S_W_DEER_01
+deck: REGULAR
+description: >
+  Two separate Forest Caps occupy the South and West edges (not connected).
+  A connected Grassland spans the North and East edges, containing a Deer.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [G, G, G]
+  S: [F, F, F]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: FOREST
+    note: "South Cap (isolated)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 1
+    type: FOREST
+    note: "West Cap (isolated)"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "North-East grassland"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+    assets:
+      animals: [DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.50, y: 0.85 }  # South Forest
+  - { id: 1, x: 0.15, y: 0.50 }  # West Forest
+  - { id: 2, x: 0.70, y: 0.30 }  # Grassland (Deer)

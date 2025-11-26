@@ -1,0 +1,58 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_FOREST_WN_E_MENHIR_DEER_01
+deck: REGULAR
+description: >
+  A connected Forest spans the West and North edges, containing a Menhir stone.
+  A separate Forest Cap occupies the East edge (not connected).
+  A Grassland pocket occupies the South edge, containing a Deer.
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [F, F, F]
+  E: [F, F, F]
+  S: [G, G, G]
+  W: [F, F, F]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: FOREST
+    note: "West-North connected forest"
+    connects:
+      - W_LEFT
+      - W_CENTER
+      - W_RIGHT
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+    assets:
+      menhir: true
+
+  - id: 1
+    type: FOREST
+    note: "East Cap (isolated)"
+    connects:
+      - E_LEFT
+      - E_CENTER
+      - E_RIGHT
+
+  - id: 2
+    type: GRASSLAND
+    note: "South grassland pocket"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+    assets:
+      animals: [DEER]
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.25, y: 0.25 }  # Forest (Menhir)
+  - { id: 1, x: 0.85, y: 0.50 }  # East Forest
+  - { id: 2, x: 0.50, y: 0.85 }  # Grassland (Deer)
