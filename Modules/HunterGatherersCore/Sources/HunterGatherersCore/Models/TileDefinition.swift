@@ -92,6 +92,10 @@ public struct TileConnection: Codable, Sendable {
 
         if let connects = try container.decodeIfPresent([String].self, forKey: .connects) {
             let mapped = connects.compactMap { EdgeSlot.slots(for: $0) }.flatMap { $0 }
+            if mapped.isEmpty, featureType == .lake, connects.contains(where: { $0.uppercased() == "CENTER" }) {
+                self.slots = []
+                return
+            }
             guard !mapped.isEmpty else {
                 throw DecodingError.dataCorruptedError(
                     forKey: .connects,
@@ -196,6 +200,8 @@ private extension ConnectionEndpoint {
             return []
         case .forest, .grassland:
             return direction.fullSlots
+        case .lake:
+            return []
         }
     }
 }

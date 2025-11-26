@@ -1,0 +1,86 @@
+# ------------------------------------------------------------------
+# TILE DEFINITION
+# ------------------------------------------------------------------
+id: REG_LAKE_WE_FOREST_S_01
+deck: REGULAR
+description: >
+  A Lake tile with river arms entering from West and East.
+  A Forest Cap occupies the entire South edge, touching the lake.
+  The lake and forest split the terrain into three Grassland fields:
+  a large North field spanning the full north edge plus the inner corners,
+  and two small pockets: Southwest and Southeast.
+  Contains three Fish in the lake.
+has_lake: true
+# ------------------------------------------------------------------
+# 12-SLOT TOPOLOGY
+# ------------------------------------------------------------------
+edges:
+  N: [G, G, G]
+  E: [G, R, G]
+  S: [F, F, F]
+  W: [G, R, G]
+# ------------------------------------------------------------------
+# LOGICAL CONNECTIONS
+# ------------------------------------------------------------------
+features:
+  - id: 0
+    type: RIVER_SEGMENT
+    note: "West arm (terminates at lake)"
+    connects: [W_CENTER]
+    assets:
+      fish: 0
+
+  - id: 1
+    type: RIVER_SEGMENT
+    note: "East arm (terminates at lake)"
+    connects: [E_CENTER]
+    assets:
+      fish: 0
+
+  - id: 2
+    type: FOREST
+    note: "South Cap (touches lake)"
+    connects:
+      - S_LEFT
+      - S_CENTER
+      - S_RIGHT
+
+  - id: 3
+    type: GRASSLAND
+    note: "North field"
+    connects:
+      - N_LEFT
+      - N_CENTER
+      - N_RIGHT
+      - W_RIGHT
+      - E_LEFT
+
+  - id: 4
+    type: GRASSLAND
+    note: "Southwest pocket"
+    connects:
+      - W_LEFT
+
+  - id: 5
+    type: GRASSLAND
+    note: "Southeast pocket"
+    connects:
+      - E_RIGHT
+
+  - id: 6
+    type: LAKE
+    note: "Lake center"
+    connects: [CENTER]
+    assets:
+      fish: 3
+# ------------------------------------------------------------------
+# UI METADATA
+# ------------------------------------------------------------------
+visual_anchors:
+  - { id: 0, x: 0.20, y: 0.40 }  # River (West arm)
+  - { id: 1, x: 0.80, y: 0.40 }  # River (East arm)
+  - { id: 2, x: 0.50, y: 0.85 }  # Forest
+  - { id: 3, x: 0.50, y: 0.15 }  # North field
+  - { id: 4, x: 0.15, y: 0.70 }  # SW pocket
+  - { id: 5, x: 0.85, y: 0.70 }  # SE pocket
+  - { id: 6, x: 0.50, y: 0.50 }  # Lake

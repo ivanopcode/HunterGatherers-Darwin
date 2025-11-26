@@ -52,6 +52,15 @@ public actor TopologyManager {
         var resolvedSlots: [Int: [EdgeSlot]] = [:]
         var resolvedDirections: [Int: [Direction]] = [:]
         var mergeHistory: [FeatureID: Set<FeatureID>] = [:]
+        let lakeFeatureID: FeatureID?
+        if tile.definition.hasLake {
+            let fish = tile.definition.connections
+                .filter { $0.featureType.isRiver }
+                .reduce(0) { $0 + $1.assets.fish }
+            lakeFeatureID = createLakeFeature(for: tile, fish: fish)
+        } else {
+            lakeFeatureID = nil
+        }
 
         for connection in tile.definition.connections {
             let slots = resolveSlots(for: connection, rotation: rotation)
@@ -65,7 +74,12 @@ public actor TopologyManager {
         for connection in tile.definition.connections {
             let slots = resolvedSlots[connection.id] ?? []
             let dirs = resolvedDirections[connection.id] ?? connection.cardinalDirections.map { $0.rotated(by: rotation) }
-            let featureID = createFeature(for: connection, slots: slots, tile: tile)
+            let featureID = createFeature(
+                for: connection,
+                slots: slots,
+                tile: tile,
+                terminatingLake: connection.featureType.isRiver ? lakeFeatureID : nil
+            )
             index.connectionToFeature[connection.id] = featureID
             for direction in dirs {
                 index.edgeToConnections[direction, default: []].append(connection.id)
@@ -176,19 +190,37 @@ public actor TopologyManager {
         return .init(features: featureSnapshot, tileFeatures: tileFeatureSnapshot)
     }
 
-    private func createFeature(for connection: TileConnection, slots: [EdgeSlot], tile: BoardTile) -> FeatureID {
+    private func createFeature(
+        for connection: TileConnection,
+        slots: [EdgeSlot],
+        tile: BoardTile,
+        terminatingLake: FeatureID? = nil
+    ) -> FeatureID {
         let identifier = allocateFeatureID()
 
         let openConnectors = slots.isEmpty
             ? connection.cardinalDirections.count
             : slots.count
         let assets = connection.assets
-        let fish = connection.featureType.isRiver ? assets.fish : 0
+        let fish: Int
+        if connection.featureType.isLake {
+            fish = assets.fish
+        } else if connection.featureType.isRiver && tile.definition.hasLake {
+            // Fish from lake tiles belong to the lake, not the river arm.
+            fish = 0
+        } else if connection.featureType.isRiver {
+            fish = assets.fish
+        } else {
+            fish = 0
+        }
         let mushrooms = connection.featureType == .forest ? assets.mushrooms : 0
         let animals = connection.featureType == .grassland ? assets.animals : []
-        let lakeCount = (tile.definition.hasLake && connection.featureType.isRiver) ? 1 : 0
+        let lakeCount = (connection.featureType.isLake || (tile.definition.hasLake && connection.featureType.isRiver)) ? 1 : 0
         let systemID: UUID? = connection.featureType.isRiver ? UUID() : nil
-        let isLake = tile.definition.hasLake && connection.featureType.isRiver
+        let isLake = connection.featureType.isLake
+        let terminatingLakes: Set<FeatureID> = (connection.featureType.isRiver && terminatingLake != nil)
+            ? Set([terminatingLake!])
+            : Set()
 
         let accumulator = FeatureAccumulator(
             id: identifier,
@@ -201,9 +233,31 @@ public actor TopologyManager {
             hasMenhir: assets.menhir && connection.featureType == .forest,
             lakeCount: lakeCount,
             systemID: systemID,
-            isLake: isLake
+            isLake: isLake,
+            terminatingLakes: terminatingLakes
         )
 
+        parents[identifier] = identifier
+        featureData[identifier] = accumulator
+        return identifier
+    }
+
+    private func createLakeFeature(for tile: BoardTile, fish: Int) -> FeatureID {
+        let identifier = allocateFeatureID()
+        let accumulator = FeatureAccumulator(
+            id: identifier,
+            type: .lake,
+            memberTiles: [tile.instance.coordinate],
+            openConnectors: 0,
+            fish: fish,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false,
+            lakeCount: 1,
+            systemID: nil,
+            isLake: true,
+            terminatingLakes: []
+        )
         parents[identifier] = identifier
         featureData[identifier] = accumulator
         return identifier
@@ -450,6 +504,7 @@ private struct FeatureAccumulator: Sendable {
     var lakeCount: Int
     var systemID: UUID?
     var isLake: Bool
+    var terminatingLakes: Set<FeatureID>
 
     init(
         id: FeatureID,
@@ -463,7 +518,8 @@ private struct FeatureAccumulator: Sendable {
         hasMenhir: Bool = false,
         lakeCount: Int = 0,
         systemID: UUID? = nil,
-        isLake: Bool = false
+        isLake: Bool = false,
+        terminatingLakes: Set<FeatureID> = []
     ) {
         self.id = id
         self.type = type
@@ -477,6 +533,7 @@ private struct FeatureAccumulator: Sendable {
         self.lakeCount = lakeCount
         self.systemID = systemID
         self.isLake = isLake
+        self.terminatingLakes = terminatingLakes
     }
 
     mutating func merge(with other: FeatureAccumulator) {
@@ -495,6 +552,7 @@ private struct FeatureAccumulator: Sendable {
         hasMenhir = hasMenhir || other.hasMenhir
         lakeCount += other.lakeCount
         if systemID == nil { systemID = other.systemID }
+        terminatingLakes.formUnion(other.terminatingLakes)
     }
 
     func asFeature() -> Feature {
@@ -510,7 +568,8 @@ private struct FeatureAccumulator: Sendable {
             hasMenhir: hasMenhir,
             lakeCount: lakeCount,
             systemID: systemID,
-            isLake: isLake
+            isLake: isLake,
+            terminatingLakes: Array(terminatingLakes).sorted { $0.rawValue < $1.rawValue }
         )
     }
 }

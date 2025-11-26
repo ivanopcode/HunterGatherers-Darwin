@@ -11,6 +11,7 @@ public enum FeatureType: String, Codable, CaseIterable, Sendable {
     case riverSegment = "RIVER_SEGMENT"
     case riverSystem = "RIVER_SYSTEM"
     case grassland = "GRASSLAND"
+    case lake = "LAKE"
 }
 
 public extension FeatureType {
@@ -18,9 +19,13 @@ public extension FeatureType {
         switch self {
         case .riverSegment, .riverSystem:
             return true
-        case .forest, .grassland:
+        case .forest, .grassland, .lake:
             return false
         }
+    }
+    
+    var isLake: Bool {
+        self == .lake
     }
 }
 
@@ -81,6 +86,7 @@ public enum EdgeSlot: Int, Codable, CaseIterable, Sendable {
         case "W_LEFT": return [.wLeft]
         case "W_RIVER", "W_CENTER": return [.wCenter]
         case "W_RIGHT": return [.wRight]
+        case "CENTER": return []
         default: return nil
         }
     }

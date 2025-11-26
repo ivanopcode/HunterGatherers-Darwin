@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import HunterGatherersCore
 
@@ -7,7 +8,7 @@ struct FeatureScorerTests {
 
     @Test
     func scoresClosedForest() throws {
-        var feature = Feature(
+        let feature = Feature(
             id: .init(1),
             type: .forest,
             memberTiles: [.init(x: 0, y: 0), .init(x: 1, y: 0)],
@@ -21,9 +22,8 @@ struct FeatureScorerTests {
             animals: [],
             hasMenhir: false
         )
-        feature.mushrooms = 1
 
-        let outcome = scorer.score(feature: feature)
+        let outcome = scorer.score(feature: feature, topology: topology(with: feature))
         let points = try #require(outcome?.totalPoints)
         #expect(points == (2 * 2) + 3)
         #expect(outcome?.winners == [.yellow])
@@ -47,7 +47,7 @@ struct FeatureScorerTests {
             hasMenhir: false
         )
 
-        let outcome = scorer.score(feature: feature)
+        let outcome = scorer.score(feature: feature, topology: topology(with: feature))
         let points = try #require(outcome?.totalPoints)
         #expect(points == 5)
         let winners = try #require(outcome?.winners)
@@ -71,7 +71,7 @@ struct FeatureScorerTests {
             hasMenhir: false
         )
 
-        let outcome = scorer.score(feature: feature)
+        let outcome = scorer.score(feature: feature, topology: topology(with: feature))
         let points = try #require(outcome?.totalPoints)
         #expect(points == 6)
         #expect(outcome?.winners == [.blue])
@@ -92,7 +92,7 @@ struct FeatureScorerTests {
             hasMenhir: false
         )
 
-        #expect(scorer.score(feature: feature) == nil)
+        #expect(scorer.score(feature: feature, topology: topology(with: feature)) == nil)
     }
 
     @Test
@@ -109,7 +109,46 @@ struct FeatureScorerTests {
             hasMenhir: false
         )
 
-        #expect(scorer.score(feature: feature) == nil)
+        #expect(scorer.score(feature: feature, topology: topology(with: feature)) == nil)
+    }
+
+    @Test
+    func riverAddsLakeFish() throws {
+        let lake = Feature(
+            id: .init(99),
+            type: .lake,
+            memberTiles: [.init(x: 1, y: 1)],
+            openConnectors: 0,
+            occupants: [],
+            fish: 3,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false,
+            isLake: true
+        )
+        let feature = Feature(
+            id: .init(7),
+            type: .riverSegment,
+            memberTiles: [.init(x: 0, y: 0)],
+            openConnectors: 0,
+            occupants: [PieceOccupant(player: .yellow, piece: .tribeMember(.standing))],
+            fish: 1,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false,
+            terminatingLakes: [lake.id]
+        )
+        let topology = topology(with: feature, extra: [lake])
+        let outcome = scorer.score(feature: feature, topology: topology)
+        let points = try #require(outcome?.totalPoints)
+        #expect(points == 1 + feature.memberTiles.count + lake.fish)
+    }
+
+    private func topology(with feature: Feature, extra: [Feature] = []) -> TopologySnapshot {
+        var all = extra
+        all.append(feature)
+        let mapping = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+        return TopologySnapshot(features: mapping, tileFeatures: [:])
     }
 }
 
@@ -246,5 +285,70 @@ struct MenhirActionResolverTests {
         let result = resolver.resolveShamanTargets(on: feature)
         #expect(result.returnableMeeples.count == 1)
         #expect(result.returnableMeeples.first?.player == .yellow)
+    }
+}
+
+@Suite("Final scoring")
+struct FinalScorerTests {
+    private let scorer = FinalScorer()
+
+    @Test
+    func hutsGainLakeFishOncePerSystem() throws {
+        let systemID = UUID()
+        let lake = Feature(
+            id: .init(200),
+            type: .lake,
+            memberTiles: [.init(x: 1, y: 1)],
+            openConnectors: 0,
+            occupants: [],
+            fish: 2,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false,
+            isLake: true
+        )
+        let segmentA = Feature(
+            id: .init(201),
+            type: .riverSegment,
+            memberTiles: [.init(x: 0, y: 0)],
+            openConnectors: 0,
+            occupants: [PieceOccupant(player: .blue, piece: .hut)],
+            fish: 1,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false,
+            lakeCount: 1,
+            systemID: systemID,
+            isLake: false,
+            terminatingLakes: [lake.id]
+        )
+        let segmentB = Feature(
+            id: .init(202),
+            type: .riverSegment,
+            memberTiles: [.init(x: 2, y: 0)],
+            openConnectors: 0,
+            occupants: [PieceOccupant(player: .blue, piece: .hut)],
+            fish: 2,
+            mushrooms: 0,
+            animals: [],
+            hasMenhir: false,
+            lakeCount: 1,
+            systemID: systemID,
+            isLake: false,
+            terminatingLakes: [lake.id]
+        )
+
+        let topology = TopologySnapshot(
+            features: [
+                lake.id: lake,
+                segmentA.id: segmentA,
+                segmentB.id: segmentB
+            ],
+            tileFeatures: [:]
+        )
+
+        let outcomes = scorer.score(topology: topology)
+        let riverOutcome = try #require(outcomes.first { $0.featureType == .riverSystem })
+        #expect(riverOutcome.assignments.first?.points == (segmentA.fish + segmentB.fish + lake.fish))
     }
 }

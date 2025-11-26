@@ -27,7 +27,7 @@ features:
     note: "North arm (terminates at lake)"
     connects: [N_CENTER]
     assets:
-      fish: 2
+      fish: 0
 
   - id: 1
     type: FOREST
@@ -56,6 +56,13 @@ features:
       - E_LEFT
       - E_CENTER
       - E_RIGHT
+
+  - id: 4
+    type: LAKE
+    note: "Lake center"
+    connects: [CENTER]
+    assets:
+      fish: 2
 # ------------------------------------------------------------------
 # UI METADATA
 # ------------------------------------------------------------------

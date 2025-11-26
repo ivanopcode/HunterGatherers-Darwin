@@ -18,6 +18,7 @@ public struct Feature: Codable, Sendable {
     public var lakeCount: Int
     public var systemID: UUID?
     public var isLake: Bool
+    public var terminatingLakes: [FeatureID]
 
     public init(
         id: FeatureID,
@@ -31,7 +32,8 @@ public struct Feature: Codable, Sendable {
         hasMenhir: Bool = false,
         lakeCount: Int = 0,
         systemID: UUID? = nil,
-        isLake: Bool = false
+        isLake: Bool = false,
+        terminatingLakes: [FeatureID] = []
     ) {
         self.id = id
         self.type = type
@@ -45,5 +47,6 @@ public struct Feature: Codable, Sendable {
         self.lakeCount = lakeCount
         self.systemID = systemID
         self.isLake = isLake
+        self.terminatingLakes = terminatingLakes
     }
 }

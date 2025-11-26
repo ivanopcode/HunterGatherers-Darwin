@@ -38,7 +38,9 @@ public struct FinalScorer: Sendable {
                 return false
             }) }
             guard let majority = majorityPlayers(from: huts), !majority.isEmpty else { continue }
-            let points = segments.reduce(0) { $0 + $1.fish }
+            let segmentFish = segments.reduce(0) { $0 + $1.fish }
+            let lakeFish = lakeFish(for: segments, topology: topology)
+            let points = segmentFish + lakeFish
             let assignments = majority.map { ScoreAssignment(player: $0, points: points) }
             if let first = segments.first {
                 outcomes.append(FinalScoreOutcome(
@@ -50,6 +52,17 @@ public struct FinalScorer: Sendable {
         }
 
         return outcomes
+    }
+
+    private func lakeFish(for segments: [Feature], topology: TopologySnapshot) -> Int {
+        let lakeIDs = segments.reduce(into: Set<FeatureID>()) { set, segment in
+            set.formUnion(segment.terminatingLakes)
+        }
+        return lakeIDs.reduce(into: 0) { total, lakeID in
+            if let lake = topology.features[lakeID], lake.type.isLake {
+                total += lake.fish
+            }
+        }
     }
 
     private func scoreGrassland(_ feature: Feature) -> FinalScoreOutcome? {

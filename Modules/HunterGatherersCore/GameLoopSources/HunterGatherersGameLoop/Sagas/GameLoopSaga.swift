@@ -402,7 +402,7 @@ public actor GameLoopSaga: Relux.Saga {
 
         for featureID in pendingClosedFeatures {
             guard let feature = topologySnapshot.features[featureID],
-                  let outcome = scorer.score(feature: feature)
+                  let outcome = scorer.score(feature: feature, topology: topologySnapshot)
             else { continue }
             scoredNow.insert(feature.id)
             for assignment in outcome.assignments {
@@ -807,6 +807,9 @@ public actor GameLoopSaga: Relux.Saga {
                         pose: nil
                     )
                 }
+            case .lake:
+                // Lakes do not accept meeples or huts directly.
+                continue
             }
         }
 

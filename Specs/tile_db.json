@@ -2150,7 +2150,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2163,7 +2163,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2176,7 +2176,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2220,6 +2220,19 @@
           ],
           "assets": {
             "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 3,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2286,7 +2299,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2299,7 +2312,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2312,7 +2325,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2363,6 +2376,19 @@
             "animals": [
               "DEER"
             ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 6,
+            "animals": [],
             "mushrooms": 0,
             "menhir": false
           }
@@ -2410,7 +2436,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2423,7 +2449,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2436,7 +2462,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2487,6 +2513,19 @@
             "animals": [
               "MAMMOTH"
             ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 3,
+            "animals": [],
             "mushrooms": 0,
             "menhir": false
           }
@@ -2534,7 +2573,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2547,7 +2586,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2560,7 +2599,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2604,6 +2643,19 @@
           ],
           "assets": {
             "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 3,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2652,7 +2704,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2665,7 +2717,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2678,7 +2730,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2729,6 +2781,19 @@
             "animals": [
               "AUROCHS"
             ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 3,
+            "animals": [],
             "mushrooms": 0,
             "menhir": false
           }
@@ -2776,7 +2841,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 3,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2789,7 +2854,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 3,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2802,7 +2867,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 3,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2846,6 +2911,19 @@
           ],
           "assets": {
             "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 6,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 9,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2894,7 +2972,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2907,7 +2985,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2920,7 +2998,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2933,7 +3011,7 @@
             "W_RIVER"
           ],
           "assets": {
-            "fish": 1,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -2990,6 +3068,19 @@
           ],
           "assets": {
             "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 8,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 4,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -3044,7 +3135,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -3057,7 +3148,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -3070,7 +3161,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -3083,7 +3174,7 @@
             "W_RIVER"
           ],
           "assets": {
-            "fish": 2,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -3140,6 +3231,19 @@
           ],
           "assets": {
             "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 8,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 8,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -5520,7 +5624,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 3,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -5533,7 +5637,7 @@
             "S_RIVER"
           ],
           "assets": {
-            "fish": 3,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -5564,6 +5668,19 @@
           ],
           "assets": {
             "fish": 0,
+            "animals": [],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 6,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -6011,7 +6128,7 @@
             "N_RIVER"
           ],
           "assets": {
-            "fish": 5,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -6024,7 +6141,7 @@
             "E_RIVER"
           ],
           "assets": {
-            "fish": 5,
+            "fish": 0,
             "animals": [],
             "mushrooms": 0,
             "menhir": false
@@ -6060,6 +6177,19 @@
             "animals": [
               "AUROCHS"
             ],
+            "mushrooms": 0,
+            "menhir": false
+          }
+        },
+        {
+          "id": 4,
+          "type": "LAKE",
+          "connects": [
+            "CENTER"
+          ],
+          "assets": {
+            "fish": 10,
+            "animals": [],
             "mushrooms": 0,
             "menhir": false
           }

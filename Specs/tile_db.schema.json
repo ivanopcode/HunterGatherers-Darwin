@@ -59,7 +59,7 @@
     },
     "featureType": {
       "type": "string",
-      "enum": ["FOREST","RIVER_SEGMENT","RIVER_SYSTEM","GRASSLAND"]
+      "enum": ["FOREST","RIVER_SEGMENT","RIVER_SYSTEM","GRASSLAND","LAKE"]
     },
     "anchorType": {
       "type": "string",

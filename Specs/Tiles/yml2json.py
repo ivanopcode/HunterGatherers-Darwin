@@ -111,9 +111,10 @@ def process_tile(yaml_data):
             "features": anchors_json
         }
     }
-    
-    # Handle "has_lake" or other special flags if they exist in YAML
-    # (Not present in current YAMLs, but good for extensibility)
+
+    # Persist flags such as has_lake for downstream logic.
+    if 'has_lake' in yaml_data:
+        tile_json['has_lake'] = bool(yaml_data['has_lake'])
     
     return tile_json
 

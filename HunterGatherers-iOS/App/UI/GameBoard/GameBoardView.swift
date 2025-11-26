@@ -302,6 +302,7 @@ extension UI.GameBoard {
                 case .forest: return Color.green.opacity(0.85)
                 case .grassland: return Color.yellow.opacity(0.85)
                 case .riverSegment, .riverSystem: return Color.blue.opacity(0.85)
+                case .lake: return Color.cyan.opacity(0.85)
             }
         }
 
@@ -311,6 +312,7 @@ extension UI.GameBoard {
             case .forest: base = "Forest"
             case .grassland: base = "Field"
             case .riverSegment, .riverSystem: base = "River"
+            case .lake: base = "Lake"
             }
             switch highlight.kind {
             case .hut: return "\(base) #\(highlight.featureID.rawValue) • Hut"
@@ -507,6 +509,7 @@ extension UI.GameBoard {
                 case .forest: return Color.green.opacity(0.7)
                 case .riverSegment, .riverSystem: return Color.blue.opacity(0.7)
                 case .grassland: return Color.yellow.opacity(0.65)
+                case .lake: return Color.cyan.opacity(0.7)
             }
         }
 
@@ -1180,6 +1183,7 @@ private extension FeatureType {
             case .grassland: return "Grassland"
             case .riverSegment: return "River Segment"
             case .riverSystem: return "River System"
+            case .lake: return "Lake"
         }
     }
 }

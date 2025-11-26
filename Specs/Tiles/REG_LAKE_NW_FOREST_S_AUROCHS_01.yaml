@@ -27,7 +27,7 @@ features:
     note: "North arm (terminates at lake)"
     connects: [N_CENTER]
     assets:
-      fish: 1
+      fish: 0
 
   - id: 1
     type: RIVER_SEGMENT
@@ -59,6 +59,13 @@ features:
       - E_RIGHT
     assets:
       animals: [AUROCHS]
+
+  - id: 5
+    type: LAKE
+    note: "Lake center"
+    connects: [CENTER]
+    assets:
+      fish: 1
 
   - id: 5
     type: GRASSLAND

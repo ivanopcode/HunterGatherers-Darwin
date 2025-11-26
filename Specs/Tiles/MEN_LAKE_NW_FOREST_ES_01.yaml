@@ -28,7 +28,7 @@ features:
     note: "North arm (terminates at lake)"
     connects: [N_CENTER]
     assets:
-      fish: 3
+      fish: 0
 
   - id: 1
     type: RIVER_SEGMENT
@@ -64,6 +64,13 @@ features:
     note: "Southwest pocket (isolated)"
     connects:
       - W_LEFT
+
+  - id: 6
+    type: LAKE
+    note: "Lake center"
+    connects: [CENTER]
+    assets:
+      fish: 3
 # ------------------------------------------------------------------
 # UI METADATA
 # ------------------------------------------------------------------

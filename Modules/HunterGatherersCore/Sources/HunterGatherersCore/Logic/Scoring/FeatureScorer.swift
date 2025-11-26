@@ -3,9 +3,9 @@ import Foundation
 public struct FeatureScorer {
     public init() {}
 
-    public func score(feature: Feature) -> FeatureScoreOutcome? {
+    public func score(feature: Feature, topology: TopologySnapshot) -> FeatureScoreOutcome? {
         guard feature.openConnectors == 0 else { return nil }
-        guard let basePoints = points(for: feature) else { return nil }
+        guard let basePoints = points(for: feature, topology: topology) else { return nil }
 
         let majority = majorityPlayers(in: feature)
         guard !majority.isEmpty else { return nil }
@@ -22,14 +22,23 @@ public struct FeatureScorer {
         )
     }
 
-    private func points(for feature: Feature) -> Int? {
+    private func points(for feature: Feature, topology: TopologySnapshot) -> Int? {
         switch feature.type {
         case .forest:
             return (feature.memberTiles.count * 2) + (feature.mushrooms * 3)
         case .riverSegment, .riverSystem:
-            return feature.memberTiles.count + feature.fish
-        case .grassland:
+            return feature.memberTiles.count + feature.fish + lakeFish(for: feature, topology: topology)
+        case .grassland, .lake:
             return nil
+        }
+    }
+
+    private func lakeFish(for feature: Feature, topology: TopologySnapshot) -> Int {
+        guard feature.type.isRiver else { return 0 }
+        return feature.terminatingLakes.reduce(into: 0) { total, lakeID in
+            if let lake = topology.features[lakeID], lake.type.isLake {
+                total += lake.fish
+            }
         }
     }
 
@@ -40,7 +49,7 @@ public struct FeatureScorer {
             switch feature.type {
             case .forest, .riverSegment, .riverSystem:
                 guard pose == .standing else { continue }
-            case .grassland:
+            case .grassland, .lake:
                 guard pose == .lying else { continue }
             }
             counts[occupant.player, default: 0] += 1
@@ -53,7 +62,7 @@ public struct FeatureScorer {
         switch type {
         case .forest, .riverSegment, .riverSystem:
             return true
-        case .grassland:
+        case .grassland, .lake:
             return false
         }
     }

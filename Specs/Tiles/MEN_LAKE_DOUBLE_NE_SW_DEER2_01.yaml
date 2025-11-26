@@ -27,7 +27,7 @@ features:
     note: "North arm (terminates at NE lake)"
     connects: [N_CENTER]
     assets:
-      fish: 2
+      fish: 0
 
   - id: 1
     type: RIVER_SEGMENT
@@ -39,7 +39,7 @@ features:
     note: "South arm (terminates at SW lake)"
     connects: [S_CENTER]
     assets:
-      fish: 2
+      fish: 0
 
   - id: 3
     type: RIVER_SEGMENT
@@ -70,6 +70,13 @@ features:
       - S_LEFT
     assets:
       animals: [DEER, DEER]
+
+  - id: 7
+    type: LAKE
+    note: "Combined lakes"
+    connects: [CENTER]
+    assets:
+      fish: 4
 # ------------------------------------------------------------------
 # UI METADATA
 # ------------------------------------------------------------------
