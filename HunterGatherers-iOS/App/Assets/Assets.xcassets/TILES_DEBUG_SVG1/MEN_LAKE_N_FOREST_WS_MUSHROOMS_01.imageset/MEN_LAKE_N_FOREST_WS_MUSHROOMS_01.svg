@@ -1,0 +1,139 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Grass Texture -->
+    <pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#e4d96f"/>
+      <circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5"/>
+      <circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5"/>
+    </pattern>
+    
+    <!-- Forest Texture -->
+    <pattern id="forestPattern" width="50" height="50" patternUnits="userSpaceOnUse">
+      <rect width="50" height="50" fill="#2e7d32"/>
+      <circle cx="25" cy="25" r="15" fill="#1b5e20" opacity="0.3"/>
+    </pattern>
+
+    <!-- Shadow Filter -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dx="2" dy="2" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.5"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1. BASE LAYER: GRASSLAND -->
+  <rect width="400" height="400" fill="url(#grassPattern)"/>
+
+  <!-- 2. CONNECTED FOREST (W + S edges merged) -->
+  <!-- Single path covering both edges, connected at SW corner -->
+  <path d="M0 0 
+           Q 140 80 140 200 
+           Q 140 280 200 280 
+           Q 320 280 400 400 
+           L0 400 Z" 
+        fill="url(#forestPattern)" stroke="#2c6e38" stroke-width="4"/>
+  
+  <!-- Forest Detail -->
+  <g fill="#1b5e20" opacity="0.4">
+    <circle cx="40" cy="120" r="20"/>
+    <circle cx="60" cy="250" r="25"/>
+    <circle cx="100" cy="350" r="25"/>
+    <circle cx="220" cy="350" r="25"/>
+    <circle cx="320" cy="370" r="20"/>
+  </g>
+
+  <!-- 3. RIVER ARM (extends to lake center) -->
+  <path d="M200 0 L200 200" fill="none" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt"/>
+
+  <!-- 4. LAKE (drawn on top to cover seam) -->
+  <circle cx="200" cy="200" r="60" fill="#4fa4d6"/>
+
+  <!-- 5. BANKS -->
+  <!-- Lake radius=60, river half-width=20 -->
+  <!-- Intersection: sqrt(60²-20²) ≈ 56.57 → y = 200 - 56.57 = 143.4 -->
+  
+  <!-- North arm left bank → arcs to forest touch point (west side of lake) -->
+  <path d="M180 0 L180 143.4 A 60 60 0 0 0 140 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- North arm right bank → arcs to east side, then around to forest touch point (south side) -->
+  <path d="M220 0 L220 143.4 A 60 60 0 0 1 200 260" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- Lake shore inside forest (connects west touch to south touch) -->
+  <path d="M140 200 A 60 60 0 0 0 200 260" fill="none" stroke="#1e88e5" stroke-width="2"/>
+
+  <!-- 6. ASSETS -->
+
+  <!-- Fish in Lake (2 fish) -->
+  <g transform="translate(185, 195) rotate(15) scale(0.75)">
+    <path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5" 
+          fill="#ff7043" stroke="#bf360c" stroke-width="2"/>
+  </g>
+  <g transform="translate(215, 210) rotate(-25) scale(0.7)">
+    <path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5" 
+          fill="#ff7043" stroke="#bf360c" stroke-width="2"/>
+  </g>
+
+  <!-- Mushrooms (3 in forest) -->
+  <!-- Mushroom 1 (Large) -->
+  <g transform="translate(70, 280)" filter="url(#dropShadow)">
+    <path d="M-3 0 L-3 15 L3 15 L3 0 Z" fill="#d7ccc8" stroke="#8d6e63" stroke-width="1"/>
+    <ellipse cx="0" cy="-2" rx="12" ry="8" fill="#c62828" stroke="#b71c1c" stroke-width="1"/>
+    <circle cx="-5" cy="-4" r="2" fill="#ffcdd2"/>
+    <circle cx="4" cy="-1" r="1.5" fill="#ffcdd2"/>
+    <circle cx="0" cy="-6" r="1" fill="#ffcdd2"/>
+  </g>
+  
+  <!-- Mushroom 2 (Medium) -->
+  <g transform="translate(140, 340)" filter="url(#dropShadow)">
+    <path d="M-3 0 L-3 12 L3 12 L3 0 Z" fill="#d7ccc8" stroke="#8d6e63" stroke-width="1"/>
+    <ellipse cx="0" cy="-2" rx="10" ry="7" fill="#c62828" stroke="#b71c1c" stroke-width="1"/>
+    <circle cx="-4" cy="-3" r="1.5" fill="#ffcdd2"/>
+    <circle cx="3" cy="-1" r="1.5" fill="#ffcdd2"/>
+  </g>
+  
+  <!-- Mushroom 3 (Small) -->
+  <g transform="translate(240, 320)" filter="url(#dropShadow)">
+    <path d="M-2 0 L-2 10 L2 10 L2 0 Z" fill="#d7ccc8" stroke="#8d6e63" stroke-width="1"/>
+    <ellipse cx="0" cy="-1" rx="8" ry="6" fill="#c62828" stroke="#b71c1c" stroke-width="1"/>
+    <circle cx="-3" cy="-2" r="1" fill="#ffcdd2"/>
+    <circle cx="2" cy="0" r="1" fill="#ffcdd2"/>
+  </g>
+
+  <!-- 7. DEBUG LAYER -->
+  <g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" opacity="0.9">
+    <!-- North Edge (Grass-River-Grass) -->
+    <g transform="translate(0, 25)">
+      <text x="67" y="0" fill="black">N_L</text> <circle cx="67" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="200" y="0" fill="black">N_C</text> <circle cx="200" cy="-15" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/>
+      <text x="333" y="0" fill="black">N_R</text> <circle cx="333" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+    <!-- East Edge (Grass) -->
+    <g transform="translate(375, 0)">
+      <text x="0" y="70" fill="black">E_L</text> <circle cx="15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="0" y="203" fill="black">E_C</text> <circle cx="15" cy="200" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="0" y="336" fill="black">E_R</text> <circle cx="15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+    <!-- South Edge (Forest) -->
+    <g transform="translate(0, 380)">
+      <text x="333" y="0" fill="white">S_L</text> <circle cx="333" cy="10" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="200" y="0" fill="white">S_C</text> <circle cx="200" cy="10" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="67" y="0" fill="white">S_R</text> <circle cx="67" cy="10" r="4" fill="none" stroke="white" stroke-width="2"/>
+    </g>
+    <!-- West Edge (Forest) -->
+    <g transform="translate(25, 0)">
+      <text x="0" y="336" fill="white">W_L</text> <circle cx="-15" cy="333" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="0" y="203" fill="white">W_C</text> <circle cx="-15" cy="200" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="0" y="70" fill="white">W_R</text> <circle cx="-15" cy="67" r="4" fill="none" stroke="white" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- Tile ID & Border -->
+  <text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#fff" opacity="0.7">MEN_LAKE_N_FOREST_WS_MUSHROOMS_01</text>
+  <rect width="400" height="400" fill="none" stroke="#333" stroke-width="4"/>
+</svg>

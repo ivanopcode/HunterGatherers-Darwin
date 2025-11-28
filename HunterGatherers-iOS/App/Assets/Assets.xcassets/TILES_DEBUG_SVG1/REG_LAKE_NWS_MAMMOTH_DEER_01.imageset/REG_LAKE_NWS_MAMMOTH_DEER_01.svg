@@ -1,0 +1,150 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Grass Texture -->
+    <pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#e4d96f"/>
+      <circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5"/>
+      <circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5"/>
+    </pattern>
+    
+    <!-- Forest Texture -->
+    <pattern id="forestPattern" width="50" height="50" patternUnits="userSpaceOnUse">
+      <rect width="50" height="50" fill="#2e7d32"/>
+      <circle cx="25" cy="25" r="15" fill="#1b5e20" opacity="0.3"/>
+    </pattern>
+
+    <!-- Shadow Filter -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dx="2" dy="2" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.5"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1. BASE LAYER: GRASSLAND (dominant - fills pockets & East field) -->
+  <rect width="400" height="400" fill="url(#grassPattern)"/>
+
+  <!-- 2. RIVER ARMS (extend to lake center, drawn beneath lake) -->
+  <!-- North arm (terminates at lake center) -->
+  <path d="M200 0 L200 200" fill="none" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt"/>
+  <!-- West arm -->
+  <path d="M0 200 L200 200" fill="none" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt"/>
+  <!-- South arm -->
+  <path d="M200 400 L200 200" fill="none" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt"/>
+
+  <!-- 3. LAKE (drawn on top to cover seams) -->
+  <circle cx="200" cy="200" r="60" fill="#4fa4d6" stroke="#1e88e5" stroke-width="2"/>
+
+  <!-- 4. BANKS (precise intersection arcs) -->
+  <!-- Lake radius=60, river half-width=20 → intersection 143.4 from center -->
+  
+  <!-- North arm banks -->
+  <path d="M180 0 L180 143.4 A 60 60 0 0 0 200 140" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  <path d="M220 0 L220 143.4 A 60 60 0 0 1 200 140" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- West arm banks -->
+  <path d="M0 180 L143.4 180 A 60 60 0 0 0 140 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  <path d="M0 220 L143.4 220 A 60 60 0 0 1 140 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- South arm banks -->
+  <path d="M180 400 L180 256.6 A 60 60 0 0 1 200 260" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  <path d="M220 400 L220 256.6 A 60 60 0 0 0 200 260" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- Lake shore (top arc connecting all quadrants) -->
+  <path d="M140 200 A 60 60 0 1 1 260 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+
+  <!-- 5. GRASSLAND ISOLATION (carve bays to create pockets) -->
+  <!-- Northwest pocket (Deer) -->
+  <path d="M0 0 L140 0 L140 140 L0 140 Z" fill="url(#grassPattern)"/>
+  <!-- Southwest pocket (Mammoth) -->
+  <path d="M0 260 L140 260 L140 400 L0 400 Z" fill="url(#grassPattern)"/>
+  <!-- East field (large) -->
+  <path d="M260 0 L400 0 L400 400 L260 400 Z" fill="url(#grassPattern)"/>
+
+  <!-- 6. ASSETS -->
+
+  <!-- Fish in Lake (1 fish) -->
+  <g transform="translate(200, 200) scale(0.8)">
+    <path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5" 
+          fill="#ff7043" stroke="#bf360c" stroke-width="2"/>
+  </g>
+
+  <!-- Deer (NW Pocket - Feature #4) -->
+  <g transform="translate(70, 70) scale(1.0)" filter="url(#dropShadow)">
+    <!-- Body -->
+    <ellipse cx="0" cy="0" rx="20" ry="12" fill="#d4a574" stroke="#8b6914" stroke-width="1.5"/>
+    <!-- Head -->
+    <ellipse cx="18" cy="-8" rx="8" ry="6" fill="#d4a574" stroke="#8b6914" stroke-width="1"/>
+    <!-- Antlers -->
+    <path d="M20 -14 L22 -22 M22 -22 L18 -20 M22 -22 L26 -20" fill="none" stroke="#5d4037" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M16 -14 L14 -22 M14 -22 L10 -20 M14 -22 L18 -20" fill="none" stroke="#5d4037" stroke-width="1.5" stroke-linecap="round"/>
+    <!-- Eye -->
+    <circle cx="22" cy="-8" r="1.5" fill="#3e2723"/>
+    <!-- Legs -->
+    <line x1="-10" y1="10" x2="-10" y2="22" stroke="#8b6914" stroke-width="3" stroke-linecap="round"/>
+    <line x1="0" y1="11" x2="0" y2="23" stroke="#8b6914" stroke-width="3" stroke-linecap="round"/>
+    <line x1="10" y1="11" x2="10" y2="23" stroke="#8b6914" stroke-width="3" stroke-linecap="round"/>
+    <!-- Tail -->
+    <ellipse cx="-20" cy="-2" rx="4" ry="3" fill="#f5f5dc"/>
+  </g>
+
+  <!-- Mammoth (SW Pocket - Feature #5) -->
+  <g transform="translate(70, 330) scale(1.2)" filter="url(#dropShadow)">
+    <!-- Body -->
+    <ellipse cx="0" cy="0" rx="24" ry="15" fill="#8d6e63" stroke="#5d4037" stroke-width="2"/>
+    <!-- Head -->
+    <ellipse cx="20" cy="-10" rx="10" ry="8" fill="#8d6e63" stroke="#5d4037" stroke-width="1.5"/>
+    <!-- Tusks -->
+    <path d="M15 -5 Q10 5 5 -15" fill="none" stroke="#f5f5dc" stroke-width="3" stroke-linecap="round"/>
+    <path d="M25 -5 Q30 5 35 -15" fill="none" stroke="#f5f5dc" stroke-width="3" stroke-linecap="round"/>
+    <!-- Trunk -->
+    <path d="M25 -15 Q30 -25 25 -35 Q20 -30 22 -20" fill="none" stroke="#6d4c41" stroke-width="4" stroke-linecap="round"/>
+    <!-- Eye -->
+    <circle cx="25" cy="-12" r="2" fill="#3e2723"/>
+    <!-- Legs -->
+    <line x1="-12" y1="12" x2="-12" y2="28" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>
+    <line x1="-4" y1="13" x2="-4" y2="29" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>
+    <line x1="4" y1="13" x2="4" y2="29" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>
+    <line x1="12" y1="12" x2="12" y2="28" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>
+    <!-- Tail -->
+    <ellipse cx="-24" cy="-3" rx="5" ry="4" fill="#f5f5dc"/>
+  </g>
+
+  <!-- 7. DEBUG LAYER -->
+  <g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" opacity="0.9">
+    <!-- North Edge (Grass-River-Grass) -->
+    <g transform="translate(0, 25)">
+      <text x="67" y="0" fill="black">N_L</text> <circle cx="67" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="200" y="0" fill="black">N_C</text> <circle cx="200" cy="-15" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/>
+      <text x="333" y="0" fill="black">N_R</text> <circle cx="333" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+    <!-- East Edge (Grass) -->
+    <g transform="translate(375, 0)">
+      <text x="0" y="70" fill="black">E_L</text> <circle cx="15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="0" y="203" fill="black">E_C</text> <circle cx="15" cy="200" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="0" y="336" fill="black">E_R</text> <circle cx="15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+    <!-- South Edge (Grass-River-Grass) -->
+    <g transform="translate(0, 380)">
+      <text x="333" y="0" fill="black">S_L</text> <circle cx="333" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="200" y="0" fill="black">S_C</text> <circle cx="200" cy="10" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/>
+      <text x="67" y="0" fill="black">S_R</text> <circle cx="67" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+    <!-- West Edge (Grass-River-Grass) -->
+    <g transform="translate(25, 0)">
+      <text x="0" y="336" fill="black">W_L</text> <circle cx="-15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="0" y="203" fill="black">W_C</text> <circle cx="-15" cy="200" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/>
+      <text x="0" y="70" fill="black">W_R</text> <circle cx="-15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- Tile ID & Border -->
+  <text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#000" opacity="0.5">REG_LAKE_NWS_MAMMOTH_DEER_01</text>
+  <rect width="400" height="400" fill="none" stroke="#333" stroke-width="4"/>
+</svg>

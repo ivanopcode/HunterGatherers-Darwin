@@ -1,0 +1,16 @@
+{
+  "images" : [
+    {
+      "filename" : "REG_LAKE_NESW_DEER2_01.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "properties" : {
+    "preserves-vector-representation" : true,
+    "template-rendering-intent" : "original"
+  }
+}

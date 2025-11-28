@@ -1,0 +1,118 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Grass Texture -->
+    <pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#e4d96f" />
+      <circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5" />
+      <circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5" />
+    </pattern>
+
+    <!-- Shadow Filter -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+      <feOffset dx="2" dy="2" result="offsetblur" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.5" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1. BASE LAYER: GRASSLAND (Dominant) -->
+  <rect width="400" height="400" fill="url(#grassPattern)" />
+
+  <!-- 2. WATER SYSTEM (Fill Layers) -->
+  
+  <!-- North Arm (Matches Lake Intersection at y=143.4) -->
+  <path d="M200 0 L200 150" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+  
+  <!-- West Arm (Matches Lake Intersection at x=143.4) -->
+  <path d="M0 200 L150 200" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+  
+  <!-- South Arm (Matches Lake Intersection at y=256.6) -->
+  <path d="M200 400 L200 250" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+  
+  <!-- Lake Center (Radius 60) -->
+  <circle cx="200" cy="200" r="60" fill="#4fa4d6" stroke="none" />
+
+  <!-- 3. BANKS (Stroke Only - High Precision) -->
+  <!-- Calculated Intersections for R=60, Width=40: (143.4, 180), (180, 143.4), etc. -->
+  
+  <!-- Northwest Corner Bank -->
+  <!-- Starts Top (180, 0) -> Down to Intersection (180, 143.4) -> Arc to (143.4, 180) -> Left to (0, 180) -->
+  <path d="M180 0 L180 143.4 A 60 60 0 0 0 143.4 180 L0 180" 
+        fill="none" stroke="#1e88e5" stroke-width="2" />
+
+  <!-- Southwest Corner Bank -->
+  <!-- Starts Left (0, 220) -> Right to Intersection (143.4, 220) -> Arc to (180, 256.6) -> Down to (180, 400) -->
+  <path d="M0 220 L143.4 220 A 60 60 0 0 0 180 256.6 L180 400" 
+        fill="none" stroke="#1e88e5" stroke-width="2" />
+
+  <!-- East Field Bank (Wraparound) -->
+  <!-- Starts Top (220, 0) -> Down to Intersection (220, 143.4) -> Large Arc around East to (220, 256.6) -> Down to (220, 400) -->
+  <path d="M220 0 L220 143.4 A 60 60 0 0 1 220 256.6 L220 400" 
+        fill="none" stroke="#1e88e5" stroke-width="2" />
+
+  <!-- 4. ASSETS -->
+
+  <!-- Fish (In Lake - Adjusted scale/pos) -->
+  <g transform="translate(220, 200) rotate(45) scale(0.8)">
+    <path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5" 
+          fill="#ff7043" stroke="#bf360c" stroke-width="2" />
+  </g>
+
+  <!-- Logboat (Special Feature) -->
+  <!-- Positioned on the North river arm, entering the lake -->
+  <g transform="translate(200, 100) rotate(90)" filter="url(#dropShadow)">
+      <!-- Hull -->
+      <path d="M-25 0 Q0 -10 25 0 Q0 10 -25 0 Z" fill="#5d4037" stroke="#3e2723" stroke-width="1" />
+      <!-- Interior (Hollowed out) -->
+      <path d="M-18 0 Q0 -6 18 0 Q0 6 -18 0 Z" fill="#8d6e63" />
+      <!-- Seat -->
+      <line x1="-5" y1="0" x2="5" y2="0" stroke="#3e2723" stroke-width="3" />
+      <!-- Paddle -->
+      <path d="M5 5 L15 15 M15 15 L18 18" stroke="#3e2723" stroke-width="1.5" />
+      <ellipse cx="20" cy="20" rx="3" ry="5" transform="rotate(-45 20 20)" fill="#8d6e63" stroke="#3e2723" />
+      <!-- Label -->
+      <text x="0" y="-15" font-family="Arial" font-size="8" text-anchor="middle" fill="#3e2723" transform="rotate(-90)">Logboat</text>
+  </g>
+
+  <!-- 5. DEBUG LAYER -->
+  <g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" opacity="0.9">
+      
+      <!-- NORTH EDGE (Grass - River - Grass) -->
+      <g transform="translate(0, 25)">
+          <text x="67" y="0" fill="black">N_L</text> <circle cx="67" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="200" y="0" fill="black">N_C</text> <circle cx="200" cy="-15" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+          <text x="333" y="0" fill="black">N_R</text> <circle cx="333" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+
+      <!-- EAST EDGE (Full Grass) -->
+      <g transform="translate(375, 0)">
+          <text x="0" y="70" fill="black">E_L</text> <circle cx="15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="0" y="203" fill="black">E_C</text> <circle cx="15" cy="200" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="0" y="336" fill="black">E_R</text> <circle cx="15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+
+      <!-- SOUTH EDGE (Grass - River - Grass) -->
+      <g transform="translate(0, 380)">
+          <text x="333" y="0" fill="black">S_L</text> <circle cx="333" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="200" y="0" fill="black">S_C</text> <circle cx="200" cy="10" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+          <text x="67" y="0" fill="black">S_R</text> <circle cx="67" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+
+      <!-- WEST EDGE (Grass - River - Grass) -->
+      <g transform="translate(25, 0)">
+          <text x="0" y="336" fill="black">W_L</text> <circle cx="-15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="0" y="203" fill="black">W_C</text> <circle cx="-15" cy="200" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+          <text x="0" y="70" fill="black">W_R</text> <circle cx="-15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+  </g>
+
+  <!-- Tile ID & Border -->
+  <text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#000" opacity="0.5">MEN_LAKE_NWS_LOGBOAT_01</text>
+  <rect width="400" height="400" fill="none" stroke="#333" stroke-width="4" />
+</svg>

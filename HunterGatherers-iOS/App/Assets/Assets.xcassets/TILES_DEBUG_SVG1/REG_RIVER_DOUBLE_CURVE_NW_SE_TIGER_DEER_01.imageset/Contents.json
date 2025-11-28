@@ -1,0 +1,16 @@
+{
+  "images" : [
+    {
+      "filename" : "REG_RIVER_DOUBLE_CURVE_NW_SE_TIGER_DEER_01.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "properties" : {
+    "preserves-vector-representation" : true,
+    "template-rendering-intent" : "original"
+  }
+}

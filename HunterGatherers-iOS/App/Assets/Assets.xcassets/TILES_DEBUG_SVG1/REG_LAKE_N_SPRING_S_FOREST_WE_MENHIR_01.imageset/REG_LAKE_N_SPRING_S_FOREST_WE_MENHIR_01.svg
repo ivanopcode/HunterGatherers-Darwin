@@ -1,0 +1,156 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Grass Texture -->
+<pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+<rect width="100" height="100" fill="#e4d96f" />
+<circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5" />
+<circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5" />
+</pattern>
+
+code
+Code
+
+download
+
+content_copy
+
+expand_less
+<!-- Forest Texture -->
+<pattern id="forestPattern" width="50" height="50" patternUnits="userSpaceOnUse">
+  <rect width="50" height="50" fill="#2e7d32" />
+  <circle cx="25" cy="25" r="15" fill="#1b5e20" opacity="0.3" />
+</pattern>
+
+<!-- Shadow Filter -->
+<filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+  <feOffset dx="2" dy="2" result="offsetblur" />
+  <feComponentTransfer>
+    <feFuncA type="linear" slope="0.5" />
+  </feComponentTransfer>
+  <feMerge>
+    <feMergeNode />
+    <feMergeNode in="SourceGraphic" />
+  </feMerge>
+</filter>
+</defs>
+<!-- 1. BASE LAYER: GRASSLAND (Dominant) -->
+<rect width="400" height="400" fill="url(#grassPattern)" />
+<!-- 2. WATER SYSTEM: RIVER ARMS (Fill Layers) -->
+<!-- North Arm (into lake) - Drawn deep into center -->
+<path d="M200 0 L200 200" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+<!-- South Spring Stem -->
+<!-- Extends from South Edge to the Spring Head center at (200, 320) -->
+<path d="M200 400 L200 320" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+<!-- South Spring Head -->
+<circle cx="200" cy="320" r="25" fill="#4fa4d6" stroke="none" />
+<!-- 3. FOREST (Connected W-E) -->
+<!-- Covers W and E edges.
+Top Boundary: Cups the bottom of the North Lake (intersects banks at 180,256.6 and 220,256.6).
+Bottom Boundary: Arches OVER the South Spring Head to allow grass pockets on S edge. -->
+<path d="M0 2
+L0 398
+Q 100 280 175 320
+A 25 25 0 0 1 225 320
+Q 300 280 400 398
+L400 2
+Q 300 180 220 256.6
+A 60 60 0 0 0 180 256.6
+Q 100 180 0 2
+Z"
+fill="url(#forestPattern)" stroke="#2c6e38" stroke-width="4" />
+
+<!-- Forest Detail -->
+<g fill="#1b5e20" opacity="0.4">
+<circle cx="60" cy="150" r="25" />
+<circle cx="50" cy="280" r="25" />
+<circle cx="340" cy="150" r="25" />
+<circle cx="350" cy="280" r="25" />
+<circle cx="200" cy="285" r="10" /> <!-- Narrow bridge area -->
+</g>
+<!-- 4. WATER SYSTEM: LAKE BODY (Fill Only) -->
+<!-- Drawn ON TOP of Forest to ensure perfect circle shape -->
+<circle cx="200" cy="200" r="60" fill="#4fa4d6" stroke="none" />
+<!-- 5. BANKS (Stroke Only) -->
+<!-- North Arm Banks -->
+<!-- NW Bank: Edge to Lake Intersection -->
+<path d="M180 0 L180 143.4 A 60 60 0 0 0 143.4 180"
+fill="none" stroke="#1e88e5" stroke-width="2" />
+
+<!-- NE Bank: Edge to Lake Intersection -->
+<path d="M220 0 L220 143.4 A 60 60 0 0 1 256.6 180"
+fill="none" stroke="#1e88e5" stroke-width="2" />
+
+<!-- South Spring Banks -->
+<!-- Connects from edge to pool, then meets the forest curve -->
+<!-- SW Bank -->
+<path d="M180 400 L180 320 A 25 25 0 0 1 185 305"
+fill="none" stroke="#1e88e5" stroke-width="2" />
+
+<!-- SE Bank -->
+<path d="M220 400 L220 320 A 25 25 0 0 0 215 305"
+fill="none" stroke="#1e88e5" stroke-width="2" />
+
+<!-- Lake Bottom Bank (Against Forest) -->
+<!-- Connects the NW/NE banks via the lake bottom rim -->
+<path d="M180 256.6 A 60 60 0 0 0 220 256.6"
+fill="none" stroke="#1e88e5" stroke-width="2" />
+
+<!-- 6. ASSETS -->
+<!-- Fish (2 in Lake) -->
+<g transform="translate(190, 190) rotate(-20) scale(0.8)">
+<path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5"
+fill="#ff7043" stroke="#bf360c" stroke-width="2" />
+</g>
+<g transform="translate(210, 210) rotate(160) scale(0.8)">
+<path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5"
+fill="#ff7043" stroke="#bf360c" stroke-width="2" />
+</g>
+<!-- Menhir (In East Forest Lobe) -->
+<g transform="translate(320, 200)" filter="url(#dropShadow)">
+<path d="M-20 40 L-15 0 L15 0 L20 40 Z" fill="#90a4ae" stroke="#37474f" stroke-width="3" />
+<path d="M-15 0 L0 -10 L15 0" fill="#cfd8dc" stroke="#37474f" stroke-width="2" />
+<path d="M-5 10 L5 10 M0 15 L0 30" stroke="#546e7a" stroke-width="2" opacity="0.7" />
+</g>
+<!-- 7. DEBUG LAYER -->
+<g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" opacity="0.9">
+code
+Code
+
+download
+
+content_copy
+
+expand_less
+<!-- NORTH EDGE (Grass - River - Grass) -->
+  <g transform="translate(0, 25)">
+      <text x="67" y="0" fill="black">N_L</text> <circle cx="67" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      <text x="200" y="0" fill="black">N_C</text> <circle cx="200" cy="-15" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+      <text x="333" y="0" fill="black">N_R</text> <circle cx="333" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/> 
+  </g>
+
+  <!-- EAST EDGE (Forest) -->
+  <g transform="translate(375, 0)">
+      <text x="0" y="70" fill="white">E_L</text> <circle cx="15" cy="67" r="4" fill="none" stroke="white" stroke-width="2"/> 
+      <text x="0" y="203" fill="white">E_C</text> <circle cx="15" cy="200" r="4" fill="none" stroke="white" stroke-width="2"/> 
+      <text x="0" y="336" fill="white">E_R</text> <circle cx="15" cy="333" r="4" fill="none" stroke="white" stroke-width="2"/> 
+  </g>
+
+  <!-- SOUTH EDGE (Grass - River - Grass) -->
+  <g transform="translate(0, 380)">
+      <text x="333" y="0" fill="black">S_L</text> <circle cx="333" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      <text x="200" y="0" fill="black">S_C</text> <circle cx="200" cy="10" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+      <text x="67" y="0" fill="black">S_R</text> <circle cx="67" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/> 
+  </g>
+
+  <!-- WEST EDGE (Forest) -->
+  <g transform="translate(25, 0)">
+      <text x="0" y="336" fill="white">W_L</text> <circle cx="-15" cy="333" r="4" fill="none" stroke="white" stroke-width="2"/> 
+      <text x="0" y="203" fill="white">W_C</text> <circle cx="-15" cy="200" r="4" fill="none" stroke="white" stroke-width="2"/> 
+      <text x="0" y="70" fill="white">W_R</text> <circle cx="-15" cy="67" r="4" fill="none" stroke="white" stroke-width="2"/> 
+  </g>
+</g>
+<!-- Tile ID & Border -->
+<text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#000" opacity="0.5">REG_LAKE_N_SPRING_S_FOREST_WE_MENHIR_01</text>
+<rect width="400" height="400" fill="none" stroke="#333" stroke-width="4" />
+</svg>

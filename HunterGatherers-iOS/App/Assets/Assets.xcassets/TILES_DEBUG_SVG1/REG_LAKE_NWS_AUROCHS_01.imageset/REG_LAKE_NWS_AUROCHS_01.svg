@@ -1,0 +1,115 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Grass Texture -->
+    <pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#e4d96f" />
+      <circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5" />
+      <circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5" />
+    </pattern>
+
+    <!-- Shadow Filter -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+      <feOffset dx="2" dy="2" result="offsetblur" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.5" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1. BASE LAYER: GRASSLAND (Dominant) -->
+  <rect width="400" height="400" fill="url(#grassPattern)" />
+
+  <!-- 2. RIVER ARMS (Draw first, extend INTO lake so lake covers seams) -->
+  
+  <!-- North Arm -->
+  <path d="M200 0 L200 200" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+  
+  <!-- West Arm -->
+  <path d="M0 200 L200 200" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+  
+  <!-- South Arm -->
+  <path d="M200 400 L200 200" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt" />
+
+  <!-- 3. LAKE (Draw on top to create clean circular pool) -->
+  <circle cx="200" cy="200" r="60" fill="#4fa4d6" />
+
+  <!-- 4. BANKS (Connected to Lake Shore) -->
+  <!-- Lake radius=60, river half-width=20 -->
+  <!-- Intersection points calculated: sqrt(60^2 - 20^2) = sqrt(3200) ≈ 56.57 -->
+  <!-- So banks meet lake at ~143.4 from center (200 - 56.57) or ~256.6 (200 + 56.57) -->
+  
+  <!-- Northwest quadrant bank (N_LEFT + W_RIGHT grass pocket) -->
+  <path d="M180 0 L180 143.4 A 60 60 0 0 0 143.4 180 L0 180" 
+        fill="none" stroke="#1e88e5" stroke-width="2" />
+  
+  <!-- Southwest quadrant bank (S_RIGHT + W_LEFT grass pocket) -->
+  <path d="M0 220 L143.4 220 A 60 60 0 0 0 180 256.6 L180 400" 
+        fill="none" stroke="#1e88e5" stroke-width="2" />
+  
+  <!-- East side bank (wraps around east side of lake) -->
+  <path d="M220 0 L220 143.4 A 60 60 0 0 1 220 256.6 L220 400" 
+        fill="none" stroke="#1e88e5" stroke-width="2" />
+
+  <!-- 5. ASSETS -->
+
+  <!-- Fish (In Lake - Feature #6) -->
+  <g transform="translate(200, 200) rotate(30) scale(0.8)">
+    <path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5" 
+          fill="#ff7043" stroke="#bf360c" stroke-width="2" />
+  </g>
+
+  <!-- Aurochs (Feature #3 - East Grassland) -->
+  <!-- Moved more toward center, away from edge -->
+  <g transform="translate(290, 200) scale(1.2)" filter="url(#dropShadow)">
+     <!-- Body -->
+     <path d="M10 20 Q20 5 40 5 Q60 5 70 20 L70 40 L60 40 L60 30 L50 30 L50 40 L20 40 L20 30 L10 30 Z" 
+           fill="#5d4037" stroke="#3e2723" stroke-width="1" />
+     <!-- Eye -->
+     <circle cx="15" cy="18" r="2" fill="black" />
+     <!-- Horns -->
+     <path d="M15 18 L8 8 M15 18 L22 8" stroke="#efebe9" stroke-width="2.5" stroke-linecap="round" />
+     <!-- Label -->
+     <text x="40" y="55" font-family="Arial" font-size="8" text-anchor="middle" fill="#3e2723">Aurochs</text>
+  </g>
+
+  <!-- 6. DEBUG LAYER -->
+  <g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" opacity="0.9">
+      
+      <!-- NORTH EDGE (Grass - River - Grass) -->
+      <g transform="translate(0, 25)">
+          <text x="67" y="0" fill="black">N_L</text> <circle cx="67" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="200" y="0" fill="black">N_C</text> <circle cx="200" cy="-15" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+          <text x="333" y="0" fill="black">N_R</text> <circle cx="333" cy="-15" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+
+      <!-- EAST EDGE (Full Grass) -->
+      <g transform="translate(375, 0)">
+          <text x="0" y="70" fill="black">E_L</text> <circle cx="15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="0" y="203" fill="black">E_C</text> <circle cx="15" cy="200" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="0" y="336" fill="black">E_R</text> <circle cx="15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+
+      <!-- SOUTH EDGE (Grass - River - Grass) -->
+      <g transform="translate(0, 380)">
+          <text x="333" y="0" fill="black">S_L</text> <circle cx="333" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="200" y="0" fill="black">S_C</text> <circle cx="200" cy="10" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+          <text x="67" y="0" fill="black">S_R</text> <circle cx="67" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+
+      <!-- WEST EDGE (Grass - River - Grass) -->
+      <g transform="translate(25, 0)">
+          <text x="0" y="336" fill="black">W_L</text> <circle cx="-15" cy="333" r="4" fill="none" stroke="black" stroke-width="2"/> 
+          <text x="0" y="203" fill="black">W_C</text> <circle cx="-15" cy="200" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/> 
+          <text x="0" y="70" fill="black">W_R</text> <circle cx="-15" cy="67" r="4" fill="none" stroke="black" stroke-width="2"/> 
+      </g>
+  </g>
+
+  <!-- Tile ID & Border -->
+  <text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#000" opacity="0.5">REG_LAKE_NWS_AUROCHS_01</text>
+  <rect width="400" height="400" fill="none" stroke="#333" stroke-width="4" />
+</svg>

@@ -1,0 +1,125 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Grass Texture -->
+    <pattern id="grassPattern" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#e4d96f"/>
+      <circle cx="20" cy="20" r="2" fill="#afb42b" opacity="0.5"/>
+      <circle cx="70" cy="80" r="3" fill="#afb42b" opacity="0.5"/>
+    </pattern>
+    
+    <!-- Forest Texture -->
+    <pattern id="forestPattern" width="50" height="50" patternUnits="userSpaceOnUse">
+      <rect width="50" height="50" fill="#2e7d32"/>
+      <circle cx="25" cy="25" r="15" fill="#1b5e20" opacity="0.3"/>
+    </pattern>
+
+    <!-- Shadow Filter -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dx="2" dy="2" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.5"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1. BASE LAYER: FOREST (dominant - covers N, E, W full edges) -->
+  <rect width="400" height="400" fill="url(#forestPattern)"/>
+
+  <!-- 2. GRASSLAND POCKETS (curve up toward lake, pinched at corners) -->
+  <!-- SW pocket (S_RIGHT) - curves up toward lake west side -->
+  <path d="M2 400 L180 400 L180 256.6 Q 100 280 2 400 Z" fill="url(#grassPattern)"/>
+  <!-- SE pocket (S_LEFT) - curves up toward lake east side -->
+  <path d="M398 400 L220 400 L220 256.6 Q 300 280 398 400 Z" fill="url(#grassPattern)"/>
+
+  <!-- Forest border along grass edges -->
+  <path d="M2 400 Q 100 280 180 256.6" fill="none" stroke="#2c6e38" stroke-width="4"/>
+  <path d="M398 400 Q 300 280 220 256.6" fill="none" stroke="#2c6e38" stroke-width="4"/>
+
+  <!-- Forest Detail -->
+  <g fill="#1b5e20" opacity="0.4">
+    <circle cx="60" cy="60" r="25"/>
+    <circle cx="200" cy="50" r="30"/>
+    <circle cx="340" cy="60" r="25"/>
+    <circle cx="50" cy="200" r="25"/>
+    <circle cx="350" cy="200" r="25"/>
+    <circle cx="60" cy="320" r="20"/>
+    <circle cx="340" cy="320" r="20"/>
+  </g>
+
+  <!-- 3. RIVER ARM (extends to lake center) -->
+  <path d="M200 400 L200 200" fill="none" stroke="#4fa4d6" stroke-width="40" stroke-linecap="butt"/>
+
+  <!-- 4. LAKE (drawn on top to cover seam) -->
+  <circle cx="200" cy="200" r="60" fill="#4fa4d6"/>
+
+  <!-- 5. BANKS -->
+  <!-- Lake radius=60, river half-width=20 -->
+  <!-- Intersection: sqrt(60²-20²) ≈ 56.57 → 256.6 from center for S arm -->
+  
+  <!-- S arm left bank → arcs to forest touch point (west side) -->
+  <path d="M180 400 L180 256.6 A 60 60 0 0 0 140 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- S arm right bank → arcs to forest touch point (east side) -->
+  <path d="M220 400 L220 256.6 A 60 60 0 0 1 260 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+  
+  <!-- Lake shore inside forest (top arc connecting W to E touch points via N) -->
+  <path d="M140 200 A 60 60 0 1 1 260 200" fill="none" stroke="#1e88e5" stroke-width="2"/>
+
+  <!-- 6. ASSETS -->
+
+  <!-- Fish in Lake (1 fish) -->
+  <g transform="translate(200, 190) rotate(-10) scale(0.75)">
+    <path d="M-15 0 Q0 -10 15 0 Q0 10 -15 0 M15 0 L20 -5 M15 0 L20 5" 
+          fill="#ff7043" stroke="#bf360c" stroke-width="2"/>
+  </g>
+
+  <!-- Menhir in Forest (north area) -->
+  <g transform="translate(200, 80)" filter="url(#dropShadow)">
+    <!-- Standing stone -->
+    <path d="M-12 40 L-15 0 Q-10 -25 0 -35 Q10 -25 15 0 L12 40 Z" 
+          fill="#7a8b7a" stroke="#5a6b5a" stroke-width="2"/>
+    <!-- Surface details -->
+    <path d="M-8 30 L-6 10 M2 25 L4 5 M8 35 L6 15" 
+          fill="none" stroke="#6a7b6a" stroke-width="1" opacity="0.5"/>
+    <!-- Lichen patches -->
+    <circle cx="-5" cy="5" r="3" fill="#9a9b72" opacity="0.6"/>
+    <circle cx="6" cy="20" r="2.5" fill="#8a8b62" opacity="0.5"/>
+  </g>
+
+  <!-- 7. DEBUG LAYER -->
+  <g font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" opacity="0.9">
+    <!-- North Edge (Forest) -->
+    <g transform="translate(0, 25)">
+      <text x="67" y="0" fill="white">N_L</text> <circle cx="67" cy="-15" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="200" y="0" fill="white">N_C</text> <circle cx="200" cy="-15" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="333" y="0" fill="white">N_R</text> <circle cx="333" cy="-15" r="4" fill="none" stroke="white" stroke-width="2"/>
+    </g>
+    <!-- East Edge (Forest) -->
+    <g transform="translate(375, 0)">
+      <text x="0" y="70" fill="white">E_L</text> <circle cx="15" cy="67" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="0" y="203" fill="white">E_C</text> <circle cx="15" cy="200" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="0" y="336" fill="white">E_R</text> <circle cx="15" cy="333" r="4" fill="none" stroke="white" stroke-width="2"/>
+    </g>
+    <!-- South Edge (Grass-River-Grass) -->
+    <g transform="translate(0, 380)">
+      <text x="333" y="0" fill="black">S_L</text> <circle cx="333" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/>
+      <text x="200" y="0" fill="black">S_C</text> <circle cx="200" cy="10" r="4" fill="#4fa4d6" stroke="black" stroke-width="2"/>
+      <text x="67" y="0" fill="black">S_R</text> <circle cx="67" cy="10" r="4" fill="none" stroke="black" stroke-width="2"/>
+    </g>
+    <!-- West Edge (Forest) -->
+    <g transform="translate(25, 0)">
+      <text x="0" y="336" fill="white">W_L</text> <circle cx="-15" cy="333" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="0" y="203" fill="white">W_C</text> <circle cx="-15" cy="200" r="4" fill="none" stroke="white" stroke-width="2"/>
+      <text x="0" y="70" fill="white">W_R</text> <circle cx="-15" cy="67" r="4" fill="none" stroke="white" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- Tile ID & Border -->
+  <text x="395" y="395" font-family="Arial" font-size="8" text-anchor="end" fill="#000" opacity="0.5">REG_LAKE_S_FOREST_NEW_MENHIR_01</text>
+  <rect width="400" height="400" fill="none" stroke="#333" stroke-width="4"/>
+</svg>
