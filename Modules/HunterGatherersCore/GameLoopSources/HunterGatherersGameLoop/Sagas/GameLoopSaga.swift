@@ -20,6 +20,8 @@ public actor GameLoopSaga: Relux.Saga {
     private var menhirBonusPending: Bool = false
     private var totalRegularCount: Int = 0
     private var totalMenhirCount: Int = 0
+    private var placedRegularCount: Int = 0
+    private var shouldFinalizeAfterMeeple: Bool = false
 
     private let placementValidator: PlacementValidator
     private let topologyManager: TopologyManager
@@ -94,6 +96,8 @@ public actor GameLoopSaga: Relux.Saga {
         lastPlacedTile = nil
         isBonusTurn = false
         menhirBonusPending = false
+        placedRegularCount = 0
+        shouldFinalizeAfterMeeple = false
         let deduplicated = deduplicateDefinitions(setup.tileDefinitions)
         definitions = deduplicated.lookup
         deck = setup.decks
@@ -253,6 +257,16 @@ public actor GameLoopSaga: Relux.Saga {
             .filter { $0.openConnectors == 0 && !scoredFeatures.contains($0.id) }
             .map(\.id)
         lastPlacedTile = boardTile
+        if definition.deck == .regular {
+            placedRegularCount += 1
+            if placedRegularCount >= totalRegularCount {
+                // Last regular tile has been placed; finish after meeple/scoring for this turn.
+                shouldFinalizeAfterMeeple = true
+                // Cancel any pending menhir bonus turn because the game should end.
+                menhirBonusPending = false
+                isBonusTurn = false
+            }
+        }
         await resolveImmediateActions(tile: boardTile, topology: topologySnapshot)
         await prepareMeeplePhase(tile: boardTile, topology: topologySnapshot)
     }
@@ -395,7 +409,12 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPhase(.scoring)
         }
         await scorePendingFeatures()
-        await advanceTurn()
+        if shouldFinalizeAfterMeeple {
+            shouldFinalizeAfterMeeple = false
+            await startFinalScoring()
+        } else {
+            await advanceTurn()
+        }
     }
 
     private func scorePendingFeatures() async {
