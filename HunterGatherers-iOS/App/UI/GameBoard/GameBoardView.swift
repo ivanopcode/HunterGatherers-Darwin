@@ -21,16 +21,18 @@ extension UI.GameBoard {
                 ZStack(alignment: .topLeading) {
                     Canvas { context, size in
                         let origin = boardOrigin(for: size)
-                        for (coordinate, tile) in orderedTiles {
-                            let center = point(for: coordinate, in: size, origin: origin)
-                            draw(tile: tile, at: center, in: &context, tileSize: tileSize * zoom)
-                            drawDebugFeatureInfo(
-                                for: coordinate,
-                                origin: origin,
-                                canvasSize: size,
-                                in: &context,
-                                tileSize: tileSize * zoom
-                            )
+                        context.drawLayer { layer in
+                            for (coordinate, tile) in orderedTiles {
+                                let center = point(for: coordinate, in: size, origin: origin)
+                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
+                                drawDebugFeatureInfo(
+                                    for: coordinate,
+                                    origin: origin,
+                                    canvasSize: size,
+                                    in: &layer,
+                                    tileSize: tileSize * zoom
+                                )
+                            }
                         }
                     }
                     .background(Color.black.opacity(0.95))
@@ -365,8 +367,10 @@ extension UI.GameBoard {
                         instance: TileInstance(definitionID: definition.id, coordinate: .init(x: 0, y: 0), rotation: draftRotation),
                         definition: definition
                     )
-                    var mutableContext = context
-                    draw(tile: boardTile, at: center, in: &mutableContext, tileSize: min(geo.size.width, geo.size.height))
+                    context.drawLayer { layer in
+                        var mutableLayer = layer
+                        draw(tile: boardTile, at: center, in: &mutableLayer, tileSize: min(geo.size.width, geo.size.height))
+                    }
                 }
             }
             .frame(width: previewSize, height: previewSize)
@@ -382,20 +386,21 @@ extension UI.GameBoard {
                     instance: TileInstance(definitionID: tile.id, coordinate: coordinate, rotation: draftRotation),
                     definition: tile
                 )
-                
-                var drawingContext = context
-                draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: ghostSize)
-                
-                let rect = CGRect(
-                    x: center.x - (ghostSize / 2),
-                    y: center.y - (ghostSize / 2),
-                    width: ghostSize,
-                    height: ghostSize
-                )
-                let overlayColor: Color = placementIsValid ? .white.opacity(0.2) : .red.opacity(0.35)
-                drawingContext.fill(Path(rect), with: .color(overlayColor))
-                let borderColor: Color = placementIsValid ? .green : .red
-                drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3 * scale)
+                context.drawLayer { layer in
+                    var drawingContext = layer
+                    draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: ghostSize)
+                    
+                    let rect = CGRect(
+                        x: center.x - (ghostSize / 2),
+                        y: center.y - (ghostSize / 2),
+                        width: ghostSize,
+                        height: ghostSize
+                    )
+                    let overlayColor: Color = placementIsValid ? .white.opacity(0.2) : .red.opacity(0.35)
+                    drawingContext.fill(Path(rect), with: .color(overlayColor))
+                    let borderColor: Color = placementIsValid ? .green : .red
+                    drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3 * scale)
+                }
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
             .allowsHitTesting(false)
