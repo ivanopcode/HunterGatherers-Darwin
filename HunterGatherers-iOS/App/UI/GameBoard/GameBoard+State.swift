@@ -49,6 +49,10 @@ extension UI.GameBoard {
             switch action as? GameAction {
             case let .setPhase(newPhase):
                 phase = newPhase
+                if newPhase != .meepleAction {
+                    meepleHighlights = .empty
+                    meepleOptions = nil
+                }
             case let .setDeckState(state):
                 deckState = state
             case let .setCurrentTile(tile):

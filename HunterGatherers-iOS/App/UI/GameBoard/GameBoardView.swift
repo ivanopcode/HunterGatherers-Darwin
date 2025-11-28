@@ -335,6 +335,7 @@ extension UI.GameBoard {
         }
         
         private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
+            guard state.phase == .meepleAction else { return }
             guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else {
                 return
             }
