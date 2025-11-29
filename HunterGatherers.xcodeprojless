@@ -1,457 +1,442 @@
 {
-  "configFiles" : {
-
+  "configFiles": {},
+  "configs": {
+    "Debug": "debug",
+    "Release": "release"
   },
-  "configs" : {
-    "Debug" : "debug",
-    "Release" : "release"
-  },
-  "name" : "HunterGatherers",
-  "options" : {
-    "createIntermediateGroups" : true,
-    "defaultConfig" : "Debug",
-    "groupOrdering" : [
+  "name": "HunterGatherers",
+  "options": {
+    "createIntermediateGroups": true,
+    "defaultConfig": "Debug",
+    "groupOrdering": [
       {
-        "order" : [
+        "order": [
           "HunterGatherers"
         ]
       }
     ],
-    "groupSortPosition" : "top",
-    "indentWidth" : 4,
-    "tabWidth" : 4,
-    "xcodeVersion" : "16.0"
+    "groupSortPosition": "top",
+    "indentWidth": 4,
+    "tabWidth": 4,
+    "xcodeVersion": "16.0"
   },
-  "packages" : {
-    "local-darwin-foundationplus" : {
-      "path" : ".packages\/darwin-foundationplus\/"
+  "packages": {
+    "local-darwin-foundationplus": {
+      "path": ".packages/darwin-foundationplus/"
     },
-    "local-darwin-keychainaccess" : {
-      "path" : ".packages\/darwin-keychainaccess\/"
+    "local-darwin-keychainaccess": {
+      "path": ".packages/darwin-keychainaccess/"
     },
-    "local-darwin-logger" : {
-      "path" : ".packages\/darwin-logger\/"
+    "local-darwin-logger": {
+      "path": ".packages/darwin-logger/"
     },
-    "local-darwin-relux" : {
-      "path" : ".packages\/darwin-relux\/"
+    "local-darwin-relux": {
+      "path": ".packages/darwin-relux/"
     },
-    "local-hapticshelper-ios" : {
-      "path" : ".packages\/hapticshelper-ios\/"
+    "local-hapticshelper-ios": {
+      "path": ".packages/hapticshelper-ios/"
     },
-    "local-swift-algorithms" : {
-      "path" : ".packages\/swift-algorithms\/"
+    "local-huntergatherers-core": {
+      "path": "Modules/HunterGatherersCore"
     },
-    "local-swift-argument-parser" : {
-      "path" : ".packages\/swift-argument-parser\/"
+    "local-swift-algorithms": {
+      "path": ".packages/swift-algorithms/"
     },
-    "local-swift-async-algorithms" : {
-      "path" : ".packages\/swift-async-algorithms\/"
+    "local-swift-argument-parser": {
+      "path": ".packages/swift-argument-parser/"
     },
-    "local-swift-collections" : {
-      "path" : ".packages\/swift-collections\/"
+    "local-swift-async-algorithms": {
+      "path": ".packages/swift-async-algorithms/"
     },
-    "local-swift-docc-plugin" : {
-      "path" : ".packages\/swift-docc-plugin\/"
+    "local-swift-collections": {
+      "path": ".packages/swift-collections/"
     },
-    "local-swift-docc-symbolkit" : {
-      "path" : ".packages\/swift-docc-symbolkit\/"
+    "local-swift-docc-plugin": {
+      "path": ".packages/swift-docc-plugin/"
     },
-    "local-swift-ioc" : {
-      "path" : ".packages\/swift-ioc\/"
+    "local-swift-docc-symbolkit": {
+      "path": ".packages/swift-docc-symbolkit/"
     },
-    "local-swift-numerics" : {
-      "path" : ".packages\/swift-numerics\/"
+    "local-swift-ioc": {
+      "path": ".packages/swift-ioc/"
     },
-    "local-swift-stdlibplus" : {
-      "path" : ".packages\/swift-stdlibplus\/"
+    "local-swift-numerics": {
+      "path": ".packages/swift-numerics/"
     },
-    "local-swiftui-relux" : {
-      "path" : ".packages\/swiftui-relux\/"
+    "local-swift-stdlibplus": {
+      "path": ".packages/swift-stdlibplus/"
     },
-    "local-swiftui-reluxrouter" : {
-      "path" : ".packages\/swiftui-reluxrouter\/"
+    "local-swiftui-relux": {
+      "path": ".packages/swiftui-relux/"
     },
-    "local-huntergatherers-core" : {
-      "path" : "Modules/HunterGatherersCore"
+    "local-swiftui-reluxrouter": {
+      "path": ".packages/swiftui-reluxrouter/"
     },
-    "remote-darwin-logger" : {
-      "url" : "git@github.com:ivalx1s\/darwin-logger.git",
-      "version" : "1.1.0"
+    "remote-darwin-foundationplus": {
+      "url": "git@github.com:ivalx1s/darwin-foundationplus.git",
+      "version": "3.0.5"
     },
-    "remote-hapticshelper-ios" : {
-      "url" : "git@github.com:ivalx1s\/hapticshelper-ios.git",
-      "version" : "0.1.0"
+    "remote-darwin-logger": {
+      "url": "git@github.com:ivalx1s/darwin-logger.git",
+      "version": "1.1.0"
     },
-    "remote-swift-algorithms" : {
-      "url" : "git@github.com:apple\/swift-algorithms.git",
-      "version" : "1.2.0"
+    "remote-hapticshelper-ios": {
+      "url": "git@github.com:ivalx1s/hapticshelper-ios.git",
+      "version": "0.1.0"
     },
-    "remote-swift-async-algorithms" : {
-      "url" : "git@github.com:apple\/swift-async-algorithms.git",
-      "version" : "1.0.4"
+    "remote-swift-algorithms": {
+      "url": "git@github.com:apple/swift-algorithms.git",
+      "version": "1.2.0"
     },
-    "remote-swift-ioc" : {
-      "url" : "git@github.com:ivalx1s\/swift-ioc.git",
-      "version" : "1.0.1"
+    "remote-swift-async-algorithms": {
+      "url": "git@github.com:apple/swift-async-algorithms.git",
+      "version": "1.0.4"
     },
-    "remote-swiftui-relux" : {
-      "url" : "git@github.com:ivalx1s\/swiftui-relux.git",
-      "version" : "6.3.0"
+    "remote-swift-ioc": {
+      "url": "git@github.com:ivalx1s/swift-ioc.git",
+      "version": "1.0.1"
     },
-        "remote-darwin-foundationplus": {
-            "url": "git@github.com:ivalx1s/darwin-foundationplus.git",
-            "version": "3.0.5"
-        }
+    "remote-swiftui-relux": {
+      "url": "git@github.com:ivalx1s/swiftui-relux.git",
+      "version": "6.3.0"
+    }
   },
-  "schemes" : {
-    "app-ios" : {
-      "analyze" : {
-        "config" : "Debug"
+  "schemes": {
+    "app-ios": {
+      "analyze": {
+        "config": "Debug"
       },
-      "archive" : {
-        "config" : "Release",
-        "customArchiveName" : "HunterGatherers-iOS",
-        "postActions" : [
+      "archive": {
+        "config": "Release",
+        "customArchiveName": "HunterGatherers-iOS",
+        "postActions": [
           {
-            "name" : "export_ipa",
-            "script" : "# Do all of the work in a subdirectory of \/tmp, and use a\n# unique ID so that there's no collision with previous builds.\n\n#EXPORT_UUID=`uuidgen`\n#EXPORT_PATH=\"\/tmp\/$PRODUCT_NAME-$EXPORT_UUID\/\"\n\n#mkdir -p \"$EXPORT_PATH\"\n\n# Xcode doesn't show run script errors in build log.\n#exec > \"$EXPORT_PATH\/Xcode run script.log\" 2>&1\n\n# Use osascript(1) to present notification banners; otherwise\n# there's no progress indication until the script finishes.\n#\/usr\/bin\/osascript -e 'display notification \"...\" with title \"Exporting application archive…\"'\n\n# Ask xcodebuild(1) to export the app. Use the export options\n# from a previous manual export that used a Developer ID.\n#\/usr\/bin\/xcodebuild -exportArchive -archivePath \"$ARCHIVE_PATH\" -exportOptionsPlist \"$SRCROOT\/exportOptionsDev.plist\" -exportPath \"$EXPORT_PATH\"\n\n# Open the folder that was created, which also signals completion.\n#open \"$EXPORT_PATH\"",
-            "settingsTarget" : "app-ios"
+            "name": "export_ipa",
+            "script": "# Do all of the work in a subdirectory of /tmp, and use a\n# unique ID so that there's no collision with previous builds.\n\n#EXPORT_UUID=`uuidgen`\n#EXPORT_PATH=\"/tmp/$PRODUCT_NAME-$EXPORT_UUID/\"\n\n#mkdir -p \"$EXPORT_PATH\"\n\n# Xcode doesn't show run script errors in build log.\n#exec > \"$EXPORT_PATH/Xcode run script.log\" 2>&1\n\n# Use osascript(1) to present notification banners; otherwise\n# there's no progress indication until the script finishes.\n#/usr/bin/osascript -e 'display notification \"...\" with title \"Exporting application archive\u2026\"'\n\n# Ask xcodebuild(1) to export the app. Use the export options\n# from a previous manual export that used a Developer ID.\n#/usr/bin/xcodebuild -exportArchive -archivePath \"$ARCHIVE_PATH\" -exportOptionsPlist \"$SRCROOT/exportOptionsDev.plist\" -exportPath \"$EXPORT_PATH\"\n\n# Open the folder that was created, which also signals completion.\n#open \"$EXPORT_PATH\"",
+            "settingsTarget": "app-ios"
           }
         ],
-        "revealArchiveInOrganizer" : true
+        "revealArchiveInOrganizer": true
       },
-      "build" : {
-        "targets" : {
-          "app-ios" : "all"
+      "build": {
+        "targets": {
+          "app-ios": "all"
         }
       },
-      "management" : {
-        "isShown" : true,
-        "orderHint" : 1,
-        "shared" : true
+      "management": {
+        "isShown": true,
+        "orderHint": 1,
+        "shared": true
       },
-      "profile" : {
-        "config" : "Release"
+      "profile": {
+        "config": "Release"
       },
-      "run" : {
-        "commandLineArguments" : {
-          "-com.apple.CoreData.CloudKitDebug 0" : false,
-          "-com.apple.CoreData.Logging.stderr 0" : false,
-          "-OUTPUT_GRAPHQL_CURL_REQUEST" : true
+      "run": {
+        "commandLineArguments": {
+          "-OUTPUT_GRAPHQL_CURL_REQUEST": true,
+          "-com.apple.CoreData.CloudKitDebug 0": false,
+          "-com.apple.CoreData.Logging.stderr 0": false
         },
-        "config" : "Debug",
-        "debugEnabled" : true,
-        "disableMainThreadChecker" : false,
-        "disableThreadPerformanceChecker" : true
+        "config": "Debug",
+        "debugEnabled": true,
+        "disableMainThreadChecker": false,
+        "disableThreadPerformanceChecker": true
       },
-      "test" : {
-        "commandLineArguments" : {
-
-        },
-        "config" : "Debug",
-        "gatherCoverageData" : true,
-        "targets" : [
+      "test": {
+        "commandLineArguments": {},
+        "config": "Debug",
+        "gatherCoverageData": true,
+        "targets": [
           {
-            "package" : "local-huntergatherers-core/HunterGatherersCoreTests"
+            "package": "local-huntergatherers-core/HunterGatherersCoreTests"
           },
           {
-            "package" : "local-huntergatherers-core/HunterGatherersGameLoopTests"
+            "package": "local-huntergatherers-core/HunterGatherersGameLoopTests"
           }
         ],
-        "testPlans" : [
+        "testPlans": [
           {
-            "defaultPlan" : true,
-            "path" : "Modules/HunterGatherersCore/HunterGatherersCoreTests.xctestplan"
+            "defaultPlan": true,
+            "path": "Modules/HunterGatherersCore/HunterGatherersCoreTests.xctestplan"
           }
         ]
       }
     },
-    "app-ios-share-extension" : {
-      "analyze" : {
-        "config" : "Release"
+    "app-ios-share-extension": {
+      "analyze": {
+        "config": "Release"
       },
-      "archive" : {
-        "config" : "Release",
-        "revealArchiveInOrganizer" : true
+      "archive": {
+        "config": "Release",
+        "revealArchiveInOrganizer": true
       },
-      "build" : {
-        "targets" : {
-          "app-ios" : "all",
-          "app-ios-share-extension" : "all"
+      "build": {
+        "targets": {
+          "app-ios": "all",
+          "app-ios-share-extension": "all"
         }
       },
-      "profile" : {
-        "config" : "Release"
+      "profile": {
+        "config": "Release"
       },
-      "run" : {
-        "commandLineArguments" : {
-          "-com.apple.CoreData.CloudKitDebug 0" : true,
-          "-com.apple.CoreData.Logging.stderr 0" : true
+      "run": {
+        "commandLineArguments": {
+          "-com.apple.CoreData.CloudKitDebug 0": true,
+          "-com.apple.CoreData.Logging.stderr 0": true
         },
-        "config" : "Debug",
-        "disableMainThreadChecker" : false,
-        "disableThreadPerformanceChecker" : true
+        "config": "Debug",
+        "disableMainThreadChecker": false,
+        "disableThreadPerformanceChecker": true
       },
-      "test" : {
-        "config" : "Release",
-        "gatherCoverageData" : true,
-        "targets" : [
-
-        ]
+      "test": {
+        "config": "Release",
+        "gatherCoverageData": true,
+        "targets": []
       }
     },
-    "app-ios-widgets" : {
-      "analyze" : {
-        "config" : "Release"
+    "app-ios-widgets": {
+      "analyze": {
+        "config": "Release"
       },
-      "archive" : {
-        "config" : "Release",
-        "revealArchiveInOrganizer" : true
+      "archive": {
+        "config": "Release",
+        "revealArchiveInOrganizer": true
       },
-      "build" : {
-        "targets" : {
-          "app-ios" : "all",
-          "app-ios-notification-service" : "all"
+      "build": {
+        "targets": {
+          "app-ios": "all",
+          "app-ios-notification-service": "all"
         }
       },
-      "profile" : {
-        "config" : "Release"
+      "profile": {
+        "config": "Release"
       },
-      "run" : {
-        "commandLineArguments" : {
-          "-com.apple.CoreData.CloudKitDebug 0" : true,
-          "-com.apple.CoreData.Logging.stderr 0" : true
+      "run": {
+        "commandLineArguments": {
+          "-com.apple.CoreData.CloudKitDebug 0": true,
+          "-com.apple.CoreData.Logging.stderr 0": true
         },
-        "config" : "Debug",
-        "disableMainThreadChecker" : false,
-        "disableThreadPerformanceChecker" : true
+        "config": "Debug",
+        "disableMainThreadChecker": false,
+        "disableThreadPerformanceChecker": true
       },
-      "test" : {
-        "config" : "Release",
-        "gatherCoverageData" : true,
-        "targets" : [
-
-        ]
+      "test": {
+        "config": "Release",
+        "gatherCoverageData": true,
+        "targets": []
       }
     },
-    "appex-notification-service" : {
-      "analyze" : {
-        "config" : "Release"
+    "appex-notification-service": {
+      "analyze": {
+        "config": "Release"
       },
-      "archive" : {
-        "config" : "Release",
-        "revealArchiveInOrganizer" : true
+      "archive": {
+        "config": "Release",
+        "revealArchiveInOrganizer": true
       },
-      "build" : {
-        "targets" : {
-          "app-ios" : "all",
-          "app-ios-notification-service" : "all"
+      "build": {
+        "targets": {
+          "app-ios": "all",
+          "app-ios-notification-service": "all"
         }
       },
-      "profile" : {
-        "config" : "Release"
+      "profile": {
+        "config": "Release"
       },
-      "run" : {
-        "commandLineArguments" : {
-          "-com.apple.CoreData.CloudKitDebug 0" : true,
-          "-com.apple.CoreData.Logging.stderr 0" : true
+      "run": {
+        "commandLineArguments": {
+          "-com.apple.CoreData.CloudKitDebug 0": true,
+          "-com.apple.CoreData.Logging.stderr 0": true
         },
-        "config" : "Debug",
-        "disableMainThreadChecker" : false,
-        "disableThreadPerformanceChecker" : true
+        "config": "Debug",
+        "disableMainThreadChecker": false,
+        "disableThreadPerformanceChecker": true
       },
-      "test" : {
-        "config" : "Release",
-        "gatherCoverageData" : true,
-        "targets" : [
-
-        ]
+      "test": {
+        "config": "Release",
+        "gatherCoverageData": true,
+        "targets": []
       }
     }
   },
-  "settingGroups" : {
-    "baseSettings" : {
-      "SKIP_INSTALL" : "NO"
+  "settingGroups": {
+    "baseSettings": {
+      "SKIP_INSTALL": "NO"
     },
-    "compilerSettings" : {
-      "configs" : {
-        "debug" : {
-          "groups" : [
+    "compilerSettings": {
+      "configs": {
+        "debug": {
+          "groups": [
             "compilerSettingsDebug",
             "swiftSix"
           ]
         },
-        "release" : {
-          "groups" : [
+        "release": {
+          "groups": [
             "compilerSettingsRelease",
             "swiftSix"
           ]
         }
       }
     },
-    "compilerSettingsDebug" : {
-      "ASSETCATALOG_COMPILER_APPICON_NAME" : "AppIcon",
-      "ENABLE_BITCODE" : "NO",
-      "GCC_OPTIMIZATION_LEVEL" : "0",
-      "OTHER_SWIFT_FLAGS" : "",
-      "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : "$(inherited) Debug",
-      "SWIFT_COMPILATION_MODE" : "incremental",
-      "SWIFT_OPTIMIZATION_LEVEL" : "-Onone"
+    "compilerSettingsDebug": {
+      "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+      "ENABLE_BITCODE": "NO",
+      "GCC_OPTIMIZATION_LEVEL": "0",
+      "OTHER_SWIFT_FLAGS": "",
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) Debug",
+      "SWIFT_COMPILATION_MODE": "incremental",
+      "SWIFT_OPTIMIZATION_LEVEL": "-Onone"
     },
-    "compilerSettingsRelease" : {
-      "ASSETCATALOG_COMPILER_APPICON_NAME" : "AppIcon",
-      "GCC_OPTIMIZATION_LEVEL" : "Os",
-      "OTHER_SWIFT_FLAGS" : "",
-      "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : "",
-      "SWIFT_COMPILATION_MODE" : "wholemodule",
-      "SWIFT_OPTIMIZATION_LEVEL" : "-Osize"
+    "compilerSettingsRelease": {
+      "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+      "GCC_OPTIMIZATION_LEVEL": "Os",
+      "OTHER_SWIFT_FLAGS": "",
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "",
+      "SWIFT_COMPILATION_MODE": "wholemodule",
+      "SWIFT_OPTIMIZATION_LEVEL": "-Osize"
     },
-    "cxxSettings" : {
-      "CLANG_CXX_LANGUAGE_STANDARD" : "c++17"
+    "cxxSettings": {
+      "CLANG_CXX_LANGUAGE_STANDARD": "c++17"
     },
-    "linkerSettings" : {
-      "OTHER_LDFLAGS" : "-lstdc++ -ObjC"
+    "linkerSettings": {
+      "OTHER_LDFLAGS": "-lstdc++ -ObjC"
     },
-    "localizationSettings" : {
-      "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED" : "YES",
-      "SWIFT_EMIT_LOC_STRINGS" : "YES"
+    "localizationSettings": {
+      "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED": "YES",
+      "SWIFT_EMIT_LOC_STRINGS": "YES"
     },
-    "swiftSix" : {
-      "SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY" : "YES",
-      "SWIFT_VERSION" : "6.0"
+    "swiftSix": {
+      "SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY": "YES",
+      "SWIFT_VERSION": "6.0"
     },
-    "versioningSettings" : {
-      "CURRENT_PROJECT_VERSION" : "240701.1",
-      "MARKETING_VERSION" : "1.0.0"
+    "versioningSettings": {
+      "CURRENT_PROJECT_VERSION": "240701.1",
+      "MARKETING_VERSION": "1.0.0"
     }
   },
-  "settings" : {
-    "base" : {
-      "CODE_SIGN_STYLE" : "Automatic",
-      "DEVELOPMENT_TEAM" : "V8V53456PB",
-      "GENERATE_INFOPLIST_FILE" : "YES",
-      "HOST_BUNDLE_IDENTIFIER_SUFFIX" : "app-ios",
-      "OWNER_NAME" : "Eatml Ltd.",
-      "PROJECT_BUNDLE_ID_BASE" : "com.eatml.huntergatherers"
+  "settings": {
+    "base": {
+      "CODE_SIGN_STYLE": "Automatic",
+      "DEVELOPMENT_TEAM": "V8V53456PB",
+      "GENERATE_INFOPLIST_FILE": "YES",
+      "HOST_BUNDLE_IDENTIFIER_SUFFIX": "app-ios",
+      "OWNER_NAME": "Eatml Ltd.",
+      "PROJECT_BUNDLE_ID_BASE": "com.eatml.huntergatherers"
     }
   },
-  "targets" : {
-    "app-ios" : {
-      "dependencies" : [
+  "targets": {
+    "app-ios": {
+      "dependencies": [
         {
-          "package" : "remote-swiftui-relux",
-          "product" : "SwiftUIRelux"
-        },
-                {
-                    "package": "remote-darwin-foundationplus",
-                    "product": "FoundationPlus"
-                },
-        {
-          "package" : "remote-swift-ioc",
-          "product" : "SwiftIoC"
+          "package": "remote-swiftui-relux",
+          "product": "SwiftUIRelux"
         },
         {
-          "package" : "remote-darwin-logger",
-          "product" : "Logger"
+          "package": "remote-darwin-foundationplus",
+          "product": "FoundationPlus"
         },
         {
-          "package" : "remote-swift-async-algorithms",
-          "product" : "AsyncAlgorithms"
+          "package": "remote-swift-ioc",
+          "product": "SwiftIoC"
         },
         {
-          "target" : "app-ios-share-extension"
+          "package": "remote-darwin-logger",
+          "product": "Logger"
         },
         {
-          "target" : "app-ios-notification-service"
+          "package": "remote-swift-async-algorithms",
+          "product": "AsyncAlgorithms"
         },
         {
-          "target" : "app-ios-widgets"
+          "target": "app-ios-share-extension"
         },
         {
-          "package" : "remote-hapticshelper-ios",
-          "product" : "HapticsHelper"
+          "target": "app-ios-notification-service"
         },
         {
-          "package" : "local-huntergatherers-core",
-          "product" : "HunterGatherersCore"
+          "target": "app-ios-widgets"
         },
         {
-          "package" : "local-huntergatherers-core",
-          "product" : "HunterGatherersGameLoop"
+          "package": "remote-hapticshelper-ios",
+          "product": "HapticsHelper"
+        },
+        {
+          "package": "local-huntergatherers-core",
+          "product": "HunterGatherersCore"
+        },
+        {
+          "package": "local-huntergatherers-core",
+          "product": "HunterGatherersGameLoop"
         }
       ],
-      "deploymentTarget" : "17.0",
-      "entitlements" : {
-        "path" : "HunterGatherers-iOS\/App\/Configs\/HunterGatherers.entitlements",
-        "properties" : {
-          "com.apple.security.application-groups" : [
+      "deploymentTarget": "17.0",
+      "entitlements": {
+        "path": "HunterGatherers-iOS/App/Configs/HunterGatherers.entitlements",
+        "properties": {
+          "com.apple.security.application-groups": [
             "group.$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).shared",
             "group.$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).local"
           ]
         }
       },
-      "info" : {
-        "path" : "HunterGatherers-iOS\/App\/Configs\/Info.plist",
-        "properties" : {
-          "BundleBaseDisplayName" : "$(PRODUCT_NAME_BASE)",
-          "CFBundleDevelopmentRegion" : "$(DEVELOPMENT_LANGUAGE)",
-          "CFBundleDisplayName" : "$(CFBundleDisplayName)",
-          "CFBundleInfoDictionaryVersion" : "6.0",
-          "CFBundlePackageType" : "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
-          "CFBundleShortVersionString" : "$(MARKETING_VERSION)",
-          "CFBundleURLTypes" : [
-
-          ],
-          "CFBundleVersion" : "$(CURRENT_PROJECT_VERSION)",
-          "DTPlatformName" : "iphoneos",
-          "DTPlatformVersion" : "17.0",
-          "DTSDKName" : "iphoneos17.0",
-          "ITSAppUsesNonExemptEncryption" : "NO",
-          "LSRequiresIPhoneOS" : "YES",
-          "NSCameraUsageDescription" : "Camera is used to provide you with essential funcationality.",
-          "NSLocationWhenInUseUsageDescription" : "Associate your captured meals, menus and other data with geographic location.",
-          "NSMicrophoneUsageDescription" : "Provide voice input functionality.",
-          "NSPhotoLibraryUsageDescription" : "Analyze meals captured by other apps.",
-          "NSUserTrackingUsageDescription" : "Our app uses your data to provide personalized recommendations.",
-          "UIApplicationSceneManifest" : {
-            "UIApplicationSupportsMultipleScenes" : false,
-            "UISceneConfigurations" : {
-
-            }
+      "info": {
+        "path": "HunterGatherers-iOS/App/Configs/Info.plist",
+        "properties": {
+          "BundleBaseDisplayName": "$(PRODUCT_NAME_BASE)",
+          "CFBundleDevelopmentRegion": "$(DEVELOPMENT_LANGUAGE)",
+          "CFBundleDisplayName": "$(CFBundleDisplayName)",
+          "CFBundleInfoDictionaryVersion": "6.0",
+          "CFBundlePackageType": "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
+          "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+          "CFBundleURLTypes": [],
+          "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+          "DTPlatformName": "iphoneos",
+          "DTPlatformVersion": "17.0",
+          "DTSDKName": "iphoneos17.0",
+          "ITSAppUsesNonExemptEncryption": "NO",
+          "LSRequiresIPhoneOS": "YES",
+          "NSCameraUsageDescription": "Camera is used to provide you with essential funcationality.",
+          "NSLocationWhenInUseUsageDescription": "Associate your captured meals, menus and other data with geographic location.",
+          "NSMicrophoneUsageDescription": "Provide voice input functionality.",
+          "NSPhotoLibraryUsageDescription": "Analyze meals captured by other apps.",
+          "NSUserTrackingUsageDescription": "Our app uses your data to provide personalized recommendations.",
+          "UIApplicationSceneManifest": {
+            "UIApplicationSupportsMultipleScenes": false,
+            "UISceneConfigurations": {}
           },
-          "UILaunchScreen" : {
-            "UIColorName" : "Background",
-            "UIImageName" : "logo"
+          "UILaunchScreen": {
+            "UIColorName": "Background",
+            "UIImageName": "logo"
           },
-          "UISupportedInterfaceOrientations" : [
-            "UIInterfaceOrientationPortrait"
+          "UISupportedInterfaceOrientations": [
+            "UIInterfaceOrientationPortrait",
+            "UIInterfaceOrientationPortraitUpsideDown",
+            "UIInterfaceOrientationLandscapeLeft",
+            "UIInterfaceOrientationLandscapeRight"
           ]
         }
       },
-      "platform" : "iOS",
-      "settings" : {
-        "base" : {
-          "CODE_SIGN_ENTITLEMENTS" : "${PROJECT_DIR}\/HunterGatherers-iOS\/App\/Configs\/HunterGatherers.entitlements",
-          "CODE_SIGN_IDENTITY" : "Apple Development",
-          "DEVELOPMENT_ASSET_PATHS" : "${PROJECT_DIR}\/HunterGatherers-iOS\/App\/Assets\/Assets.xcassets",
-          "HEADER_SEARCH_PATHS" : "\"$(TARGET_TEMP_DIR)\/..\/$(PROJECT_NAME).build\/DerivedSources\"",
-          "PRODUCT_BUNDLE_IDENTIFIER" : "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "PRODUCT_DISPLAY_NAME" : "HunterGatherers",
-          "PRODUCT_MODULE_NAME" : "$(PRODUCT_NAME_BASE)",
-          "PRODUCT_NAME" : "$(PRODUCT_NAME_BASE)",
-          "PRODUCT_NAME_BASE" : "HunterGatherers",
-          "TARGET_BUNDLE_IDENTIFIER_SUFFIX" : "$(HOST_BUNDLE_IDENTIFIER_SUFFIX)",
-          "TARGETED_DEVICE_FAMILY" : "1"
+      "platform": "iOS",
+      "settings": {
+        "base": {
+          "CODE_SIGN_ENTITLEMENTS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Configs/HunterGatherers.entitlements",
+          "CODE_SIGN_IDENTITY": "Apple Development",
+          "DEVELOPMENT_ASSET_PATHS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Assets/Assets.xcassets",
+          "HEADER_SEARCH_PATHS": "\"$(TARGET_TEMP_DIR)/../$(PROJECT_NAME).build/DerivedSources\"",
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
+          "PRODUCT_DISPLAY_NAME": "HunterGatherers",
+          "PRODUCT_MODULE_NAME": "$(PRODUCT_NAME_BASE)",
+          "PRODUCT_NAME": "$(PRODUCT_NAME_BASE)",
+          "PRODUCT_NAME_BASE": "HunterGatherers",
+          "TARGETED_DEVICE_FAMILY": "1,2",
+          "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX)"
         },
-        "configs" : {
-          "Debug" : {
-
-          },
-          "Release" : {
-
-          }
+        "configs": {
+          "Debug": {},
+          "Release": {}
         },
-        "groups" : [
+        "groups": [
           "compilerSettings",
           "linkerSettings",
           "localizationSettings",
@@ -459,58 +444,52 @@
           "baseSettings"
         ]
       },
-      "sources" : [
-        "HunterGatherers-iOS\/App",
+      "sources": [
+        "HunterGatherers-iOS/App",
         {
-          "path" : "Specs\/tile_db.json",
-          "type" : "file",
-          "buildPhase" : "resources",
-          "group" : "Specs"
+          "buildPhase": "resources",
+          "group": "Specs",
+          "path": "Specs/tile_db.json",
+          "type": "file"
         },
         {
-          "path" : "Specs\/tile_db_new.json",
-          "type" : "file",
-          "buildPhase" : "resources",
-          "group" : "Specs"
+          "buildPhase": "resources",
+          "group": "Specs",
+          "path": "Specs/tile_db_new.json",
+          "type": "file"
         }
       ],
-      "type" : "application"
+      "type": "application"
     },
-    "app-ios-notification-service" : {
-      "dependencies" : [
-
-      ],
-      "deploymentTarget" : "17.0",
-      "info" : {
-        "path" : "HunterGatherers-iOS\/App Extensions\/Notification Service\/Configs\/Info.plist",
-        "properties" : {
-          "CFBundleDisplayName" : "$(CFBundleDisplayName)",
-          "CFBundleVersion" : "$(CURRENT_PROJECT_VERSION)",
-          "NSExtension" : {
-            "NSExtensionPointIdentifier" : "com.apple.usernotifications.service",
-            "NSExtensionPrincipalClass" : "$(PRODUCT_MODULE_NAME).NotificationService"
+    "app-ios-notification-service": {
+      "dependencies": [],
+      "deploymentTarget": "17.0",
+      "info": {
+        "path": "HunterGatherers-iOS/App Extensions/Notification Service/Configs/Info.plist",
+        "properties": {
+          "CFBundleDisplayName": "$(CFBundleDisplayName)",
+          "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+          "NSExtension": {
+            "NSExtensionPointIdentifier": "com.apple.usernotifications.service",
+            "NSExtensionPrincipalClass": "$(PRODUCT_MODULE_NAME).NotificationService"
           }
         }
       },
-      "platform" : "iOS",
-      "settings" : {
-        "base" : {
-          "CFBundleDisplayName" : "$(PRODUCT_DISPLAY_NAME)",
-          "CODE_SIGN_IDENTITY" : "Apple Development",
-          "PRODUCT_BUNDLE_IDENTIFIER" : "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "PRODUCT_DISPLAY_NAME" : "HunterGatherers",
-          "TARGET_BUNDLE_IDENTIFIER_SUFFIX" : "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).notification-service",
-          "TARGETED_DEVICE_FAMILY" : "1"
+      "platform": "iOS",
+      "settings": {
+        "base": {
+          "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
+          "CODE_SIGN_IDENTITY": "Apple Development",
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
+          "PRODUCT_DISPLAY_NAME": "HunterGatherers",
+          "TARGETED_DEVICE_FAMILY": "1",
+          "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).notification-service"
         },
-        "configs" : {
-          "Debug" : {
-
-          },
-          "Release" : {
-
-          }
+        "configs": {
+          "Debug": {},
+          "Release": {}
         },
-        "groups" : [
+        "groups": [
           "compilerSettings",
           "linkerSettings",
           "localizationSettings",
@@ -518,53 +497,47 @@
           "baseSettings"
         ]
       },
-      "sources" : [
-        "HunterGatherers-iOS\/App Extensions\/Notification Service"
+      "sources": [
+        "HunterGatherers-iOS/App Extensions/Notification Service"
       ],
-      "type" : "app-extension"
+      "type": "app-extension"
     },
-    "app-ios-share-extension" : {
-      "dependencies" : [
-
-      ],
-      "deploymentTarget" : "17.0",
-      "info" : {
-        "path" : "HunterGatherers-iOS\/App Extensions\/Share Extension\/Configs\/Info.plist",
-        "properties" : {
-          "CFBundleDisplayName" : "$(CFBundleDisplayName)",
-          "CFBundleVersion" : "$(CURRENT_PROJECT_VERSION)",
-          "NSExtension" : {
-            "NSExtensionActionWantsFullScreenPresentation" : true,
-            "NSExtensionAttributes" : {
-              "NSExtensionActivationRule" : {
-                "NSExtensionActivationSupportsMovieWithMaxCount" : 1,
-                "NSExtensionActivationSupportsWebURLWithMaxCount" : 1
+    "app-ios-share-extension": {
+      "dependencies": [],
+      "deploymentTarget": "17.0",
+      "info": {
+        "path": "HunterGatherers-iOS/App Extensions/Share Extension/Configs/Info.plist",
+        "properties": {
+          "CFBundleDisplayName": "$(CFBundleDisplayName)",
+          "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+          "NSExtension": {
+            "NSExtensionActionWantsFullScreenPresentation": true,
+            "NSExtensionAttributes": {
+              "NSExtensionActivationRule": {
+                "NSExtensionActivationSupportsMovieWithMaxCount": 1,
+                "NSExtensionActivationSupportsWebURLWithMaxCount": 1
               }
             },
-            "NSExtensionPointIdentifier" : "com.apple.share-services",
-            "NSExtensionPrincipalClass" : "ShareViewController"
+            "NSExtensionPointIdentifier": "com.apple.share-services",
+            "NSExtensionPrincipalClass": "ShareViewController"
           }
         }
       },
-      "platform" : "iOS",
-      "settings" : {
-        "base" : {
-          "CFBundleDisplayName" : "$(PRODUCT_DISPLAY_NAME)",
-          "CODE_SIGN_IDENTITY" : "Apple Development",
-          "PRODUCT_BUNDLE_IDENTIFIER" : "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "PRODUCT_DISPLAY_NAME" : "HunterGatherers",
-          "TARGET_BUNDLE_IDENTIFIER_SUFFIX" : "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).share-extension",
-          "TARGETED_DEVICE_FAMILY" : "1"
+      "platform": "iOS",
+      "settings": {
+        "base": {
+          "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
+          "CODE_SIGN_IDENTITY": "Apple Development",
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
+          "PRODUCT_DISPLAY_NAME": "HunterGatherers",
+          "TARGETED_DEVICE_FAMILY": "1",
+          "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).share-extension"
         },
-        "configs" : {
-          "Debug" : {
-
-          },
-          "Release" : {
-
-          }
+        "configs": {
+          "Debug": {},
+          "Release": {}
         },
-        "groups" : [
+        "groups": [
           "compilerSettings",
           "linkerSettings",
           "localizationSettings",
@@ -572,51 +545,45 @@
           "baseSettings"
         ]
       },
-      "sources" : [
-        "HunterGatherers-iOS\/App Extensions\/Share Extension"
+      "sources": [
+        "HunterGatherers-iOS/App Extensions/Share Extension"
       ],
-      "type" : "app-extension"
+      "type": "app-extension"
     },
-    "app-ios-widgets" : {
-      "dependencies" : [
-
-      ],
-      "deploymentTarget" : "17.0",
-      "info" : {
-        "path" : "HunterGatherers-iOS\/App Extensions\/Widgets\/Configs\/Info.plist",
-        "properties" : {
-          "CFBundleDevelopmentRegion" : "$(DEVELOPMENT_LANGUAGE)",
-          "CFBundleDisplayName" : "Widget",
-          "CFBundleInfoDictionaryVersion" : "6.0",
-          "CFBundleName" : "$(PRODUCT_NAME)",
-          "CFBundlePackageType" : "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
-          "CFBundleShortVersionString" : "$(MARKETING_VERSION)",
-          "CFBundleVersion" : "$(CURRENT_PROJECT_VERSION)",
-          "NSExtension" : {
-            "NSExtensionPointIdentifier" : "com.apple.widgetkit-extension"
+    "app-ios-widgets": {
+      "dependencies": [],
+      "deploymentTarget": "17.0",
+      "info": {
+        "path": "HunterGatherers-iOS/App Extensions/Widgets/Configs/Info.plist",
+        "properties": {
+          "CFBundleDevelopmentRegion": "$(DEVELOPMENT_LANGUAGE)",
+          "CFBundleDisplayName": "Widget",
+          "CFBundleInfoDictionaryVersion": "6.0",
+          "CFBundleName": "$(PRODUCT_NAME)",
+          "CFBundlePackageType": "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
+          "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+          "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+          "NSExtension": {
+            "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
           }
         }
       },
-      "platform" : "iOS",
-      "settings" : {
-        "base" : {
-          "CODE_SIGN_IDENTITY" : "Apple Development",
-          "DEVELOPMENT_ASSET_PATHS" : "HunterGatherers-iOS\/App\\ Extensions\/Widgets\/Assets\/Assets.xcassets",
-          "HEADER_SEARCH_PATHS" : "\"$(TARGET_TEMP_DIR)\/..\/$(PROJECT_NAME).build\/DerivedSources\"",
-          "PARENT_APP_BUNDLE_IDENTIFIER_SUFFIX" : "app-ios",
-          "PRODUCT_BUNDLE_IDENTIFIER" : "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "TARGET_BUNDLE_IDENTIFIER_SUFFIX" : "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).widgets",
-          "TARGETED_DEVICE_FAMILY" : "1"
+      "platform": "iOS",
+      "settings": {
+        "Configss": {
+          "Debug": {},
+          "Release": {}
         },
-        "Configss" : {
-          "Debug" : {
-
-          },
-          "Release" : {
-
-          }
+        "base": {
+          "CODE_SIGN_IDENTITY": "Apple Development",
+          "DEVELOPMENT_ASSET_PATHS": "HunterGatherers-iOS/App\\ Extensions/Widgets/Assets/Assets.xcassets",
+          "HEADER_SEARCH_PATHS": "\"$(TARGET_TEMP_DIR)/../$(PROJECT_NAME).build/DerivedSources\"",
+          "PARENT_APP_BUNDLE_IDENTIFIER_SUFFIX": "app-ios",
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
+          "TARGETED_DEVICE_FAMILY": "1",
+          "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).widgets"
         },
-        "groups" : [
+        "groups": [
           "versioningSettings",
           "compilerSettings",
           "linkerSettings",
@@ -624,12 +591,12 @@
           "baseSettings"
         ]
       },
-      "sources" : [
-        "HunterGatherers-iOS\/App Extensions\/Widgets",
-        "HunterGatherers-iOS\/App Extensions\/Widgets\/Assets\/Assets.xcassets"
+      "sources": [
+        "HunterGatherers-iOS/App Extensions/Widgets",
+        "HunterGatherers-iOS/App Extensions/Widgets/Assets/Assets.xcassets"
       ],
-      "subtype" : "widget-extension",
-      "type" : "app-extension"
+      "subtype": "widget-extension",
+      "type": "app-extension"
     }
   }
 }
