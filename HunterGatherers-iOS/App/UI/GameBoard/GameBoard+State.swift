@@ -22,7 +22,11 @@ extension UI.GameBoard {
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
         @Published var isHUDVisible: Bool = false
-        @Published var showDebugIndicators: Bool = true
+        @Published var showDebugIndicators: Bool = true {
+            didSet {
+                UserDefaults.standard.set(showDebugIndicators, forKey: "showDebugIndicators")
+            }
+        }
         
         @Published var renderMode: RenderMode {
             didSet {
@@ -44,6 +48,10 @@ extension UI.GameBoard {
             
             let savedDbMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
             self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
+
+            if UserDefaults.standard.object(forKey: "showDebugIndicators") != nil {
+                self.showDebugIndicators = UserDefaults.standard.bool(forKey: "showDebugIndicators")
+            }
         }
 
         func reduce(with action: any Relux.Action) async {
