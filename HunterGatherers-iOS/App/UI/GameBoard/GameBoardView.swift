@@ -1020,6 +1020,17 @@ extension UI.GameBoard {
         
         private var debugPanel: some SwiftUI.View {
             VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Phase: \(state.phase.label)")
+                        .font(.caption)
+                        .foregroundStyle(Color.white.opacity(0.85))
+                    Text("Current tile: \(state.currentTile?.id ?? "–")")
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.75))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+
                 Picker("Mode", selection: $state.renderMode) {
                     ForEach(RenderMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
