@@ -121,17 +121,17 @@ extension UI.GameBoard {
                     boardSize = proxy.size
                     boardFrame = proxy.frame(in: .global)
                 }
-                .onChange(of: proxy.size) { newSize in
+                .onChange(of: proxy.size) { newSize, _ in
                     boardSize = newSize
                     boardFrame = proxy.frame(in: .global)
                 }
-                .onChange(of: proxy.frame(in: .global)) { newFrame in
+                .onChange(of: proxy.frame(in: .global)) { newFrame, _ in
                     boardFrame = newFrame
                 }
-                .onChange(of: state.currentTile?.id) { _ in
+                .onChange(of: state.currentTile?.id) { _, _ in
                     resetDrag()
                 }
-                .onChange(of: state.databaseMode) { _ in
+                .onChange(of: state.databaseMode) { _, _ in
                     Task {
                         await EntryPoint.restartGame()
                     }
