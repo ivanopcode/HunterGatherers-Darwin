@@ -12,6 +12,7 @@ extension UI.GameBoard {
         @State private var boardFrame: CGRect = .zero
         @State private var dragCoordinate: Coordinate?
         @State private var placementIsValid: Bool = false
+        @State private var isDebugMenuVisible: Bool = false
         
         private let tileSize: CGFloat = 96
         private let validator = PlacementValidator()
@@ -56,18 +57,44 @@ extension UI.GameBoard {
                             .zIndex(100)
                     }
                     
-                    Button(action: {
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            state.isHUDVisible.toggle()
+                    if isDebugMenuVisible {
+                        debugPanel
+                            .frame(maxWidth: 340, alignment: .leading)
+                            .padding(.leading)
+                            .padding(.bottom, 140)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                            .transition(.move(edge: .leading).combined(with: .opacity))
+                            .zIndex(101)
+                    }
+                    
+                    VStack(spacing: 12) {
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                isDebugMenuVisible.toggle()
+                            }
+                        }) {
+                            Image(systemName: "gearshape.fill")
+                                .font(.system(size: 20))
+                                .foregroundColor(isDebugMenuVisible ? .yellow : .white)
+                                .padding(12)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                                .shadow(radius: 4)
                         }
-                    }) {
-                        Image(systemName: state.isHUDVisible ? "eye.slash.fill" : "eye.fill")
-                            .font(.system(size: 20))
-                            .foregroundColor(.white)
-                            .padding(12)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                            .shadow(radius: 4)
+                        
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                state.isHUDVisible.toggle()
+                            }
+                        }) {
+                            Image(systemName: state.isHUDVisible ? "eye.slash.fill" : "eye.fill")
+                                .font(.system(size: 20))
+                                .foregroundColor(.white)
+                                .padding(12)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                                .shadow(radius: 4)
+                        }
                     }
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -969,15 +996,6 @@ extension UI.GameBoard {
         
         private var scoreboardPanel: some SwiftUI.View {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Phase: \(state.phase.label)")
-                        .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.8))
-                    Text("Current tile: \(state.currentTile?.id ?? "–")")
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                
                 ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
                     scoreboardRow(for: entry.element, index: entry.offset)
                 }
@@ -986,22 +1004,6 @@ extension UI.GameBoard {
 
                 deckStacks
                 
-                Picker("Mode", selection: $state.renderMode) {
-                    ForEach(RenderMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                
-                Picker("DB", selection: $state.databaseMode) {
-                    ForEach(TileDatabaseMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                
                 if let bonus = state.bonusStatus {
                     bonusBanner(for: bonus)
                 }
@@ -1009,6 +1011,30 @@ extension UI.GameBoard {
                 if let scoreEvent = state.lastScoreEvent {
                     lastScoreEventView(scoreEvent)
                 }
+            }
+            .padding(12)
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        
+        
+        private var debugPanel: some SwiftUI.View {
+            VStack(alignment: .leading, spacing: 12) {
+                Picker("Mode", selection: $state.renderMode) {
+                    ForEach(RenderMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                Picker("DB", selection: $state.databaseMode) {
+                    ForEach(TileDatabaseMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
             .padding(12)
             .background(.ultraThinMaterial)
