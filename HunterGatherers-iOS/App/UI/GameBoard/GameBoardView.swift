@@ -26,13 +26,15 @@ extension UI.GameBoard {
                             for (coordinate, tile) in orderedTiles {
                                 let center = point(for: coordinate, in: size, origin: origin)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
-                                drawDebugFeatureInfo(
-                                    for: coordinate,
-                                    origin: origin,
-                                    canvasSize: size,
-                                    in: &layer,
-                                    tileSize: tileSize * zoom
-                                )
+                                if state.showDebugIndicators {
+                                    drawDebugFeatureInfo(
+                                        for: coordinate,
+                                        origin: origin,
+                                        canvasSize: size,
+                                        in: &layer,
+                                        tileSize: tileSize * zoom
+                                    )
+                                }
                             }
                         }
                     }
@@ -1046,6 +1048,10 @@ extension UI.GameBoard {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+
+                Toggle("Show Connections", isOn: $state.showDebugIndicators)
+                    .font(.caption)
+                    .tint(.yellow)
             }
             .padding(12)
             .background(.ultraThinMaterial)
