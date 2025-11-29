@@ -121,11 +121,11 @@ extension UI.GameBoard {
                     boardSize = proxy.size
                     boardFrame = proxy.frame(in: .global)
                 }
-                .onChange(of: proxy.size) { newSize, _ in
+                .onChange(of: proxy.size) { _, newSize in
                     boardSize = newSize
                     boardFrame = proxy.frame(in: .global)
                 }
-                .onChange(of: proxy.frame(in: .global)) { newFrame, _ in
+                .onChange(of: proxy.frame(in: .global)) { _, newFrame in
                     boardFrame = newFrame
                 }
                 .onChange(of: state.currentTile?.id) { _, _ in
