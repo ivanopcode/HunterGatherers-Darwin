@@ -498,7 +498,6 @@ extension UI.GameBoard {
         }
 
         private func drawSlotOverlays(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
-            let featureMap = topologySnapshot?.tileFeatures[tile.instance.coordinate] ?? [:]
             guard tile.definition.connections.contains(where: { !$0.slots.isEmpty }) else { return }
             for connection in tile.definition.connections where !connection.slots.isEmpty {
                 let rotatedSlots = connection.slots.map { $0.rotated(by: tile.instance.rotation) }
@@ -776,7 +775,6 @@ extension UI.GameBoard {
                 height: tileSize
             )
 
-            let insetRect = baseRect.insetBy(dx: tileSize * 0.08, dy: tileSize * 0.08)
             let scale = max(0.5, tileSize / self.tileSize)
 
             var drawnFeatures: Set<FeatureID> = []
