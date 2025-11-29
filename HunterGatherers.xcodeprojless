@@ -396,11 +396,6 @@
           "DTSDKName": "iphoneos17.0",
           "ITSAppUsesNonExemptEncryption": "NO",
           "LSRequiresIPhoneOS": "YES",
-          "NSCameraUsageDescription": "Camera is used to provide you with essential funcationality.",
-          "NSLocationWhenInUseUsageDescription": "Associate your captured meals, menus and other data with geographic location.",
-          "NSMicrophoneUsageDescription": "Provide voice input functionality.",
-          "NSPhotoLibraryUsageDescription": "Analyze meals captured by other apps.",
-          "NSUserTrackingUsageDescription": "Our app uses your data to provide personalized recommendations.",
           "UIApplicationSceneManifest": {
             "UIApplicationSupportsMultipleScenes": false,
             "UISceneConfigurations": {}

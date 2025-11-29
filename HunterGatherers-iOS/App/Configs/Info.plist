@@ -34,16 +34,6 @@
 	<string>NO</string>
 	<key>LSRequiresIPhoneOS</key>
 	<string>YES</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Camera is used to provide you with essential funcationality.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Associate your captured meals, menus and other data with geographic location.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Provide voice input functionality.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Analyze meals captured by other apps.</string>
-	<key>NSUserTrackingUsageDescription</key>
-	<string>Our app uses your data to provide personalized recommendations.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -61,6 +51,9 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>
