@@ -23,7 +23,7 @@ extension UI.GameBoard {
                     Canvas { context, size in
                         let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
                         context.drawLayer { layer in
-                            for (coordinate, tile) in state.tiles {
+                            for (coordinate, tile) in orderedTiles {
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
                                 if state.showDebugIndicators, let topologySnapshot {
@@ -144,6 +144,16 @@ extension UI.GameBoard {
         
         private var optionalBoardSize: CGSize? {
             boardSize == .zero ? nil : boardSize
+        }
+        
+        private var orderedTiles: [(Coordinate, BoardTile)] {
+            state.tiles
+                .sorted { lhs, rhs in
+                    if lhs.key.y == rhs.key.y {
+                        return lhs.key.x < rhs.key.x
+                    }
+                    return lhs.key.y > rhs.key.y
+                }
         }
         
         private var activeMeepleHighlights: MeepleHighlights? {
