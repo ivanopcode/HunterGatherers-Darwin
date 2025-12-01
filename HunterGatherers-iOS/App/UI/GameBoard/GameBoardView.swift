@@ -533,15 +533,17 @@ extension UI.GameBoard {
         }
 
         private func updateGhost(for location: CGPoint) {
-            guard boardSize != .zero,
-                  let definition = state.currentTile else {
+            guard let definition = state.currentTile,
+                  let coordinate = GameBoardLogic.coordinate(
+                    for: location,
+                    boardSize: boardSize,
+                    boardOffset: boardOffset,
+                    tileSize: tileSize,
+                    zoom: zoom
+                  ) else {
                 resetDrag()
                 return
             }
-            let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: boardOffset)
-            let dx = (location.x - origin.x) / (tileSize * zoom)
-            let dy = (origin.y - location.y) / (tileSize * zoom)
-            let coordinate = Coordinate(x: Int(round(dx)), y: Int(round(dy)))
             dragCoordinate = coordinate
             
             let validation = validator.validate(
@@ -559,11 +561,7 @@ extension UI.GameBoard {
         }
         
         private func convertToBoardSpace(_ globalPoint: CGPoint) -> CGPoint? {
-            guard boardFrame != .zero else { return nil }
-            return CGPoint(
-                x: globalPoint.x - boardFrame.minX,
-                y: globalPoint.y - boardFrame.minY
-            )
+            GameBoardLogic.boardSpacePoint(globalPoint: globalPoint, boardFrame: boardFrame)
         }
         
         private func drawConnections(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {

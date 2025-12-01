@@ -92,4 +92,37 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(anchor.x, 0.5, accuracy: 0.0001)
         XCTAssertEqual(anchor.y, 0.5, accuracy: 0.0001)
     }
+
+    func testCoordinateFromBoardPoint() {
+        let boardPoint = CGPoint(x: 150, y: 0)
+        let coord = GameBoardLogic.coordinate(
+            for: boardPoint,
+            boardSize: CGSize(width: 200, height: 100),
+            boardOffset: CGSize(width: 0, height: 0),
+            tileSize: 50,
+            zoom: 1
+        )
+        XCTAssertEqual(coord?.x, 1)
+        XCTAssertEqual(coord?.y, 1)
+    }
+
+    func testCoordinateReturnsNilWhenBoardSizeZero() {
+        let boardPoint = CGPoint(x: 10, y: 10)
+        let coord = GameBoardLogic.coordinate(
+            for: boardPoint,
+            boardSize: .zero,
+            boardOffset: .zero,
+            tileSize: 96,
+            zoom: 1
+        )
+        XCTAssertNil(coord)
+    }
+
+    func testBoardSpacePoint() {
+        let global = CGPoint(x: 120, y: 80)
+        let frame = CGRect(x: 100, y: 50, width: 200, height: 200)
+        let local = GameBoardLogic.boardSpacePoint(globalPoint: global, boardFrame: frame)
+        XCTAssertEqual(local?.x, 20)
+        XCTAssertEqual(local?.y, 30)
+    }
 }

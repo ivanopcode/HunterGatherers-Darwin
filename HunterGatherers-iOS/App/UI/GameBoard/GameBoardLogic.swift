@@ -180,4 +180,26 @@ enum GameBoardLogic {
         // 3. Absolute fallback
         return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: 0.5, y: 0.5)
     }
+
+    static func coordinate(
+        for boardPoint: CGPoint,
+        boardSize: CGSize,
+        boardOffset: CGSize,
+        tileSize: CGFloat,
+        zoom: CGFloat
+    ) -> Coordinate? {
+        guard boardSize != .zero else { return nil }
+        let origin = boardOrigin(size: boardSize, offset: boardOffset)
+        let dx = (boardPoint.x - origin.x) / (tileSize * zoom)
+        let dy = (origin.y - boardPoint.y) / (tileSize * zoom)
+        return Coordinate(x: Int(round(dx)), y: Int(round(dy)))
+    }
+
+    static func boardSpacePoint(globalPoint: CGPoint, boardFrame: CGRect) -> CGPoint? {
+        guard boardFrame != .zero else { return nil }
+        return CGPoint(
+            x: globalPoint.x - boardFrame.minX,
+            y: globalPoint.y - boardFrame.minY
+        )
+    }
 }
