@@ -25,20 +25,20 @@ extension UI.GameBoard {
                         context.drawLayer { layer in
                             for (coordinate, tile) in orderedTiles {
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                    draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
-                    if state.showDebugIndicators, let topologySnapshot {
-                        GameBoardDebugRenderer.renderDebugFeatureInfo(
-                            tile: tile,
-                            topology: topologySnapshot,
-                            coordinate: coordinate,
-                            tileSize: tileSize * zoom,
-                            origin: origin,
-                            context: &layer
-                        )
+                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
+                                if state.showDebugIndicators, let topologySnapshot {
+                                    GameBoardDebugRenderer.renderDebugFeatureInfo(
+                                        tile: tile,
+                                        topology: topologySnapshot,
+                                        coordinate: coordinate,
+                                        tileSize: tileSize * zoom,
+                                        origin: origin,
+                                        context: &layer
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
-            }
-        }
                     .background(Color.black.opacity(0.95))
                     .coordinateSpace(name: "boardSpace")
                     
@@ -222,16 +222,16 @@ extension UI.GameBoard {
                 }
             }
         }
-
+        
         private func color(for debugColor: GameBoardLogic.DebugColor) -> SwiftUI.Color {
             switch debugColor {
-            case .red: return .red
-            case .green: return .green
-            case .black: return .black
-            case .white: return .white
+                case .red: return .red
+                case .green: return .green
+                case .black: return .black
+                case .white: return .white
             }
         }
-
+        
         private var previewSize: CGFloat {
             tileSize * zoom
         }
@@ -346,24 +346,24 @@ extension UI.GameBoard {
                 case .lake: return Color.cyan.opacity(0.85)
             }
         }
-
+        
         private func label(for highlight: MeepleHighlights.AnchorHighlight) -> String {
             let base: String
             switch highlight.featureType {
-            case .forest: base = "Forest"
-            case .grassland: base = "Field"
-            case .riverSegment, .riverSystem: base = "River"
-            case .lake: base = "Lake"
+                case .forest: base = "Forest"
+                case .grassland: base = "Field"
+                case .riverSegment, .riverSystem: base = "River"
+                case .lake: base = "Lake"
             }
             switch highlight.kind {
-            case .hut: return "\(base) #\(highlight.featureID.rawValue) • Hut"
-            case let .meeple(pose):
-                switch pose {
-                case .standing:
-                    let role = (highlight.featureType == .riverSegment || highlight.featureType == .riverSystem) ? "Fisherman" : "Meeple"
-                    return "\(base) #\(highlight.featureID.rawValue) • \(role)"
-                case .lying: return "\(base) #\(highlight.featureID.rawValue) • Hunter"
-                }
+                case .hut: return "\(base) #\(highlight.featureID.rawValue) • Hut"
+                case let .meeple(pose):
+                    switch pose {
+                        case .standing:
+                            let role = (highlight.featureType == .riverSegment || highlight.featureType == .riverSystem) ? "Fisherman" : "Meeple"
+                            return "\(base) #\(highlight.featureID.rawValue) • \(role)"
+                        case .lying: return "\(base) #\(highlight.featureID.rawValue) • Hunter"
+                    }
             }
         }
         
@@ -495,7 +495,7 @@ extension UI.GameBoard {
             }
             drawMeepleOccupants(for: tile, in: rect, scale: scale, topology: topologySnapshot, context: &context)
         }
-
+        
         private func updateGhost(for location: CGPoint) {
             guard let definition = state.currentTile,
                   let coordinate = GameBoardLogic.coordinate(
@@ -651,7 +651,7 @@ extension UI.GameBoard {
                 tileDefinition: tile.definition
             )
         }
-
+        
         private func rotateClockwise() {
             let next = draftRotation.rotatedClockwise
             performAsync {
@@ -673,13 +673,13 @@ extension UI.GameBoard {
                 }
                 
                 Divider().background(Color.white.opacity(0.2))
-
+                
                 deckStacks
                 
                 if let bonus = state.bonusStatus {
                     bonusBanner(for: bonus)
                 }
-
+                
                 if let scoreEvent = state.lastScoreEvent {
                     lastScoreEventView(scoreEvent)
                 }
@@ -702,7 +702,7 @@ extension UI.GameBoard {
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-
+                
                 Picker("Mode", selection: $state.renderMode) {
                     ForEach(RenderMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
@@ -710,7 +710,7 @@ extension UI.GameBoard {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-
+                
                 Picker("DB", selection: $state.databaseMode) {
                     ForEach(TileDatabaseMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
@@ -718,7 +718,7 @@ extension UI.GameBoard {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-
+                
                 Toggle("Show Connections", isOn: $state.showDebugIndicators)
                     .font(.caption)
                     .tint(.yellow)
@@ -730,15 +730,15 @@ extension UI.GameBoard {
         
         private var deckStacks: some SwiftUI.View {
             let activePlayerColor = state.players.indices.contains(state.activePlayerIndex)
-                ? state.players[state.activePlayerIndex].id
-                : nil
+            ? state.players[state.activePlayerIndex].id
+            : nil
             let display = GameBoardLogic.deckDisplay(
                 deckState: state.deckState,
                 currentTile: state.currentTile,
                 activePlayerColor: activePlayerColor
             )
             let activeTint = display.activePlayerColor?.tint ?? .clear
-
+            
             return HStack(spacing: 20) {
                 HStack(spacing: 6) {
                     if !display.isBonus {
