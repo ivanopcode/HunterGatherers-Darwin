@@ -321,7 +321,10 @@ final class GameBoardLogicTests: XCTestCase {
         let width = instr.dots.first?.rect.width ?? 0
         XCTAssertGreaterThan(width, 8) // should be ~16
         XCTAssertEqual(instr.badges.count, 1)
-        let badge = try XCTUnwrap(instr.badges.first)
+        guard let badge = instr.badges.first else {
+            XCTFail("Expected badge instruction")
+            return
+        }
         XCTAssertGreaterThan(badge.cornerRadius, 4) // scaled corner radius
     }
 }
