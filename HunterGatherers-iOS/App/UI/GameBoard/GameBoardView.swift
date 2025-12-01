@@ -858,37 +858,40 @@ extension UI.GameBoard {
         }
         
         private var deckStacks: some SwiftUI.View {
-            let isBonus = state.deckState.isBonusTurn
             let activePlayerColor = state.players.indices.contains(state.activePlayerIndex)
-                ? state.players[state.activePlayerIndex].id.tint
-                : .clear
-            let inHandRegular = state.currentTile?.deck == .regular ? 1 : 0
-            let inHandMenhir = state.currentTile?.deck == .menhir ? 1 : 0
+                ? state.players[state.activePlayerIndex].id
+                : nil
+            let display = GameBoardLogic.deckDisplay(
+                deckState: state.deckState,
+                currentTile: state.currentTile,
+                activePlayerColor: activePlayerColor
+            )
+            let activeTint = display.activePlayerColor?.tint ?? .clear
 
             return HStack(spacing: 20) {
                 HStack(spacing: 6) {
-                    if !isBonus {
-                        turnIndicatorDot(color: activePlayerColor)
+                    if !display.isBonus {
+                        turnIndicatorDot(color: activeTint)
                     }
                     DeckStackView(
                         type: .regular,
-                        remaining: state.deckState.regularDeckCount,
-                        total: state.deckState.regularTotalCount,
-                        inHand: inHandRegular,
-                        isActive: !isBonus
+                        remaining: display.remainingRegular,
+                        total: display.totalRegular,
+                        inHand: display.inHandRegular,
+                        isActive: !display.isBonus
                     )
                 }
                 
                 HStack(spacing: 6) {
-                    if isBonus {
-                        turnIndicatorDot(color: activePlayerColor)
+                    if display.isBonus {
+                        turnIndicatorDot(color: activeTint)
                     }
                     DeckStackView(
                         type: .menhir,
-                        remaining: state.deckState.menhirDeckCount,
-                        total: state.deckState.menhirTotalCount,
-                        inHand: inHandMenhir,
-                        isActive: isBonus
+                        remaining: display.remainingMenhir,
+                        total: display.totalMenhir,
+                        inHand: display.inHandMenhir,
+                        isActive: display.isBonus
                     )
                 }
             }

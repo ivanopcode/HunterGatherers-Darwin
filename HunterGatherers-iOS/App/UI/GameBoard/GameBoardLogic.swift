@@ -11,6 +11,17 @@ enum GameBoardLogic {
         case river
         case lake
     }
+
+    struct DeckDisplay: Equatable {
+        let isBonus: Bool
+        let activePlayerColor: PlayerColor?
+        let inHandRegular: Int
+        let inHandMenhir: Int
+        let remainingRegular: Int
+        let totalRegular: Int
+        let remainingMenhir: Int
+        let totalMenhir: Int
+    }
     static func boardOrigin(size: CGSize, offset: CGSize) -> CGPoint {
         CGPoint(
             x: (size.width / 2) + offset.width,
@@ -236,5 +247,24 @@ enum GameBoardLogic {
             case .lying: return "H"
             }
         }
+    }
+
+    static func deckDisplay(
+        deckState: DeckState,
+        currentTile: TileDefinition?,
+        activePlayerColor: PlayerColor?
+    ) -> DeckDisplay {
+        let inHandRegular = currentTile?.deck == .regular ? 1 : 0
+        let inHandMenhir = currentTile?.deck == .menhir ? 1 : 0
+        return DeckDisplay(
+            isBonus: deckState.isBonusTurn,
+            activePlayerColor: activePlayerColor,
+            inHandRegular: inHandRegular,
+            inHandMenhir: inHandMenhir,
+            remainingRegular: deckState.regularDeckCount,
+            totalRegular: deckState.regularTotalCount,
+            remainingMenhir: deckState.menhirDeckCount,
+            totalMenhir: deckState.menhirTotalCount
+        )
     }
 }

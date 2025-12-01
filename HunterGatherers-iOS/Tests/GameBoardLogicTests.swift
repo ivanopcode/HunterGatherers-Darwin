@@ -113,6 +113,52 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(GameBoardLogic.symbol(for: .tribeMember(.lying)), "H")
     }
 
+    func testDeckDisplayRegularTurn() {
+        let deckState = DeckState(
+            regularDeckCount: 10,
+            menhirDeckCount: 2,
+            regularTotalCount: 12,
+            menhirTotalCount: 2,
+            isBonusTurn: false
+        )
+        let tile = TileDefinition(
+            id: "R",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: []
+        )
+        let display = GameBoardLogic.deckDisplay(deckState: deckState, currentTile: tile, activePlayerColor: .red)
+        XCTAssertFalse(display.isBonus)
+        XCTAssertEqual(display.inHandRegular, 1)
+        XCTAssertEqual(display.inHandMenhir, 0)
+        XCTAssertEqual(display.remainingRegular, 10)
+        XCTAssertEqual(display.remainingMenhir, 2)
+        XCTAssertEqual(display.activePlayerColor, .red)
+    }
+
+    func testDeckDisplayBonusTurnWithMenhirInHand() {
+        let deckState = DeckState(
+            regularDeckCount: 5,
+            menhirDeckCount: 1,
+            regularTotalCount: 5,
+            menhirTotalCount: 2,
+            isBonusTurn: true
+        )
+        let menhirTile = TileDefinition(
+            id: "M1",
+            deck: .menhir,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: []
+        )
+        let display = GameBoardLogic.deckDisplay(deckState: deckState, currentTile: menhirTile, activePlayerColor: nil)
+        XCTAssertTrue(display.isBonus)
+        XCTAssertEqual(display.inHandMenhir, 1)
+        XCTAssertEqual(display.inHandRegular, 0)
+        XCTAssertEqual(display.remainingMenhir, 1)
+        XCTAssertEqual(display.remainingRegular, 5)
+        XCTAssertNil(display.activePlayerColor)
+    }
+
     func testCoordinateFromBoardPoint() {
         let boardPoint = CGPoint(x: 150, y: 0)
         let coord = GameBoardLogic.coordinate(
