@@ -1,6 +1,7 @@
 import XCTest
 @testable import HunterGatherers
 import HunterGatherersCore
+import HunterGatherersGameLoop
 
 final class GameBoardLogicTests: XCTestCase {
     func testEdgeRectNorth() {

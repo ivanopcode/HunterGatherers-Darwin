@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 import SwiftUI
 import HunterGatherersCore
+import HunterGatherersGameLoop
 
 /// Pure helper functions for GameBoard rendering and geometry.
 enum GameBoardLogic {
