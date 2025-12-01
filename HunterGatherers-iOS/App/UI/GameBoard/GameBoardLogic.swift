@@ -368,6 +368,23 @@ enum GameBoardLogic {
         phase == .finalScoring
     }
 
+    private static func featureSlots(
+        for connectionID: Int,
+        coordinate: Coordinate,
+        topology: TopologySnapshot,
+        tileDefinition: TileDefinition
+    ) -> [EdgeSlot] {
+        guard
+            let featureID = topology.tileFeatures[coordinate]?[connectionID],
+            topology.features[featureID] != nil,
+            let connection = tileDefinition.connections.first(where: { $0.id == connectionID })
+        else { return [] }
+
+        return connection.slots.isEmpty
+            ? connection.cardinalDirections.flatMap { $0.fullSlots }
+            : connection.slots
+    }
+
     static func debugFeatures(
         tile: BoardTile,
         topology: TopologySnapshot,
@@ -396,9 +413,8 @@ enum GameBoardLogic {
             let rotation = tile.instance.rotation
             let rawSlots = featureSlots(
                 for: connectionID,
-                in: coordinate,
+                coordinate: coordinate,
                 topology: topology,
-                stateTiles: [:],
                 tileDefinition: tile.definition
             )
             let slots = rawSlots.map { $0.rotated(by: rotation) }
