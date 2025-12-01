@@ -1,6 +1,6 @@
 import XCTest
 @testable import HunterGatherers
-import HunterGatherersCore
+@testable import HunterGatherersCore
 import HunterGatherersGameLoop
 
 final class GameBoardLogicTests: XCTestCase {
