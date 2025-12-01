@@ -486,24 +486,13 @@ extension UI.GameBoard {
                 // We might want to hide the complex skeleton lines.
                 
             } else {
-                // Skeleton Mode (Legacy)
-                let background = Path(rect)
-                context.fill(background, with: .color(Color.gray.opacity(0.35)))
-                let strokeStyle = StrokeStyle(lineWidth: 1.5 * scale, lineJoin: .round)
-                context.stroke(background, with: .color(Color.white.opacity(0.2)), style: strokeStyle)
-                
-                let edges = tile.rotatedEdges()
-                for direction in Direction.cardinals {
-                    guard let terrain = edges[direction] else { continue }
-                    let edgeRect = GameBoardLogic.edgeRect(direction: direction, baseRect: rect, thickness: tileSize * 0.15)
-                    context.fill(Path(edgeRect), with: .color(color(for: GameBoardLogic.terrainPalette(terrain))))
-                }
-                
-                let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
-                context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
-                
-                drawSlotOverlays(for: tile, in: rect, scale: scale, context: &context)
-                drawConnections(for: tile, in: rect, scale: scale, context: &context)
+                GameBoardSkeletonRenderer.render(
+                    tile: tile,
+                    rect: rect,
+                    scale: scale,
+                    context: &context,
+                    colorForPalette: color(for:)
+                )
             }
             
             // Common Overlays (Meeples, Anchors)
@@ -515,24 +504,6 @@ extension UI.GameBoard {
             drawMeepleOccupants(for: tile, in: rect, scale: scale, topology: topologySnapshot, context: &context)
         }
 
-        private func drawSlotOverlays(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
-            guard tile.definition.connections.contains(where: { !$0.slots.isEmpty }) else { return }
-            for connection in tile.definition.connections where !connection.slots.isEmpty {
-                let rotatedSlots = connection.slots.map { $0.rotated(by: tile.instance.rotation) }
-                let connectionColor = color(for: GameBoardLogic.featurePalette(connection.featureType)).opacity(0.55)
-                var bounding: CGRect?
-                for slot in rotatedSlots {
-                    let slotRect = GameBoardLogic.slotRectangle(slot: slot, baseRect: rect)
-                    context.fill(Path(slotRect), with: .color(connectionColor))
-                    bounding = bounding.map { $0.union(slotRect) } ?? slotRect
-                }
-                if let box = bounding {
-                    let bg = Path(roundedRect: box.insetBy(dx: box.width * -0.05, dy: box.height * -0.05), cornerRadius: 4)
-                    context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1 * scale)
-                }
-            }
-        }
-        
         private func updateGhost(for location: CGPoint) {
             guard let definition = state.currentTile,
                   let coordinate = GameBoardLogic.coordinate(
@@ -563,22 +534,6 @@ extension UI.GameBoard {
         
         private func convertToBoardSpace(_ globalPoint: CGPoint) -> CGPoint? {
             GameBoardLogic.boardSpacePoint(globalPoint: globalPoint, boardFrame: boardFrame)
-        }
-        
-        private func drawConnections(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
-            for connection in tile.definition.connections {
-                let start = GameBoardLogic.anchorPoint(for: connection.from, in: rect, rotation: tile.instance.rotation)
-                let end = GameBoardLogic.anchorPoint(for: connection.to, in: rect, rotation: tile.instance.rotation)
-                
-                var path = Path()
-                path.move(to: start)
-                path.addLine(to: end)
-                
-                let stroke = StrokeStyle(lineWidth: 2 * scale, lineCap: .round)
-                context.stroke(path,
-                               with: .color(color(for: GameBoardLogic.featurePalette(connection.featureType)).opacity(0.6)),
-                               style: stroke)
-            }
         }
         
         private func drawVisualAnchors(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
