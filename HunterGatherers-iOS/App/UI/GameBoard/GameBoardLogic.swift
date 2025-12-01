@@ -48,10 +48,11 @@ enum GameBoardLogic {
     struct DebugSlotDot: Equatable {
         let point: CGPoint
         let isOpen: Bool
+        let radius: CGFloat
     }
 
     struct DebugBadge: Equatable {
-        let center: CGPoint
+        let rect: CGRect
         let label: String
         let isOpen: Bool
     }
@@ -418,21 +419,34 @@ enum GameBoardLogic {
                 tileDefinition: tile.definition
             )
             let slots = rawSlots.map { $0.rotated(by: rotation) }
+            let dotRadius = 4 * scale
             let dots = slots.map { slot -> DebugSlotDot in
                 let p = slotPoint(slot, in: baseRect)
-                return DebugSlotDot(point: p, isOpen: isOpen)
+                return DebugSlotDot(point: p, isOpen: isOpen, radius: dotRadius)
             }
 
             if drawnFeatures.contains(featureID) {
-                // dots still useful even if badge already added
-                result.append(DebugFeatureVM(featureID: featureID, dots: dots, badge: DebugBadge(center: baseRect.center, label: "", isOpen: isOpen)))
+                result.append(DebugFeatureVM(featureID: featureID, dots: dots, badge: DebugBadge(rect: .zero, label: "", isOpen: isOpen)))
                 continue
             }
             drawnFeatures.insert(featureID)
 
             let anchor = fallbackVisualAnchor(for: tileDefConnection)
             let badgePoint = rotatedAnchorPoint(for: anchor, in: baseRect, rotation: rotation)
-            let badge = DebugBadge(center: badgePoint, label: "F\(featureID.rawValue)", isOpen: isOpen)
+            // deterministic badge sizing: charWidth * count + padding, scaled
+            let charWidth: CGFloat = 6
+            let charHeight: CGFloat = 8
+            let paddingX: CGFloat = 4
+            let paddingY: CGFloat = 2
+            let textWidth = charWidth * CGFloat("F\(featureID.rawValue)".count)
+            let textHeight = charHeight
+            let badgeRect = CGRect(
+                x: badgePoint.x - textWidth / 2 - paddingX * scale,
+                y: badgePoint.y - textHeight / 2 - paddingY * scale,
+                width: textWidth + 2 * paddingX * scale,
+                height: textHeight + 2 * paddingY * scale
+            )
+            let badge = DebugBadge(rect: badgeRect, label: "F\(featureID.rawValue)", isOpen: isOpen)
             result.append(DebugFeatureVM(featureID: featureID, dots: dots, badge: badge))
         }
 

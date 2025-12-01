@@ -709,7 +709,7 @@ extension UI.GameBoard {
             for vm in vms {
                 // dots
                 for dotVM in vm.dots {
-                    let r: CGFloat = 4 * scale
+                    let r = dotVM.radius
                     var dot = Path()
                     dot.addEllipse(in: CGRect(x: dotVM.point.x - r, y: dotVM.point.y - r, width: r * 2, height: r * 2))
                     let color: Color = dotVM.isOpen ? .red : .green
@@ -722,20 +722,14 @@ extension UI.GameBoard {
                     .font(.system(size: 8 * scale, weight: .bold))
                     .foregroundColor(vm.badge.isOpen ? .white : .black)
 
-                let resolved = context.resolve(text)
-                let textSize = resolved.measure(in: .zero)
-                let badgeRect = CGRect(
-                    x: vm.badge.center.x - textSize.width / 2 - 4 * scale,
-                    y: vm.badge.center.y - textSize.height / 2 - 2 * scale,
-                    width: textSize.width + 8 * scale,
-                    height: textSize.height + 4 * scale
-                )
+                let badgeRect = vm.badge.rect
                 let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
                 let badgeColor = vm.badge.isOpen ? Color.black.opacity(0.7) : Color.green.opacity(0.9)
                 
                 context.fill(badgePath, with: .color(badgeColor))
                 context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.5 * scale)
-                context.draw(resolved, at: vm.badge.center, anchor: .center)
+                let resolved = context.resolve(text)
+                context.draw(resolved, at: CGPoint(x: badgeRect.midX, y: badgeRect.midY), anchor: .center)
             }
         }
 

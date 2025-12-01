@@ -289,5 +289,7 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(vm.dots.count, 2) // nCenter + sCenter
         XCTAssertFalse(vm.badge.isOpen)
         XCTAssertTrue(vm.badge.label.contains("F1"))
+        XCTAssertGreaterThan(vm.badge.rect.width, 0)
+        XCTAssertGreaterThan(vm.dots.first?.radius ?? 0, 0)
     }
 }
