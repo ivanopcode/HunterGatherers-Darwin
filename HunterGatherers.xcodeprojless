@@ -66,6 +66,10 @@
     "local-swift-stdlibplus": {
       "path": ".packages/swift-stdlibplus/"
     },
+    "remote-swift-orderedidset": {
+      "url": "git@github.com:ivalx1s/swift-orderedidset.git",
+      "version": "main"
+    },
     "local-swiftui-relux": {
       "path": ".packages/swiftui-relux/"
     },
@@ -355,6 +359,10 @@
         {
           "package": "remote-hapticshelper-ios",
           "product": "HapticsHelper"
+        },
+        {
+          "package": "remote-swift-orderedidset",
+          "product": "OrderedIDSet"
         },
         {
           "package": "local-huntergatherers-core",
