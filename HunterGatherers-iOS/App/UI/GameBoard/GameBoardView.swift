@@ -25,21 +25,21 @@ extension UI.GameBoard {
                         context.drawLayer { layer in
                             for (coordinate, tile) in orderedTiles {
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
-                                if state.showDebugIndicators, let topologySnapshot {
-                                    GameBoardDebugRenderer.renderDebugFeatureInfo(
-                                        tile: tile,
-                                        topology: topologySnapshot,
-                                        coordinate: coordinate,
-                                        tileSize: tileSize * zoom,
-                                        origin: origin,
-                                        context: &layer,
-                                        colorMapper: color(for:)
-                                    )
-                                }
-                            }
-                        }
+                    draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
+                    if state.showDebugIndicators, let topologySnapshot {
+                        GameBoardDebugRenderer.renderDebugFeatureInfo(
+                            tile: tile,
+                            topology: topologySnapshot,
+                            coordinate: coordinate,
+                            tileSize: tileSize * zoom,
+                            origin: origin,
+                            context: &layer,
+                            colorMapper: GameBoardLogic.color(for:)
+                        )
                     }
+                }
+            }
+        }
                     .background(Color.black.opacity(0.95))
                     .coordinateSpace(name: "boardSpace")
                     
@@ -221,15 +221,6 @@ extension UI.GameBoard {
                         .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
-            }
-        }
-
-        private func color(for palette: GameBoardLogic.Palette) -> SwiftUI.Color {
-            switch palette {
-            case .forest: return Color.green.opacity(0.7)
-            case .grass: return Color.yellow.opacity(0.6)
-            case .river: return Color.blue.opacity(0.7)
-            case .lake: return Color.cyan.opacity(0.7)
             }
         }
 

@@ -7,6 +7,14 @@ import HunterGatherersGameLoop
 /// Pure helper functions for GameBoard rendering and geometry.
 enum GameBoardLogic {
     static let baseTileSize: CGFloat = 96
+    static func color(for palette: Palette) -> Color {
+        switch palette {
+        case .forest: return Color.green.opacity(0.7)
+        case .grass: return Color.yellow.opacity(0.6)
+        case .river: return Color.blue.opacity(0.7)
+        case .lake: return Color.cyan.opacity(0.7)
+        }
+    }
     enum Palette {
         case forest
         case grass
