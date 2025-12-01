@@ -222,6 +222,15 @@ extension UI.GameBoard {
             }
         }
 
+        private func color(for palette: GameBoardLogic.Palette) -> SwiftUI.Color {
+            switch palette {
+            case .forest: return Color.green.opacity(0.7)
+            case .grass: return Color.yellow.opacity(0.6)
+            case .river: return Color.blue.opacity(0.7)
+            case .lake: return Color.cyan.opacity(0.7)
+            }
+        }
+
         private var previewSize: CGFloat {
             tileSize * zoom
         }
@@ -478,7 +487,7 @@ extension UI.GameBoard {
                 for direction in Direction.cardinals {
                     guard let terrain = edges[direction] else { continue }
                     let edgeRect = GameBoardLogic.edgeRect(direction: direction, baseRect: rect, thickness: tileSize * 0.15)
-                    context.fill(Path(edgeRect), with: .color(color(for: terrain)))
+                    context.fill(Path(edgeRect), with: .color(color(for: GameBoardLogic.terrainPalette(terrain))))
                 }
                 
                 let centerRect = rect.insetBy(dx: tileSize * 0.3, dy: tileSize * 0.3)
@@ -501,7 +510,7 @@ extension UI.GameBoard {
             guard tile.definition.connections.contains(where: { !$0.slots.isEmpty }) else { return }
             for connection in tile.definition.connections where !connection.slots.isEmpty {
                 let rotatedSlots = connection.slots.map { $0.rotated(by: tile.instance.rotation) }
-                let connectionColor = color(for: connection.featureType).opacity(0.55)
+                let connectionColor = color(for: GameBoardLogic.featurePalette(connection.featureType)).opacity(0.55)
                 var bounding: CGRect?
                 for slot in rotatedSlots {
                     let slotRect = GameBoardLogic.slotRectangle(slot: slot, baseRect: rect)
@@ -515,23 +524,6 @@ extension UI.GameBoard {
             }
         }
         
-        private func color(for terrain: TerrainType) -> SwiftUI.Color {
-            switch terrain {
-                case .forest: return Color.green.opacity(0.7)
-                case .grass: return Color.yellow.opacity(0.6)
-                case .river: return Color.blue.opacity(0.7)
-            }
-        }
-        
-        private func color(for feature: FeatureType) -> SwiftUI.Color {
-            switch feature {
-                case .forest: return Color.green.opacity(0.7)
-                case .riverSegment, .riverSystem: return Color.blue.opacity(0.7)
-                case .grassland: return Color.yellow.opacity(0.65)
-                case .lake: return Color.cyan.opacity(0.7)
-            }
-        }
-
         private func updateGhost(for location: CGPoint) {
             guard let definition = state.currentTile,
                   let coordinate = GameBoardLogic.coordinate(
@@ -575,7 +567,7 @@ extension UI.GameBoard {
                 
                 let stroke = StrokeStyle(lineWidth: 2 * scale, lineCap: .round)
                 context.stroke(path,
-                               with: .color(color(for: connection.featureType).opacity(0.6)),
+                               with: .color(color(for: GameBoardLogic.featurePalette(connection.featureType)).opacity(0.6)),
                                style: stroke)
             }
         }
@@ -685,7 +677,7 @@ extension UI.GameBoard {
                 context.fill(circle, with: .color(occupant.player.tint))
                 context.stroke(circle, with: .color(.black.opacity(0.5)), lineWidth: 1 * scale)
                 
-                let symbol = symbol(for: occupant.piece)
+                let symbol = GameBoardLogic.symbol(for: occupant.piece)
                 let text = Text(symbol)
                     .font(.system(size: 8 * scale))
                     .foregroundStyle(Color.black)
@@ -789,17 +781,6 @@ extension UI.GameBoard {
                 : connection.slots
         }
 
-        private func symbol(for piece: Piece) -> String {
-            switch piece {
-                case .hut: return "▲"
-                case let .tribeMember(pose):
-                    switch pose {
-                        case .standing: return "S"
-                        case .lying: return "H"
-                    }
-            }
-        }
-        
         private func rotateClockwise() {
             let next = draftRotation.rotatedClockwise
             performAsync {

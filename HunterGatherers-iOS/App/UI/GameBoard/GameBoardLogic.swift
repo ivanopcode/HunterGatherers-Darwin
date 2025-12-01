@@ -1,9 +1,16 @@
 import Foundation
 import CoreGraphics
+import SwiftUI
 import HunterGatherersCore
 
 /// Pure helper functions for GameBoard rendering and geometry.
 enum GameBoardLogic {
+    enum Palette {
+        case forest
+        case grass
+        case river
+        case lake
+    }
     static func boardOrigin(size: CGSize, offset: CGSize) -> CGPoint {
         CGPoint(
             x: (size.width / 2) + offset.width,
@@ -201,5 +208,33 @@ enum GameBoardLogic {
             x: globalPoint.x - boardFrame.minX,
             y: globalPoint.y - boardFrame.minY
         )
+    }
+
+    static func terrainPalette(_ terrain: TerrainType) -> Palette {
+        switch terrain {
+        case .forest: return .forest
+        case .grass: return .grass
+        case .river: return .river
+        }
+    }
+
+    static func featurePalette(_ feature: FeatureType) -> Palette {
+        switch feature {
+        case .forest: return .forest
+        case .riverSegment, .riverSystem: return .river
+        case .grassland: return .grass
+        case .lake: return .lake
+        }
+    }
+
+    static func symbol(for piece: Piece) -> String {
+        switch piece {
+        case .hut: return "▲"
+        case let .tribeMember(pose):
+            switch pose {
+            case .standing: return "S"
+            case .lying: return "H"
+            }
+        }
     }
 }

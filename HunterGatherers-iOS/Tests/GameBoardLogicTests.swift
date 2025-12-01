@@ -93,6 +93,26 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(anchor.y, 0.5, accuracy: 0.0001)
     }
 
+    func testTerrainPaletteMapping() {
+        XCTAssertEqual(GameBoardLogic.terrainPalette(.forest), .forest)
+        XCTAssertEqual(GameBoardLogic.terrainPalette(.grass), .grass)
+        XCTAssertEqual(GameBoardLogic.terrainPalette(.river), .river)
+    }
+
+    func testFeaturePaletteMapping() {
+        XCTAssertEqual(GameBoardLogic.featurePalette(.forest), .forest)
+        XCTAssertEqual(GameBoardLogic.featurePalette(.grassland), .grass)
+        XCTAssertEqual(GameBoardLogic.featurePalette(.riverSegment), .river)
+        XCTAssertEqual(GameBoardLogic.featurePalette(.riverSystem), .river)
+        XCTAssertEqual(GameBoardLogic.featurePalette(.lake), .lake)
+    }
+
+    func testSymbolForPieces() {
+        XCTAssertEqual(GameBoardLogic.symbol(for: .hut), "▲")
+        XCTAssertEqual(GameBoardLogic.symbol(for: .tribeMember(.standing)), "S")
+        XCTAssertEqual(GameBoardLogic.symbol(for: .tribeMember(.lying)), "H")
+    }
+
     func testCoordinateFromBoardPoint() {
         let boardPoint = CGPoint(x: 150, y: 0)
         let coord = GameBoardLogic.coordinate(
