@@ -27,7 +27,7 @@ extension UI.GameBoard {
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
                                 if state.showDebugIndicators {
-                                    drawDebugFeatureInfo(
+                                    GameBoardDebugRenderer.renderDebugFeatureInfo(
                                         for: coordinate,
                                         origin: origin,
                                         canvasSize: size,
@@ -694,28 +694,6 @@ extension UI.GameBoard {
             }
         }
         
-        private func drawDebugFeatureInfo(
-            for coordinate: Coordinate,
-            origin: CGPoint,
-            canvasSize: CGSize,
-            in context: inout GraphicsContext,
-            tileSize: CGFloat
-        ) {
-            guard let topology = topologySnapshot,
-                  let tile = state.tiles[coordinate]
-            else { return }
-
-            GameBoardDebugRenderer.renderDebugFeatureInfo(
-                tile: tile,
-                topology: topology,
-                coordinate: coordinate,
-                tileSize: tileSize,
-                origin: origin,
-                context: &context,
-                colorMapper: color(for:)
-            )
-        }
-
         private func featureSlots(for connectionID: Int, in coordinate: Coordinate) -> [EdgeSlot] {
             guard let topology = topologySnapshot,
                   let tile = state.tiles[coordinate] else { return [] }
