@@ -740,17 +740,14 @@ extension UI.GameBoard {
         }
 
         private func featureSlots(for connectionID: Int, in coordinate: Coordinate) -> [EdgeSlot] {
-            guard
-                let topology = topologySnapshot,
-                let featureID = topology.tileFeatures[coordinate]?[connectionID],
-                topology.features[featureID] != nil,
-                let tile = state.tiles[coordinate],
-                let connection = tile.definition.connections.first(where: { $0.id == connectionID })
-            else { return [] }
-
-            return connection.slots.isEmpty
-                ? connection.cardinalDirections.flatMap { $0.fullSlots }
-                : connection.slots
+            guard let topology = topologySnapshot,
+                  let tile = state.tiles[coordinate] else { return [] }
+            return GameBoardLogic.featureSlots(
+                for: connectionID,
+                coordinate: coordinate,
+                topology: topology,
+                tileDefinition: tile.definition
+            )
         }
 
         private func rotateClockwise() {

@@ -368,7 +368,7 @@ enum GameBoardLogic {
         phase == .finalScoring
     }
 
-    private static func featureSlots(
+    static func featureSlots(
         for connectionID: Int,
         coordinate: Coordinate,
         topology: TopologySnapshot,
