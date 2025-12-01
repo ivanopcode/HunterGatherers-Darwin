@@ -2,11 +2,13 @@ import Foundation
 import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import OrderedIDSet
 
 extension UI.GameBoard {
     @MainActor
     final class GameBoardState: Relux.HybridState, ObservableObject {
         @Published var tiles: [Coordinate: BoardTile] = [:]
+        @Published var orderedTiles = OrderedIDSet<RenderableTile>()
         @Published var boardSnapshot: BoardSnapshot = .init()
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
@@ -83,6 +85,7 @@ extension UI.GameBoard {
             case let .updateBoard(board):
                 boardSnapshot = board
                 tiles = board.tilesMap
+                rebuildOrderedTiles()
             case let .didScoreFeature(event):
                 lastScoreEvent = event
             case let .applyScore(player, delta):
@@ -102,6 +105,7 @@ extension UI.GameBoard {
 
         func cleanup() async {
             tiles = [:]
+            orderedTiles.removeAll()
             boardSnapshot = .init()
             phase = .setup
             deckState = .init()
@@ -118,6 +122,21 @@ extension UI.GameBoard {
             players = []
             activePlayerIndex = 0
             bonusStatus = nil
+        }
+
+        private func rebuildOrderedTiles() {
+            var set = OrderedIDSet<RenderableTile>()
+            for tile in tiles.values {
+                set.append(RenderableTile(tile: tile))
+            }
+            orderedTiles = set.sorted(by: renderOrder)
+        }
+
+        private func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
+            let a = lhs.coordinate
+            let b = rhs.coordinate
+            if a.y == b.y { return a.x < b.x }
+            return a.y > b.y
         }
 
         private func registerDelta(_ delta: Int, for player: PlayerColor) {
