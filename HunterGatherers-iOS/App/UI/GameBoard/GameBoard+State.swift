@@ -2,11 +2,12 @@ import Foundation
 import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import Collections
 
 extension UI.GameBoard {
     @MainActor
     final class GameBoardState: Relux.HybridState, ObservableObject {
-        @Published var tiles: [Coordinate: BoardTile] = [:]
+        @Published var tiles: SortedDictionary<Coordinate, BoardTile> = SortedDictionary()
         @Published var boardSnapshot: BoardSnapshot = .init()
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
@@ -82,7 +83,11 @@ extension UI.GameBoard {
                 activePlayerIndex = index
             case let .updateBoard(board):
                 boardSnapshot = board
-                tiles = board.tilesMap
+                var sorted = SortedDictionary<Coordinate, BoardTile>()
+                for (coord, tile) in board.tilesMap {
+                    sorted[coord] = tile
+                }
+                tiles = sorted
             case let .didScoreFeature(event):
                 lastScoreEvent = event
             case let .applyScore(player, delta):
@@ -101,7 +106,7 @@ extension UI.GameBoard {
         }
 
         func cleanup() async {
-            tiles = [:]
+            tiles = SortedDictionary()
             boardSnapshot = .init()
             phase = .setup
             deckState = .init()
