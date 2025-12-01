@@ -44,6 +44,10 @@ enum GameBoardLogic {
         let headline: String
         let subline: String
     }
+
+    private static func playerName(_ color: PlayerColor) -> String {
+        color.rawValue.capitalized
+    }
     static func boardOrigin(size: CGSize, offset: CGSize) -> CGPoint {
         CGPoint(
             x: (size.width / 2) + offset.width,
@@ -300,7 +304,7 @@ enum GameBoardLogic {
             let delta = scoreDeltas[player.id]
             return ScoreRow(
                 color: player.id,
-                displayName: player.id.displayName,
+                displayName: playerName(player.id),
                 score: player.score,
                 delta: delta,
                 isActive: index == activeIndex,
@@ -312,13 +316,13 @@ enum GameBoardLogic {
     static func bonusBanner(status: BonusStatus) -> BonusBanner {
         BonusBanner(
             title: "Bonus Turn",
-            detail: "\(status.player.displayName): \(status.reason)",
+            detail: "\(playerName(status.player)): \(status.reason)",
             tint: status.player
         )
     }
 
     static func scoreEventBanner(_ event: ScoreEvent) -> ScoreEventBanner {
-        let winners = event.winners.map { $0.displayName }.joined(separator: ", ")
+        let winners = event.winners.map { playerName($0) }.joined(separator: ", ")
         let subline = winners.isEmpty ? "No winners" : winners
         return ScoreEventBanner(
             icon: "flag.checkered",
