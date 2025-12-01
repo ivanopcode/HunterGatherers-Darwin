@@ -906,15 +906,15 @@ extension UI.GameBoard {
         }
         
         private func bonusBanner(for status: BonusStatus) -> some SwiftUI.View {
-            let vm = GameBoardLogic.bonusBanner(status: status)
-            HStack(spacing: 8) {
+            let banner = GameBoardLogic.bonusBanner(status: status)
+            return HStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .foregroundColor(.yellow)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(vm.title)
+                    Text(banner.title)
                         .font(.caption.bold())
                         .foregroundColor(.white)
-                    Text(vm.detail)
+                    Text(banner.detail)
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.85))
                 }
