@@ -7,7 +7,7 @@ struct GameBoardSkeletonRenderer {
         rect: CGRect,
         scale: CGFloat,
         context: inout GraphicsContext,
-        colorForPalette: (GameBoardLogic.Palette) -> Color = GameBoardLogic.color(for:)
+        colorForPalette: (GameBoardLogic.Palette) -> Color
     ) {
         // Background
         let background = Path(rect)
