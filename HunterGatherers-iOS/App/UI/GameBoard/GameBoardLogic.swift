@@ -281,6 +281,7 @@ enum GameBoardLogic {
             switch pose {
             case .standing: return "S"
             case .lying: return "H"
+            }
         }
     }
 
@@ -289,13 +290,6 @@ enum GameBoardLogic {
         let rotatedDirection = direction.rotated(by: rotation)
         return ConnectionEndpoint(rawValue: rotatedDirection.rawValue) ?? endpoint
     }
-}
-
-extension ConnectionEndpoint {
-    func rotated(by rotation: Rotation) -> ConnectionEndpoint {
-        GameBoardLogic.rotate(self, by: rotation)
-    }
-}
 
     static func deckDisplay(
         deckState: DeckState,
@@ -355,5 +349,11 @@ extension ConnectionEndpoint {
 
     static func shouldShowFinalScoring(_ phase: GamePhase) -> Bool {
         phase == .finalScoring
+    }
+}
+
+extension ConnectionEndpoint {
+    func rotated(by rotation: Rotation) -> ConnectionEndpoint {
+        GameBoardLogic.rotate(self, by: rotation)
     }
 }
