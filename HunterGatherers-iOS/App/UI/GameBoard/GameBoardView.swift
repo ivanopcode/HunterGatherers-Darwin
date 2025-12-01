@@ -25,18 +25,18 @@ extension UI.GameBoard {
                         context.drawLayer { layer in
                             for (coordinate, tile) in orderedTiles {
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                        draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
-                        if state.showDebugIndicators {
-                            GameBoardDebugRenderer.renderDebugFeatureInfo(
-                                tile: tile,
-                                topology: topologySnapshot,
-                                coordinate: coordinate,
-                                tileSize: tileSize * zoom,
-                                origin: origin,
-                                context: &layer,
-                                colorMapper: color(for:)
-                            )
-                        }
+                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
+                                if state.showDebugIndicators, let topologySnapshot {
+                                    GameBoardDebugRenderer.renderDebugFeatureInfo(
+                                        tile: tile,
+                                        topology: topologySnapshot,
+                                        coordinate: coordinate,
+                                        tileSize: tileSize * zoom,
+                                        origin: origin,
+                                        context: &layer,
+                                        colorMapper: color(for:)
+                                    )
+                                }
                             }
                         }
                     }
