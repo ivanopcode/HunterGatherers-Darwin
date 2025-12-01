@@ -262,7 +262,7 @@ final class GameBoardLogicTests: XCTestCase {
             occupants: [],
             fish: 0,
             mushrooms: 0,
-            animals: [:],
+            animals: [],
             hasMenhir: false,
             lakeCount: 0,
             systemID: nil,
