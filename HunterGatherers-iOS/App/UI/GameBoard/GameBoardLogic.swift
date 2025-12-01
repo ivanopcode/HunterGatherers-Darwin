@@ -48,6 +48,16 @@ enum GameBoardLogic {
     private static func playerName(_ color: PlayerColor) -> String {
         color.rawValue.capitalized
     }
+
+    private static func featureName(_ feature: FeatureType) -> String {
+        switch feature {
+        case .forest: return "Forest"
+        case .grassland: return "Grassland"
+        case .riverSegment: return "River Segment"
+        case .riverSystem: return "River System"
+        case .lake: return "Lake"
+        }
+    }
     static func boardOrigin(size: CGSize, offset: CGSize) -> CGPoint {
         CGPoint(
             x: (size.width / 2) + offset.width,
@@ -326,7 +336,7 @@ enum GameBoardLogic {
         let subline = winners.isEmpty ? "No winners" : winners
         return ScoreEventBanner(
             icon: "flag.checkered",
-            headline: "Scored \(event.totalPoints) on \(event.featureType.displayName)",
+            headline: "Scored \(event.totalPoints) on \(featureName(event.featureType))",
             subline: subline
         )
     }
