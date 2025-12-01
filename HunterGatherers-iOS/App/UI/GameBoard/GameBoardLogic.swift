@@ -45,6 +45,23 @@ enum GameBoardLogic {
         let subline: String
     }
 
+    struct DebugSlotDot: Equatable {
+        let point: CGPoint
+        let isOpen: Bool
+    }
+
+    struct DebugBadge: Equatable {
+        let center: CGPoint
+        let label: String
+        let isOpen: Bool
+    }
+
+    struct DebugFeatureVM: Equatable {
+        let featureID: FeatureID
+        let dots: [DebugSlotDot]
+        let badge: DebugBadge
+    }
+
     private static func playerName(_ color: PlayerColor) -> String {
         color.rawValue.capitalized
     }
@@ -349,6 +366,61 @@ enum GameBoardLogic {
 
     static func shouldShowFinalScoring(_ phase: GamePhase) -> Bool {
         phase == .finalScoring
+    }
+
+    static func debugFeatures(
+        tile: BoardTile,
+        topology: TopologySnapshot,
+        coordinate: Coordinate,
+        tileSize: CGFloat,
+        origin: CGPoint
+    ) -> [DebugFeatureVM] {
+        guard let connectionMap = topology.tileFeatures[coordinate] else { return [] }
+
+        let baseRect = CGRect(
+            x: origin.x + CGFloat(coordinate.x) * tileSize - tileSize / 2,
+            y: origin.y - CGFloat(coordinate.y) * tileSize - tileSize / 2,
+            width: tileSize,
+            height: tileSize
+        )
+
+        var drawnFeatures: Set<FeatureID> = []
+        var result: [DebugFeatureVM] = []
+
+        for (connectionID, featureID) in connectionMap {
+            guard let feature = topology.features[featureID],
+                  let tileDefConnection = tile.definition.connections.first(where: { $0.id == connectionID })
+            else { continue }
+
+            let isOpen = feature.openConnectors > 0
+            let rotation = tile.instance.rotation
+            let rawSlots = featureSlots(
+                for: connectionID,
+                in: coordinate,
+                topology: topology,
+                stateTiles: [:],
+                tileDefinition: tile.definition
+            )
+            let slots = rawSlots.map { $0.rotated(by: rotation) }
+            let dots = slots.map { slot -> DebugSlotDot in
+                let p = slotPoint(slot, in: baseRect)
+                return DebugSlotDot(point: p, isOpen: isOpen)
+            }
+
+            if drawnFeatures.contains(featureID) {
+                // dots still useful even if badge already added
+                result.append(DebugFeatureVM(featureID: featureID, dots: dots, badge: DebugBadge(center: baseRect.center, label: "", isOpen: isOpen)))
+                continue
+            }
+            drawnFeatures.insert(featureID)
+
+            let anchor = fallbackVisualAnchor(for: tileDefConnection)
+            let badgePoint = rotatedAnchorPoint(for: anchor, in: baseRect, rotation: rotation)
+            let badge = DebugBadge(center: badgePoint, label: "F\(featureID.rawValue)", isOpen: isOpen)
+            result.append(DebugFeatureVM(featureID: featureID, dots: dots, badge: badge))
+        }
+
+        return result
     }
 }
 

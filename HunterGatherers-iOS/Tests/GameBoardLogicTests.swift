@@ -243,4 +243,33 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertTrue(GameBoardLogic.shouldShowFinalScoring(.finalScoring))
         XCTAssertFalse(GameBoardLogic.shouldShowFinalScoring(.placement))
     }
+
+    func testDebugFeaturesBuildsDotsAndBadge() {
+        let connection = TileConnection(id: 0, from: .north, to: .south, featureType: .grassland, slots: [.nCenter, .sCenter])
+        let tileDef = TileDefinition(
+            id: "T",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [connection]
+        )
+        let tile = BoardTile(instance: TileInstance(definitionID: "T", coordinate: .init(x: 0, y: 0), rotation: .degrees0), definition: tileDef)
+        var topo = TopologySnapshot(features: [:], tileFeatures: [:])
+        let featureID = FeatureID(1)
+        topo.features[featureID] = Feature(id: featureID, type: .grassland, memberTiles: [tile.instance.coordinate], openConnectors: 0, occupants: [], fish: 0, mushrooms: 0, animals: [:], hasMenhir: false, lakeCount: 0, systemID: nil, terminatingLakes: [])
+        topo.tileFeatures[tile.instance.coordinate] = [0: featureID]
+
+        let vms = GameBoardLogic.debugFeatures(
+            tile: tile,
+            topology: topo,
+            coordinate: tile.instance.coordinate,
+            tileSize: 100,
+            origin: CGPoint(x: 50, y: 50)
+        )
+        XCTAssertEqual(vms.count, 1)
+        let vm = try XCTUnwrap(vms.first)
+        XCTAssertEqual(vm.featureID, featureID)
+        XCTAssertEqual(vm.dots.count, 2) // nCenter + sCenter
+        XCTAssertFalse(vm.badge.isOpen)
+        XCTAssertTrue(vm.badge.label.contains("F1"))
+    }
 }

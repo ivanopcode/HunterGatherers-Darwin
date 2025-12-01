@@ -693,77 +693,49 @@ extension UI.GameBoard {
             tileSize: CGFloat
         ) {
             guard let topology = topologySnapshot,
-                  let connectionMap = topology.tileFeatures[coordinate],
                   let tile = state.tiles[coordinate]
             else { return }
 
-            let baseRect = CGRect(
-                x: origin.x + CGFloat(coordinate.x) * tileSize - tileSize / 2,
-                y: origin.y - CGFloat(coordinate.y) * tileSize - tileSize / 2,
-                width: tileSize,
-                height: tileSize
+            let vms = GameBoardLogic.debugFeatures(
+                tile: tile,
+                topology: topology,
+                coordinate: coordinate,
+                tileSize: tileSize,
+                origin: origin
             )
 
             let scale = max(0.5, tileSize / self.tileSize)
 
-            var drawnFeatures: Set<FeatureID> = []
-
-            for (connectionID, featureID) in connectionMap {
-                // 1. Draw Slot Indicators (Red/Green Dots) - Keep these for all connections
-                guard let feature = topology.features[featureID] else { continue }
-                let isOpen = feature.openConnectors > 0
-                
-                let rawSlots = featureSlots(for: connectionID, in: coordinate)
-                let rotation = tile.instance.rotation
-                let slots = rawSlots.map { $0.rotated(by: rotation) }
-                
-                                for slot in slots {
-                                    let p = GameBoardLogic.slotPoint(slot, in: baseRect)
-                                    // Increased dot size to cover static asset debug markers
-                                    let r: CGFloat = 4 * scale
-                                    var dot = Path()
-                                    dot.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-                                    let color: Color = isOpen ? .red : .green
-                                    context.fill(dot, with: .color(color.opacity(0.9)))
-                                    context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
-                                }
-                // 2. Draw Feature ID Badge - Only once per feature per tile, centered on the feature
-                guard !drawnFeatures.contains(featureID) else { continue }
-                drawnFeatures.insert(featureID)
-
-                // Find a stable visual anchor for the badge.
-                // NOTE: For debug badges, we deliberately ignore the JSON 'visual_anchors'.
-                // We calculate the geometric center of the connection slots (fallbackVisualAnchor)
-                // to ensure the label reflects the actual Topological Definition.
-                let anchorPos: CGPoint
-                if let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
-                    let fallback = GameBoardLogic.fallbackVisualAnchor(for: connection)
-                    anchorPos = GameBoardLogic.rotatedAnchorPoint(for: fallback, in: baseRect, rotation: rotation)
-                } else {
-                    anchorPos = CGPoint(x: baseRect.midX, y: baseRect.midY)
+            for vm in vms {
+                // dots
+                for dotVM in vm.dots {
+                    let r: CGFloat = 4 * scale
+                    var dot = Path()
+                    dot.addEllipse(in: CGRect(x: dotVM.point.x - r, y: dotVM.point.y - r, width: r * 2, height: r * 2))
+                    let color: Color = dotVM.isOpen ? .red : .green
+                    context.fill(dot, with: .color(color.opacity(0.9)))
+                    context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
                 }
 
-                let label = "F\(featureID.rawValue)"
-                let text = Text(label)
+                // badge
+                let text = Text(vm.badge.label)
                     .font(.system(size: 8 * scale, weight: .bold))
-                    .foregroundColor(isOpen ? .white : .black)
+                    .foregroundColor(vm.badge.isOpen ? .white : .black)
 
                 let resolved = context.resolve(text)
                 let textSize = resolved.measure(in: .zero)
                 let badgeRect = CGRect(
-                    x: anchorPos.x - textSize.width / 2 - 4 * scale,
-                    y: anchorPos.y - textSize.height / 2 - 2 * scale,
+                    x: vm.badge.center.x - textSize.width / 2 - 4 * scale,
+                    y: vm.badge.center.y - textSize.height / 2 - 2 * scale,
                     width: textSize.width + 8 * scale,
                     height: textSize.height + 4 * scale
                 )
                 let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
-                
-                // Green background for closed, Dark Gray for open (less intrusive than red)
-                let badgeColor = isOpen ? Color.black.opacity(0.7) : Color.green.opacity(0.9)
+                let badgeColor = vm.badge.isOpen ? Color.black.opacity(0.7) : Color.green.opacity(0.9)
                 
                 context.fill(badgePath, with: .color(badgeColor))
                 context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.5 * scale)
-                context.draw(resolved, at: anchorPos, anchor: .center)
+                context.draw(resolved, at: vm.badge.center, anchor: .center)
             }
         }
 
