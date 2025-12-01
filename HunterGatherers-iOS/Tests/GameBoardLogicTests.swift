@@ -48,6 +48,11 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(rotated.y, 60, accuracy: 0.0001)
     }
 
+    func testRotateEndpoint() {
+        let rotated = GameBoardLogic.rotate(ConnectionEndpoint.north, by: .degrees90)
+        XCTAssertEqual(rotated, .east)
+    }
+
     func testRotatedAnchorPoint() {
         let rect = CGRect(x: 0, y: 0, width: 100, height: 100)
         let anchor = VisualAnchor(connectionID: 0, type: "GRASS", x: 0.0, y: 0.0)

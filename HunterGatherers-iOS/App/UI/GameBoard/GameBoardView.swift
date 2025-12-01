@@ -1063,14 +1063,6 @@ private extension Rotation {
     }
 }
 
-extension ConnectionEndpoint {
-    func rotated(by rotation: Rotation) -> ConnectionEndpoint {
-        guard let direction = self.direction else { return self }
-        let rotatedDirection = direction.rotated(by: rotation)
-        return ConnectionEndpoint(rawValue: rotatedDirection.rawValue) ?? self
-    }
-}
-
 extension CGRect {
     var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
