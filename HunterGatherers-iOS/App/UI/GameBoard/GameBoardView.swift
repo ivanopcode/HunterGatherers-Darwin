@@ -906,14 +906,15 @@ extension UI.GameBoard {
         }
         
         private func bonusBanner(for status: BonusStatus) -> some SwiftUI.View {
+            let vm = GameBoardLogic.bonusBanner(status: status)
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .foregroundColor(.yellow)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Bonus Turn")
+                    Text(vm.title)
                         .font(.caption.bold())
                         .foregroundColor(.white)
-                    Text("\(status.player.displayName): \(status.reason)")
+                    Text(vm.detail)
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.85))
                 }
@@ -931,12 +932,12 @@ extension UI.GameBoard {
         }
         
         private func lastScoreEventView(_ event: ScoreEvent) -> some SwiftUI.View {
-            let winners = event.winners.map { $0.displayName }.joined(separator: ", ")
+            let vm = GameBoardLogic.scoreEventBanner(event)
             return HStack {
-                Image(systemName: "flag.checkered")
+                Image(systemName: vm.icon)
                 VStack(alignment: .leading) {
-                    Text("Scored \(event.totalPoints) on \(event.featureType.displayName)")
-                    Text(winners.isEmpty ? "No winners" : winners)
+                    Text(vm.headline)
+                    Text(vm.subline)
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.8))
                 }
@@ -948,46 +949,43 @@ extension UI.GameBoard {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         
-        private var maxScoreValue: Double {
-            max(1, Double(state.players.map { $0.score }.max() ?? 1))
-        }
-        
         private func scoreboardRow(for player: Player, index: Int) -> some SwiftUI.View {
-            let isActive = index == state.activePlayerIndex
-            let delta = state.scoreDeltas[player.id]
-            let maxScore = maxScoreValue
-            
+            let vm = GameBoardLogic.scoreRows(
+                players: state.players,
+                activeIndex: state.activePlayerIndex,
+                scoreDeltas: state.scoreDeltas
+            )[index]
             return VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(player.id.tint)
+                        .fill(vm.color.tint)
                         .frame(width: 10, height: 10)
-                    Text(player.id.displayName)
+                    Text(vm.displayName)
                         .foregroundColor(.white)
-                        .fontWeight(isActive ? .bold : .regular)
+                        .fontWeight(vm.isActive ? .bold : .regular)
                     Spacer()
-                    Text("\(player.score)")
+                    Text("\(vm.score)")
                         .foregroundColor(.white)
                         .fontWeight(.semibold)
-                    if let delta, delta != 0 {
+                    if let delta = vm.delta, delta != 0 {
                         Text(delta > 0 ? "+\(delta)" : "\(delta)")
                             .font(.caption)
                             .foregroundColor(delta > 0 ? .green : .red)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                 }
-                ProgressView(value: Double(player.score), total: Double(maxScore))
+                ProgressView(value: vm.progress, total: 1.0)
                     .progressViewStyle(.linear)
-                    .tint(player.id.tint)
+                    .tint(vm.color.tint)
             }
             .padding(8)
-            .background(isActive ? Color.white.opacity(0.15) : Color.black.opacity(0.2))
+            .background(vm.isActive ? Color.white.opacity(0.15) : Color.black.opacity(0.2))
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         
         private var finalScoringBanner: some SwiftUI.View {
             Group {
-                if state.phase == .finalScoring {
+                if GameBoardLogic.shouldShowFinalScoring(state.phase) {
                     Text("Final scoring in progress")
                         .font(.callout.bold())
                         .foregroundColor(.white)

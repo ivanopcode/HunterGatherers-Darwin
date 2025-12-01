@@ -23,6 +23,27 @@ enum GameBoardLogic {
         let remainingMenhir: Int
         let totalMenhir: Int
     }
+
+    struct ScoreRow: Equatable {
+        let color: PlayerColor
+        let displayName: String
+        let score: Int
+        let delta: Int?
+        let isActive: Bool
+        let progress: Double
+    }
+
+    struct BonusBanner: Equatable {
+        let title: String
+        let detail: String
+        let tint: PlayerColor
+    }
+
+    struct ScoreEventBanner: Equatable {
+        let icon: String
+        let headline: String
+        let subline: String
+    }
     static func boardOrigin(size: CGSize, offset: CGSize) -> CGPoint {
         CGPoint(
             x: (size.width / 2) + offset.width,
@@ -267,5 +288,46 @@ enum GameBoardLogic {
             remainingMenhir: deckState.menhirDeckCount,
             totalMenhir: deckState.menhirTotalCount
         )
+    }
+
+    static func scoreRows(
+        players: [Player],
+        activeIndex: Int,
+        scoreDeltas: [PlayerColor: Int]
+    ) -> [ScoreRow] {
+        let maxScore = max(1, players.map(\.score).max() ?? 1)
+        return players.enumerated().map { index, player in
+            let delta = scoreDeltas[player.id]
+            return ScoreRow(
+                color: player.id,
+                displayName: player.id.displayName,
+                score: player.score,
+                delta: delta,
+                isActive: index == activeIndex,
+                progress: min(1.0, Double(player.score) / Double(maxScore))
+            )
+        }
+    }
+
+    static func bonusBanner(status: BonusStatus) -> BonusBanner {
+        BonusBanner(
+            title: "Bonus Turn",
+            detail: "\(status.player.displayName): \(status.reason)",
+            tint: status.player
+        )
+    }
+
+    static func scoreEventBanner(_ event: ScoreEvent) -> ScoreEventBanner {
+        let winners = event.winners.map { $0.displayName }.joined(separator: ", ")
+        let subline = winners.isEmpty ? "No winners" : winners
+        return ScoreEventBanner(
+            icon: "flag.checkered",
+            headline: "Scored \(event.totalPoints) on \(event.featureType.displayName)",
+            subline: subline
+        )
+    }
+
+    static func shouldShowFinalScoring(_ phase: GamePhase) -> Bool {
+        phase == .finalScoring
     }
 }

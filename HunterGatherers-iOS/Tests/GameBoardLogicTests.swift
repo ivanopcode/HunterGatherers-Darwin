@@ -192,4 +192,50 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(local?.x, 20)
         XCTAssertEqual(local?.y, 30)
     }
+
+    func testScoreRowsActiveAndDelta() {
+        let players = [
+            Player(color: .yellow, score: 10),
+            Player(color: .red, score: 15)
+        ]
+        let rows = GameBoardLogic.scoreRows(
+            players: players,
+            activeIndex: 1,
+            scoreDeltas: [.yellow: -1, .red: 3]
+        )
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertFalse(rows[0].isActive)
+        XCTAssertEqual(rows[0].delta, -1)
+        XCTAssertTrue(rows[1].isActive)
+        XCTAssertEqual(rows[1].delta, 3)
+        XCTAssertEqual(rows[1].progress, 1.0)
+        XCTAssertLessThan(rows[0].progress, rows[1].progress)
+    }
+
+    func testBonusBannerVM() {
+        let status = BonusStatus(player: .blue, reason: "Closed menhir forest")
+        let vm = GameBoardLogic.bonusBanner(status: status)
+        XCTAssertEqual(vm.title, "Bonus Turn")
+        XCTAssertTrue(vm.detail.contains("Closed menhir forest"))
+        XCTAssertEqual(vm.tint, .blue)
+    }
+
+    func testScoreEventBannerVM() {
+        let event = ScoreEvent(
+            featureID: FeatureID(1),
+            featureType: .forest,
+            totalPoints: 7,
+            winners: [.yellow, .red]
+        )
+        let vm = GameBoardLogic.scoreEventBanner(event)
+        XCTAssertEqual(vm.icon, "flag.checkered")
+        XCTAssertTrue(vm.headline.contains("7"))
+        XCTAssertTrue(vm.subline.contains("Yellow"))
+        XCTAssertTrue(vm.subline.contains("Red"))
+    }
+
+    func testFinalScoringFlag() {
+        XCTAssertTrue(GameBoardLogic.shouldShowFinalScoring(.finalScoring))
+        XCTAssertFalse(GameBoardLogic.shouldShowFinalScoring(.placement))
+    }
 }
