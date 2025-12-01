@@ -477,7 +477,7 @@ extension UI.GameBoard {
                 let edges = tile.rotatedEdges()
                 for direction in Direction.cardinals {
                     guard let terrain = edges[direction] else { continue }
-                    let edgeRect = edgeRect(for: direction, baseRect: rect, thickness: tileSize * 0.15)
+                    let edgeRect = GameBoardLogic.edgeRect(direction: direction, baseRect: rect, thickness: tileSize * 0.15)
                     context.fill(Path(edgeRect), with: .color(color(for: terrain)))
                 }
                 
@@ -504,7 +504,7 @@ extension UI.GameBoard {
                 let connectionColor = color(for: connection.featureType).opacity(0.55)
                 var bounding: CGRect?
                 for slot in rotatedSlots {
-                    let slotRect = slotRectangle(for: slot, baseRect: rect)
+                    let slotRect = GameBoardLogic.slotRectangle(slot: slot, baseRect: rect)
                     context.fill(Path(slotRect), with: .color(connectionColor))
                     bounding = bounding.map { $0.union(slotRect) } ?? slotRect
                 }
@@ -512,21 +512,6 @@ extension UI.GameBoard {
                     let bg = Path(roundedRect: box.insetBy(dx: box.width * -0.05, dy: box.height * -0.05), cornerRadius: 4)
                     context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1 * scale)
                 }
-            }
-        }
-        
-        private func edgeRect(for direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
-            switch direction {
-                case .north:
-                    return CGRect(x: baseRect.minX, y: baseRect.minY, width: baseRect.width, height: thickness)
-                case .south:
-                    return CGRect(x: baseRect.minX, y: baseRect.maxY - thickness, width: baseRect.width, height: thickness)
-                case .east:
-                    return CGRect(x: baseRect.maxX - thickness, y: baseRect.minY, width: thickness, height: baseRect.height)
-                case .west:
-                    return CGRect(x: baseRect.minX, y: baseRect.minY, width: thickness, height: baseRect.height)
-                case .center:
-                    return baseRect
             }
         }
         
@@ -547,38 +532,6 @@ extension UI.GameBoard {
             }
         }
 
-        private func slotRectangle(for slot: EdgeSlot, baseRect: CGRect) -> CGRect {
-            let edgeThickness = min(baseRect.width, baseRect.height) * 0.15
-            let thirdW = baseRect.width / 3
-            let thirdH = baseRect.height / 3
-            switch slot {
-            case .nLeft:
-                return CGRect(x: baseRect.minX, y: baseRect.minY, width: thirdW, height: edgeThickness)
-            case .nCenter:
-                return CGRect(x: baseRect.minX + thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
-            case .nRight:
-                return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
-            case .sLeft:
-                return CGRect(x: baseRect.minX, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
-            case .sCenter:
-                return CGRect(x: baseRect.minX + thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
-            case .sRight:
-                return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
-            case .eLeft:
-                return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
-            case .eCenter:
-                return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
-            case .eRight:
-                return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY, width: edgeThickness, height: thirdH)
-            case .wLeft:
-                return CGRect(x: baseRect.minX, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
-            case .wCenter:
-                return CGRect(x: baseRect.minX, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
-            case .wRight:
-                return CGRect(x: baseRect.minX, y: baseRect.minY, width: edgeThickness, height: thirdH)
-            }
-        }
-        
         private func boardOrigin(for size: CGSize) -> CGPoint {
             CGPoint(
                 x: (size.width / 2) + boardOffset.width,
@@ -629,8 +582,8 @@ extension UI.GameBoard {
         
         private func drawConnections(for tile: BoardTile, in rect: CGRect, scale: CGFloat, context: inout GraphicsContext) {
             for connection in tile.definition.connections {
-                let start = anchorPoint(for: connection.from, in: rect, rotation: tile.instance.rotation)
-                let end = anchorPoint(for: connection.to, in: rect, rotation: tile.instance.rotation)
+                let start = GameBoardLogic.anchorPoint(for: connection.from, in: rect, rotation: tile.instance.rotation)
+                let end = GameBoardLogic.anchorPoint(for: connection.to, in: rect, rotation: tile.instance.rotation)
                 
                 var path = Path()
                 path.move(to: start)
@@ -650,7 +603,7 @@ extension UI.GameBoard {
                     x: rect.minX + CGFloat(anchor.x) * rect.width,
                     y: rect.minY + CGFloat(anchor.y) * rect.height
                 )
-                point = rotate(point, around: rect.center, rotation: tile.instance.rotation)
+                point = GameBoardLogic.rotate(point, around: rect.center, rotation: tile.instance.rotation)
                 var overlay = Path()
                 let dot: CGFloat = 3 * scale
                 overlay.addEllipse(in: CGRect(x: point.x - dot, y: point.y - dot, width: dot * 2, height: dot * 2))
@@ -684,7 +637,7 @@ extension UI.GameBoard {
                                                        fallbackConnectionID: connections.first,
                                                        tile: tile,
                                                        anchorLookup: anchorLookup)
-                        let point = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+                        let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
                         draw(occupant: occupant, at: point, scale: scale, in: &context)
                     }
                     continue
@@ -696,7 +649,7 @@ extension UI.GameBoard {
                 else { continue }
                 
                 let anchor = anchorLookup[connectionID] ?? fallbackVisualAnchor(for: connection)
-                let basePoint = rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+                let basePoint = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
                 draw(occupants: feature.occupants, at: basePoint, scale: scale, in: &context)
                 legacyRendered.insert(featureID)
             }
@@ -789,7 +742,7 @@ extension UI.GameBoard {
                 let slots = rawSlots.map { $0.rotated(by: rotation) }
                 
                                 for slot in slots {
-                                    let p = slotPoint(slot, in: baseRect)
+                                    let p = GameBoardLogic.slotPoint(slot, in: baseRect)
                                     // Increased dot size to cover static asset debug markers
                                     let r: CGFloat = 4 * scale
                                     var dot = Path()
@@ -809,7 +762,7 @@ extension UI.GameBoard {
                 let anchorPos: CGPoint
                 if let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
                     let fallback = fallbackVisualAnchor(for: connection)
-                    anchorPos = rotatedAnchorPoint(for: fallback, in: baseRect, rotation: rotation)
+                    anchorPos = GameBoardLogic.rotatedAnchorPoint(for: fallback, in: baseRect, rotation: rotation)
                 } else {
                     anchorPos = CGPoint(x: baseRect.midX, y: baseRect.midY)
                 }
@@ -852,66 +805,6 @@ extension UI.GameBoard {
                 : connection.slots
         }
 
-        private func slotPoint(_ slot: EdgeSlot, in rect: CGRect) -> CGPoint {
-            let xMid = rect.midX
-            let yMid = rect.midY
-            switch slot {
-            case .nLeft: return CGPoint(x: rect.minX + rect.width * 0.2, y: rect.minY)
-            case .nCenter: return CGPoint(x: xMid, y: rect.minY)
-            case .nRight: return CGPoint(x: rect.maxX - rect.width * 0.2, y: rect.minY)
-            case .eLeft: return CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.2)
-            case .eCenter: return CGPoint(x: rect.maxX, y: yMid)
-            case .eRight: return CGPoint(x: rect.maxX, y: rect.maxY - rect.height * 0.2)
-            case .sLeft: return CGPoint(x: rect.maxX - rect.width * 0.2, y: rect.maxY)
-            case .sCenter: return CGPoint(x: xMid, y: rect.maxY)
-            case .sRight: return CGPoint(x: rect.minX + rect.width * 0.2, y: rect.maxY)
-            case .wLeft: return CGPoint(x: rect.minX, y: rect.maxY - rect.height * 0.2)
-            case .wCenter: return CGPoint(x: rect.minX, y: yMid)
-            case .wRight: return CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.2)
-            }
-        }
-        
-        private func anchorPoint(for endpoint: ConnectionEndpoint, in rect: CGRect, rotation: Rotation) -> CGPoint {
-            let rotated = endpoint.rotated(by: rotation)
-            switch rotated {
-                case .north:
-                    return CGPoint(x: rect.midX, y: rect.minY)
-                case .south:
-                    return CGPoint(x: rect.midX, y: rect.maxY)
-                case .east:
-                    return CGPoint(x: rect.maxX, y: rect.midY)
-                case .west:
-                    return CGPoint(x: rect.minX, y: rect.midY)
-                case .center:
-                    return rect.center
-            }
-        }
-        
-        private func rotate(_ point: CGPoint, around pivot: CGPoint, rotation: Rotation) -> CGPoint {
-            let translated = CGPoint(x: point.x - pivot.x, y: point.y - pivot.y)
-            let angle: CGFloat
-            switch rotation {
-                case .degrees0: angle = 0
-                case .degrees90: angle = .pi / 2
-                case .degrees180: angle = .pi
-                case .degrees270: angle = 3 * .pi / 2
-            }
-            let rotated = CGPoint(
-                x: translated.x * cos(angle) - translated.y * sin(angle),
-                y: translated.x * sin(angle) + translated.y * cos(angle)
-            )
-            return CGPoint(x: rotated.x + pivot.x, y: rotated.y + pivot.y)
-        }
-        
-        private func rotatedAnchorPoint(for anchor: VisualAnchor, in rect: CGRect, rotation: Rotation) -> CGPoint {
-            var point = CGPoint(
-                x: rect.minX + CGFloat(anchor.x) * rect.width,
-                y: rect.minY + CGFloat(anchor.y) * rect.height
-            )
-            point = rotate(point, around: rect.center, rotation: rotation)
-            return point
-        }
-        
         private func fallbackVisualAnchor(for connection: TileConnection) -> VisualAnchor {
             // 1. Try to calculate center from explicit slots
             if !connection.slots.isEmpty {
@@ -1261,7 +1154,7 @@ private extension Rotation {
     }
 }
 
-private extension ConnectionEndpoint {
+extension ConnectionEndpoint {
     func rotated(by rotation: Rotation) -> ConnectionEndpoint {
         guard let direction = self.direction else { return self }
         let rotatedDirection = direction.rotated(by: rotation)
@@ -1269,6 +1162,6 @@ private extension ConnectionEndpoint {
     }
 }
 
-private extension CGRect {
+extension CGRect {
     var center: CGPoint { CGPoint(x: midX, y: midY) }
 }

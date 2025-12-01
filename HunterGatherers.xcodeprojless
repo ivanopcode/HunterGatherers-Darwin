@@ -120,7 +120,10 @@
       },
       "build": {
         "targets": {
-          "app-ios": "all"
+          "app-ios": "all",
+          "app-ios-tests": [
+            "test"
+          ]
         }
       },
       "management": {
@@ -146,18 +149,10 @@
         "commandLineArguments": {},
         "config": "Debug",
         "gatherCoverageData": true,
-        "targets": [
-          {
-            "package": "local-huntergatherers-core/HunterGatherersCoreTests"
-          },
-          {
-            "package": "local-huntergatherers-core/HunterGatherersGameLoopTests"
-          }
-        ],
         "testPlans": [
           {
-            "defaultPlan": true,
-            "path": "Modules/HunterGatherersCore/HunterGatherersCoreTests.xctestplan"
+            "path": "HunterGatherers.xctestplan",
+            "defaultPlan": true
           }
         ]
       }
@@ -544,6 +539,30 @@
         "HunterGatherers-iOS/App Extensions/Share Extension"
       ],
       "type": "app-extension"
+    },
+    "app-ios-tests": {
+      "type": "bundle.unit-test",
+      "platform": "iOS",
+      "deploymentTarget": "17.0",
+      "sources": [
+        "HunterGatherers-iOS/Tests"
+      ],
+      "dependencies": [
+        {
+          "target": "app-ios"
+        }
+      ],
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).tests",
+          "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/HunterGatherers.app/HunterGatherers",
+          "BUNDLE_LOADER": "$(TEST_HOST)",
+          "GENERATE_INFOPLIST_FILE": "YES"
+        },
+        "groups": [
+          "compilerSettings"
+        ]
+      }
     },
     "app-ios-widgets": {
       "dependencies": [],

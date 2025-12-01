@@ -1,0 +1,112 @@
+import Foundation
+import CoreGraphics
+import HunterGatherersCore
+
+/// Pure helper functions for GameBoard rendering and geometry.
+enum GameBoardLogic {
+    static func edgeRect(direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
+        switch direction {
+        case .north:
+            return CGRect(x: baseRect.minX, y: baseRect.minY, width: baseRect.width, height: thickness)
+        case .south:
+            return CGRect(x: baseRect.minX, y: baseRect.maxY - thickness, width: baseRect.width, height: thickness)
+        case .east:
+            return CGRect(x: baseRect.maxX - thickness, y: baseRect.minY, width: thickness, height: baseRect.height)
+        case .west:
+            return CGRect(x: baseRect.minX, y: baseRect.minY, width: thickness, height: baseRect.height)
+        case .center:
+            return baseRect
+        }
+    }
+
+    static func slotRectangle(slot: EdgeSlot, baseRect: CGRect) -> CGRect {
+        let edgeThickness = min(baseRect.width, baseRect.height) * 0.15
+        let thirdW = baseRect.width / 3
+        let thirdH = baseRect.height / 3
+        switch slot {
+        case .nLeft:
+            return CGRect(x: baseRect.minX, y: baseRect.minY, width: thirdW, height: edgeThickness)
+        case .nCenter:
+            return CGRect(x: baseRect.minX + thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
+        case .nRight:
+            return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
+        case .sLeft:
+            return CGRect(x: baseRect.minX, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+        case .sCenter:
+            return CGRect(x: baseRect.minX + thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+        case .sRight:
+            return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+        case .eLeft:
+            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
+        case .eCenter:
+            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
+        case .eRight:
+            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY, width: edgeThickness, height: thirdH)
+        case .wLeft:
+            return CGRect(x: baseRect.minX, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
+        case .wCenter:
+            return CGRect(x: baseRect.minX, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
+        case .wRight:
+            return CGRect(x: baseRect.minX, y: baseRect.minY, width: edgeThickness, height: thirdH)
+        }
+    }
+
+    static func slotPoint(_ slot: EdgeSlot, in rect: CGRect) -> CGPoint {
+        let xMid = rect.midX
+        let yMid = rect.midY
+        switch slot {
+        case .nLeft: return CGPoint(x: rect.minX + rect.width * 0.2, y: rect.minY)
+        case .nCenter: return CGPoint(x: xMid, y: rect.minY)
+        case .nRight: return CGPoint(x: rect.maxX - rect.width * 0.2, y: rect.minY)
+        case .eLeft: return CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.2)
+        case .eCenter: return CGPoint(x: rect.maxX, y: yMid)
+        case .eRight: return CGPoint(x: rect.maxX, y: rect.maxY - rect.height * 0.2)
+        case .sLeft: return CGPoint(x: rect.maxX - rect.width * 0.2, y: rect.maxY)
+        case .sCenter: return CGPoint(x: xMid, y: rect.maxY)
+        case .sRight: return CGPoint(x: rect.minX + rect.width * 0.2, y: rect.maxY)
+        case .wLeft: return CGPoint(x: rect.minX, y: rect.maxY - rect.height * 0.2)
+        case .wCenter: return CGPoint(x: rect.minX, y: yMid)
+        case .wRight: return CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.2)
+        }
+    }
+
+    static func anchorPoint(for endpoint: ConnectionEndpoint, in rect: CGRect, rotation: Rotation) -> CGPoint {
+        let rotated = endpoint.rotated(by: rotation)
+        switch rotated {
+        case .north:
+            return CGPoint(x: rect.midX, y: rect.minY)
+        case .south:
+            return CGPoint(x: rect.midX, y: rect.maxY)
+        case .east:
+            return CGPoint(x: rect.maxX, y: rect.midY)
+        case .west:
+            return CGPoint(x: rect.minX, y: rect.midY)
+        case .center:
+            return rect.center
+        }
+    }
+
+    static func rotate(_ point: CGPoint, around pivot: CGPoint, rotation: Rotation) -> CGPoint {
+        let translated = CGPoint(x: point.x - pivot.x, y: point.y - pivot.y)
+        let angle: CGFloat
+        switch rotation {
+        case .degrees0: angle = 0
+        case .degrees90: angle = .pi / 2
+        case .degrees180: angle = .pi
+        case .degrees270: angle = 3 * .pi / 2
+        }
+        let rotated = CGPoint(
+            x: translated.x * cos(angle) - translated.y * sin(angle),
+            y: translated.x * sin(angle) + translated.y * cos(angle)
+        )
+        return CGPoint(x: rotated.x + pivot.x, y: rotated.y + pivot.y)
+    }
+
+    static func rotatedAnchorPoint(for anchor: VisualAnchor, in rect: CGRect, rotation: Rotation) -> CGPoint {
+        let point = CGPoint(
+            x: rect.minX + CGFloat(anchor.x) * rect.width,
+            y: rect.minY + CGFloat(anchor.y) * rect.height
+        )
+        return rotate(point, around: rect.center, rotation: rotation)
+    }
+}
