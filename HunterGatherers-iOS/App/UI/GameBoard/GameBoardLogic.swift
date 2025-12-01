@@ -4,6 +4,20 @@ import HunterGatherersCore
 
 /// Pure helper functions for GameBoard rendering and geometry.
 enum GameBoardLogic {
+    static func boardOrigin(size: CGSize, offset: CGSize) -> CGPoint {
+        CGPoint(
+            x: (size.width / 2) + offset.width,
+            y: (size.height / 2) + offset.height
+        )
+    }
+
+    static func point(for coordinate: Coordinate, origin: CGPoint, tileSize: CGFloat, zoom: CGFloat) -> CGPoint {
+        CGPoint(
+            x: origin.x + CGFloat(coordinate.x) * tileSize * zoom,
+            y: origin.y - CGFloat(coordinate.y) * tileSize * zoom
+        )
+    }
+
     static func edgeRect(direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {
         switch direction {
         case .north:
@@ -108,5 +122,62 @@ enum GameBoardLogic {
             y: rect.minY + CGFloat(anchor.y) * rect.height
         )
         return rotate(point, around: rect.center, rotation: rotation)
+    }
+
+    static func slotNormalizedPosition(_ slot: EdgeSlot) -> CGPoint {
+        switch slot {
+        case .nLeft:   return CGPoint(x: 0.2, y: 0.05)
+        case .nCenter: return CGPoint(x: 0.5, y: 0.05)
+        case .nRight:  return CGPoint(x: 0.8, y: 0.05)
+
+        case .eLeft:   return CGPoint(x: 0.95, y: 0.2)
+        case .eCenter: return CGPoint(x: 0.95, y: 0.5)
+        case .eRight:  return CGPoint(x: 0.95, y: 0.8)
+
+        case .sRight:  return CGPoint(x: 0.2, y: 0.95)
+        case .sCenter: return CGPoint(x: 0.5, y: 0.95)
+        case .sLeft:   return CGPoint(x: 0.8, y: 0.95)
+
+        case .wRight:  return CGPoint(x: 0.05, y: 0.2)
+        case .wCenter: return CGPoint(x: 0.05, y: 0.5)
+        case .wLeft:   return CGPoint(x: 0.05, y: 0.8)
+        }
+    }
+
+    static func directionNormalizedPosition(_ direction: Direction) -> CGPoint? {
+        switch direction {
+        case .north: return CGPoint(x: 0.5, y: 0.1)
+        case .east:  return CGPoint(x: 0.9, y: 0.5)
+        case .south: return CGPoint(x: 0.5, y: 0.9)
+        case .west:  return CGPoint(x: 0.1, y: 0.5)
+        case .center: return CGPoint(x: 0.5, y: 0.5)
+        }
+    }
+
+    static func fallbackVisualAnchor(for connection: TileConnection) -> VisualAnchor {
+        // 1. Try to calculate center from explicit slots
+        if !connection.slots.isEmpty {
+            let points = connection.slots.map { slotNormalizedPosition($0) }
+            let avgX = points.map(\.x).reduce(0, +) / CGFloat(points.count)
+            let avgY = points.map(\.y).reduce(0, +) / CGFloat(points.count)
+            // Pull towards center slightly to avoid edge clipping
+            let centeredX = 0.5 + (avgX - 0.5) * 0.7
+            let centeredY = 0.5 + (avgY - 0.5) * 0.7
+            return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: centeredX, y: centeredY)
+        }
+
+        // 2. Fallback to cardinal directions
+        let directions = connection.cardinalDirections
+        if !directions.isEmpty {
+            let points = directions.compactMap { directionNormalizedPosition($0) }
+            if !points.isEmpty {
+                let avgX = points.map(\.x).reduce(0, +) / CGFloat(points.count)
+                let avgY = points.map(\.y).reduce(0, +) / CGFloat(points.count)
+                return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: avgX, y: avgY)
+            }
+        }
+
+        // 3. Absolute fallback
+        return VisualAnchor(connectionID: connection.id, type: connection.featureType.rawValue, x: 0.5, y: 0.5)
     }
 }

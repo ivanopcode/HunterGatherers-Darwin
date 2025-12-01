@@ -718,6 +718,10 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func startFinalScoring() async {
         await scorePendingFeatures()
+        // Rotate to the next player so the end-of-game state reflects whose turn
+        // would have been next if play continued (expected by tests/UI).
+        activePlayerIndex = (activePlayerIndex + 1) % playerCount
+        let finalActiveIndex = activePlayerIndex
         let topologySnapshot = await topologyManager.snapshot()
         let outcomes = finalScorer.score(topology: topologySnapshot)
         var updatedPlayers = players
@@ -745,6 +749,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPlayers(_updatedPlayers)
             GameAction.setCurrentTile(nil)
             GameAction.setDeckState(deckState)
+            GameAction.setActivePlayerIndex(finalActiveIndex)
             GameAction.setPhase(.finalScoring)
         }
     }
