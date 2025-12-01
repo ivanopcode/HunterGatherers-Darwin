@@ -66,9 +66,12 @@
     "local-swift-stdlibplus": {
       "path": ".packages/swift-stdlibplus/"
     },
+    "local-swift-orderedidset": {
+      "path": ".packages/swift-orderedidset/"
+    },
     "remote-swift-orderedidset": {
       "url": "git@github.com:ivalx1s/swift-orderedidset.git",
-      "version": "main"
+      "version": "1.5.0"
     },
     "local-swiftui-relux": {
       "path": ".packages/swiftui-relux/"
@@ -361,7 +364,7 @@
           "product": "HapticsHelper"
         },
         {
-          "package": "remote-swift-orderedidset",
+          "package": "local-swift-orderedidset",
           "product": "OrderedIDSet"
         },
         {
