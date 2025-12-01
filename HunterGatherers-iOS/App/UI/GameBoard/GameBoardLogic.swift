@@ -64,6 +64,36 @@ enum GameBoardLogic {
         let badge: DebugBadge
     }
 
+    enum DebugColor {
+        case red
+        case green
+        case black
+        case white
+    }
+
+    struct DebugDotInstruction: Equatable {
+        let rect: CGRect
+        let fill: DebugColor
+        let stroke: DebugColor
+        let strokeWidth: CGFloat
+    }
+
+    struct DebugBadgeInstruction: Equatable {
+        let rect: CGRect
+        let fill: DebugColor
+        let stroke: DebugColor
+        let strokeWidth: CGFloat
+        let cornerRadius: CGFloat
+        let label: String
+        let textColor: DebugColor
+        let textSize: CGFloat
+    }
+
+    struct DebugDrawInstructions: Equatable {
+        let dots: [DebugDotInstruction]
+        let badges: [DebugBadgeInstruction]
+    }
+
     private static func playerName(_ color: PlayerColor) -> String {
         color.rawValue.capitalized
     }
@@ -368,6 +398,44 @@ enum GameBoardLogic {
 
     static func shouldShowFinalScoring(_ phase: GamePhase) -> Bool {
         phase == .finalScoring
+    }
+
+    static func debugDrawInstructions(
+        tile: BoardTile,
+        topology: TopologySnapshot,
+        coordinate: Coordinate,
+        tileSize: CGFloat,
+        origin: CGPoint
+    ) -> DebugDrawInstructions {
+        let features = debugFeatures(tile: tile, topology: topology, coordinate: coordinate, tileSize: tileSize, origin: origin)
+        let scale = tileSize / baseTileSize
+
+        let dots = features.flatMap { vm in
+            vm.dots.map { dot in
+                DebugDotInstruction(
+                    rect: CGRect(x: dot.point.x - dot.radius, y: dot.point.y - dot.radius, width: dot.radius * 2, height: dot.radius * 2),
+                    fill: dot.isOpen ? .red : .green,
+                    stroke: .black,
+                    strokeWidth: 1 * scale
+                )
+            }
+        }
+
+        let badges = features.compactMap { vm -> DebugBadgeInstruction? in
+            guard !vm.badge.label.isEmpty else { return nil }
+            return DebugBadgeInstruction(
+                rect: vm.badge.rect,
+                fill: vm.badge.isOpen ? .black : .green,
+                stroke: .white,
+                strokeWidth: 1.5 * scale,
+                cornerRadius: 4 * scale,
+                label: vm.badge.label,
+                textColor: vm.badge.isOpen ? .white : .black,
+                textSize: 8 * scale
+            )
+        }
+
+        return DebugDrawInstructions(dots: dots, badges: badges)
     }
 
     static func featureSlots(
