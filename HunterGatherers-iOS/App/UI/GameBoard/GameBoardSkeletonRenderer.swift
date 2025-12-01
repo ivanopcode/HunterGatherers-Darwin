@@ -1,4 +1,5 @@
 import SwiftUI
+import HunterGatherersCore
 
 struct GameBoardSkeletonRenderer {
     static func render(
