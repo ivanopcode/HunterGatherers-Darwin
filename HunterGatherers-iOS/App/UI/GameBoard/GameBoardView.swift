@@ -484,7 +484,7 @@ extension UI.GameBoard {
                     rect: rect,
                     scale: scale,
                     context: &context,
-                    colorForPalette: color(for:)
+                    colorForPalette: GameBoardSkeletonRenderer.color(for:)
                 )
             }
             

@@ -2,6 +2,15 @@ import SwiftUI
 import HunterGatherersCore
 
 struct GameBoardSkeletonRenderer {
+    static func color(for palette: GameBoardLogic.Palette) -> Color {
+        switch palette {
+        case .forest: return Color.green.opacity(0.7)
+        case .grass: return Color.yellow.opacity(0.6)
+        case .river: return Color.blue.opacity(0.7)
+        case .lake: return Color.cyan.opacity(0.7)
+        }
+    }
+
     static func render(
         tile: BoardTile,
         rect: CGRect,

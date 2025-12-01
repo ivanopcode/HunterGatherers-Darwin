@@ -3,6 +3,15 @@ import HunterGatherersCore
 import HunterGatherersGameLoop
 
 struct GameBoardDebugRenderer {
+    static func color(for debugColor: GameBoardLogic.DebugColor) -> Color {
+        switch debugColor {
+        case .red: return .red
+        case .green: return .green
+        case .black: return .black
+        case .white: return .white
+        }
+    }
+
     static func renderDebugFeatureInfo(
         tile: BoardTile,
         topology: TopologySnapshot,
@@ -10,7 +19,7 @@ struct GameBoardDebugRenderer {
         tileSize: CGFloat,
         origin: CGPoint,
         context: inout GraphicsContext,
-        colorMapper: (GameBoardLogic.DebugColor) -> Color
+        colorMapper: (GameBoardLogic.DebugColor) -> Color = GameBoardDebugRenderer.color(for:)
     ) {
         let instructions = GameBoardLogic.debugDrawInstructions(
             tile: tile,
