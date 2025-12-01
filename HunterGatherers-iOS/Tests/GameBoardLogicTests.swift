@@ -253,10 +253,25 @@ final class GameBoardLogicTests: XCTestCase {
             connections: [connection]
         )
         let tile = BoardTile(instance: TileInstance(definitionID: "T", coordinate: .init(x: 0, y: 0), rotation: .degrees0), definition: tileDef)
-        var topo = TopologySnapshot(features: [:], tileFeatures: [:])
         let featureID = FeatureID(1)
-        topo.features[featureID] = Feature(id: featureID, type: .grassland, memberTiles: [tile.instance.coordinate], openConnectors: 0, occupants: [], fish: 0, mushrooms: 0, animals: [:], hasMenhir: false, lakeCount: 0, systemID: nil, terminatingLakes: [])
-        topo.tileFeatures[tile.instance.coordinate] = [0: featureID]
+        let feature = Feature(
+            id: featureID,
+            type: .grassland,
+            memberTiles: [tile.instance.coordinate],
+            openConnectors: 0,
+            occupants: [],
+            fish: 0,
+            mushrooms: 0,
+            animals: [:],
+            hasMenhir: false,
+            lakeCount: 0,
+            systemID: nil,
+            terminatingLakes: []
+        )
+        let topo = TopologySnapshot(
+            features: [featureID: feature],
+            tileFeatures: [tile.instance.coordinate: [0: featureID]]
+        )
 
         let vms = GameBoardLogic.debugFeatures(
             tile: tile,
