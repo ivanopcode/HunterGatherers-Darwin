@@ -363,6 +363,10 @@
         {
           "package": "local-huntergatherers-core",
           "product": "HunterGatherersGameLoop"
+        },
+        {
+          "package": "local-swift-collections",
+          "product": "Collections"
         }
       ],
       "deploymentTarget": "17.0",
