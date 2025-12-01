@@ -33,8 +33,7 @@ extension UI.GameBoard {
                             coordinate: coordinate,
                             tileSize: tileSize * zoom,
                             origin: origin,
-                            context: &layer,
-                            colorMapper: GameBoardLogic.color(for:)
+                            context: &layer
                         )
                     }
                 }
