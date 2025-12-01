@@ -1,0 +1,29 @@
+import SwiftUI
+
+struct GameBoardDebugRenderer {
+    static func render(
+        instructions: GameBoardLogic.DebugDrawInstructions,
+        context: inout GraphicsContext,
+        colorMapper: (GameBoardLogic.DebugColor) -> Color
+    ) {
+        for dot in instructions.dots {
+            var path = Path()
+            path.addEllipse(in: dot.rect)
+            context.fill(path, with: .color(colorMapper(dot.fill).opacity(0.9)))
+            context.stroke(path, with: .color(colorMapper(dot.stroke).opacity(0.8)), lineWidth: dot.strokeWidth)
+        }
+
+        for badge in instructions.badges {
+            let badgePath = Path(roundedRect: badge.rect, cornerRadius: badge.cornerRadius)
+            let fillOpacity: Double = badge.fill == .black ? 0.7 : 0.9
+            context.fill(badgePath, with: .color(colorMapper(badge.fill).opacity(fillOpacity)))
+            context.stroke(badgePath, with: .color(colorMapper(badge.stroke).opacity(0.5)), lineWidth: badge.strokeWidth)
+
+            let text = Text(badge.label)
+                .font(.system(size: badge.textSize, weight: .bold))
+                .foregroundColor(colorMapper(badge.textColor))
+            let resolved = context.resolve(text)
+            context.draw(resolved, at: CGPoint(x: badge.rect.midX, y: badge.rect.midY), anchor: .center)
+        }
+    }
+}

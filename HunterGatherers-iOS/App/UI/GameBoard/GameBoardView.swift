@@ -713,25 +713,11 @@ extension UI.GameBoard {
                 origin: origin
             )
 
-            for dot in instructions.dots {
-                var path = Path()
-                path.addEllipse(in: dot.rect)
-                context.fill(path, with: .color(color(for: dot.fill).opacity(0.9)))
-                context.stroke(path, with: .color(color(for: dot.stroke).opacity(0.8)), lineWidth: dot.strokeWidth)
-            }
-
-            for badge in instructions.badges {
-                let badgePath = Path(roundedRect: badge.rect, cornerRadius: badge.cornerRadius)
-                let fillOpacity: Double = badge.fill == .black ? 0.7 : 0.9
-                context.fill(badgePath, with: .color(color(for: badge.fill).opacity(fillOpacity)))
-                context.stroke(badgePath, with: .color(color(for: badge.stroke).opacity(0.5)), lineWidth: badge.strokeWidth)
-
-                let text = Text(badge.label)
-                    .font(.system(size: badge.textSize, weight: .bold))
-                    .foregroundColor(color(for: badge.textColor))
-                let resolved = context.resolve(text)
-                context.draw(resolved, at: CGPoint(x: badge.rect.midX, y: badge.rect.midY), anchor: .center)
-            }
+            GameBoardDebugRenderer.render(
+                instructions: instructions,
+                context: &context,
+                colorMapper: color(for:)
+            )
         }
 
         private func featureSlots(for connectionID: Int, in coordinate: Coordinate) -> [EdgeSlot] {
