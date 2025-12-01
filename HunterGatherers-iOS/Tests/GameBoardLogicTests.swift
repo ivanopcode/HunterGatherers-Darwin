@@ -281,7 +281,10 @@ final class GameBoardLogicTests: XCTestCase {
             origin: CGPoint(x: 50, y: 50)
         )
         XCTAssertEqual(vms.count, 1)
-        let vm = try XCTUnwrap(vms.first)
+        guard let vm = vms.first else {
+            XCTFail("Expected debug VM")
+            return
+        }
         XCTAssertEqual(vm.featureID, featureID)
         XCTAssertEqual(vm.dots.count, 2) // nCenter + sCenter
         XCTAssertFalse(vm.badge.isOpen)
