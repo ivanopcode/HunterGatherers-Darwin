@@ -14,7 +14,7 @@ extension UI.GameBoard {
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
         
-        private let tileSize: CGFloat = 96
+        private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
         
         var body: some SwiftUI.View {

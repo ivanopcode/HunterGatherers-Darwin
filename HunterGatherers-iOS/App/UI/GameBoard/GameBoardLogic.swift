@@ -6,6 +6,7 @@ import HunterGatherersGameLoop
 
 /// Pure helper functions for GameBoard rendering and geometry.
 enum GameBoardLogic {
+    static let baseTileSize: CGFloat = 96
     enum Palette {
         case forest
         case grass
@@ -419,7 +420,7 @@ enum GameBoardLogic {
                 tileDefinition: tile.definition
             )
             let slots = rawSlots.map { $0.rotated(by: rotation) }
-            let dotRadius = 4 * (tileSize / 96)
+            let dotRadius = 4 * (tileSize / baseTileSize)
             let dots = slots.map { slot -> DebugSlotDot in
                 let p = slotPoint(slot, in: baseRect)
                 return DebugSlotDot(point: p, isOpen: isOpen, radius: dotRadius)
@@ -438,7 +439,7 @@ enum GameBoardLogic {
             let charHeight: CGFloat = 8
             let paddingX: CGFloat = 4
             let paddingY: CGFloat = 2
-            let scale = tileSize / 96
+            let scale = tileSize / baseTileSize
             let textWidth = charWidth * CGFloat("F\(featureID.rawValue)".count)
             let textHeight = charHeight
             let badgeRect = CGRect(
