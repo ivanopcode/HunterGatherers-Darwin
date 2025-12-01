@@ -292,4 +292,36 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertGreaterThan(vm.badge.rect.width, 0)
         XCTAssertGreaterThan(vm.dots.first?.radius ?? 0, 0)
     }
+
+    func testDebugDrawInstructionsScaling() {
+        let connection = TileConnection(id: 0, from: .north, to: .south, featureType: .grassland, slots: [.nCenter, .sCenter])
+        let tileDef = TileDefinition(
+            id: "T",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [connection]
+        )
+        let tile = BoardTile(instance: TileInstance(definitionID: "T", coordinate: .init(x: 0, y: 0), rotation: .degrees0), definition: tileDef)
+        let featureID = FeatureID(1)
+        let feature = Feature(id: featureID, type: .grassland, memberTiles: [tile.instance.coordinate])
+        let topo = TopologySnapshot(
+            features: [featureID: feature],
+            tileFeatures: [tile.instance.coordinate: [0: featureID]]
+        )
+
+        let instr = GameBoardLogic.debugDrawInstructions(
+            tile: tile,
+            topology: topo,
+            coordinate: tile.instance.coordinate,
+            tileSize: 192, // 2x base
+            origin: CGPoint(x: 100, y: 100)
+        )
+        XCTAssertEqual(instr.dots.count, 2)
+        // radius scales with tile size (base radius 4 -> doubled)
+        let width = instr.dots.first?.rect.width ?? 0
+        XCTAssertGreaterThan(width, 8) // should be ~16
+        XCTAssertEqual(instr.badges.count, 1)
+        let badge = try XCTUnwrap(instr.badges.first)
+        XCTAssertGreaterThan(badge.cornerRadius, 4) // scaled corner radius
+    }
 }

@@ -231,6 +231,15 @@ extension UI.GameBoard {
             }
         }
 
+        private func color(for debugColor: GameBoardLogic.DebugColor) -> SwiftUI.Color {
+            switch debugColor {
+            case .red: return .red
+            case .green: return .green
+            case .black: return .black
+            case .white: return .white
+            }
+        }
+
         private var previewSize: CGFloat {
             tileSize * zoom
         }
@@ -696,7 +705,7 @@ extension UI.GameBoard {
                   let tile = state.tiles[coordinate]
             else { return }
 
-            let vms = GameBoardLogic.debugFeatures(
+            let instructions = GameBoardLogic.debugDrawInstructions(
                 tile: tile,
                 topology: topology,
                 coordinate: coordinate,
@@ -704,32 +713,24 @@ extension UI.GameBoard {
                 origin: origin
             )
 
-            let scale = max(0.5, tileSize / self.tileSize)
+            for dot in instructions.dots {
+                var path = Path()
+                path.addEllipse(in: dot.rect)
+                context.fill(path, with: .color(color(for: dot.fill).opacity(0.9)))
+                context.stroke(path, with: .color(color(for: dot.stroke).opacity(0.8)), lineWidth: dot.strokeWidth)
+            }
 
-            for vm in vms {
-                // dots
-                for dotVM in vm.dots {
-                    let r = dotVM.radius
-                    var dot = Path()
-                    dot.addEllipse(in: CGRect(x: dotVM.point.x - r, y: dotVM.point.y - r, width: r * 2, height: r * 2))
-                    let color: Color = dotVM.isOpen ? .red : .green
-                    context.fill(dot, with: .color(color.opacity(0.9)))
-                    context.stroke(dot, with: .color(.black.opacity(0.8)), lineWidth: 1 * scale)
-                }
+            for badge in instructions.badges {
+                let badgePath = Path(roundedRect: badge.rect, cornerRadius: badge.cornerRadius)
+                let fillOpacity: Double = badge.fill == .black ? 0.7 : 0.9
+                context.fill(badgePath, with: .color(color(for: badge.fill).opacity(fillOpacity)))
+                context.stroke(badgePath, with: .color(color(for: badge.stroke).opacity(0.5)), lineWidth: badge.strokeWidth)
 
-                // badge
-                let text = Text(vm.badge.label)
-                    .font(.system(size: 8 * scale, weight: .bold))
-                    .foregroundColor(vm.badge.isOpen ? .white : .black)
-
-                let badgeRect = vm.badge.rect
-                let badgePath = Path(roundedRect: badgeRect, cornerRadius: 4 * scale)
-                let badgeColor = vm.badge.isOpen ? Color.black.opacity(0.7) : Color.green.opacity(0.9)
-                
-                context.fill(badgePath, with: .color(badgeColor))
-                context.stroke(badgePath, with: .color(.white.opacity(0.5)), lineWidth: 1.5 * scale)
+                let text = Text(badge.label)
+                    .font(.system(size: badge.textSize, weight: .bold))
+                    .foregroundColor(color(for: badge.textColor))
                 let resolved = context.resolve(text)
-                context.draw(resolved, at: CGPoint(x: badgeRect.midX, y: badgeRect.midY), anchor: .center)
+                context.draw(resolved, at: CGPoint(x: badge.rect.midX, y: badge.rect.midY), anchor: .center)
             }
         }
 
