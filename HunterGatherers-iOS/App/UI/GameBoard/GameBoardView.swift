@@ -705,16 +705,12 @@ extension UI.GameBoard {
                   let tile = state.tiles[coordinate]
             else { return }
 
-            let instructions = GameBoardLogic.debugDrawInstructions(
+            GameBoardDebugRenderer.renderDebugFeatureInfo(
                 tile: tile,
                 topology: topology,
                 coordinate: coordinate,
                 tileSize: tileSize,
-                origin: origin
-            )
-
-            GameBoardDebugRenderer.render(
-                instructions: instructions,
+                origin: origin,
                 context: &context,
                 colorMapper: color(for:)
             )

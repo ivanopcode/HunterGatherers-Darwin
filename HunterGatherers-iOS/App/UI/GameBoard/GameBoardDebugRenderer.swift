@@ -1,6 +1,27 @@
 import SwiftUI
+import HunterGatherersCore
+import HunterGatherersGameLoop
 
 struct GameBoardDebugRenderer {
+    static func renderDebugFeatureInfo(
+        tile: BoardTile,
+        topology: TopologySnapshot,
+        coordinate: Coordinate,
+        tileSize: CGFloat,
+        origin: CGPoint,
+        context: inout GraphicsContext,
+        colorMapper: (GameBoardLogic.DebugColor) -> Color
+    ) {
+        let instructions = GameBoardLogic.debugDrawInstructions(
+            tile: tile,
+            topology: topology,
+            coordinate: coordinate,
+            tileSize: tileSize,
+            origin: origin
+        )
+        render(instructions: instructions, context: &context, colorMapper: colorMapper)
+    }
+
     static func render(
         instructions: GameBoardLogic.DebugDrawInstructions,
         context: inout GraphicsContext,
