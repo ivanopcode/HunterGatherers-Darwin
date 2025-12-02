@@ -158,7 +158,7 @@
         "gatherCoverageData": true,
         "testPlans": [
           {
-            "path": "HunterGatherers.xctestplan",
+            "path": "TundraClans.xctestplan",
             "defaultPlan": true
           }
         ]
