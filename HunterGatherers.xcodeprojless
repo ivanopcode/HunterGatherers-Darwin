@@ -4,7 +4,7 @@
     "Debug": "debug",
     "Release": "release"
   },
-  "name": "HunterGatherers",
+  "name": "TundraClans",
   "options": {
     "createIntermediateGroups": true,
     "defaultConfig": "Debug",
@@ -425,15 +425,16 @@
       "platform": "iOS",
       "settings": {
         "base": {
+                    "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
           "CODE_SIGN_ENTITLEMENTS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Configs/HunterGatherers.entitlements",
           "CODE_SIGN_IDENTITY": "Apple Development",
           "DEVELOPMENT_ASSET_PATHS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Assets/Assets.xcassets",
           "HEADER_SEARCH_PATHS": "\"$(TARGET_TEMP_DIR)/../$(PROJECT_NAME).build/DerivedSources\"",
           "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "PRODUCT_DISPLAY_NAME": "HunterGatherers",
-          "PRODUCT_MODULE_NAME": "$(PRODUCT_NAME_BASE)",
+          "PRODUCT_DISPLAY_NAME": "Tundra Clans",
+          "PRODUCT_MODULE_NAME": "TundraClans",
           "PRODUCT_NAME": "$(PRODUCT_NAME_BASE)",
-          "PRODUCT_NAME_BASE": "HunterGatherers",
+          "PRODUCT_NAME_BASE": "TundraClans",
           "TARGETED_DEVICE_FAMILY": "1,2",
           "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX)"
         },
@@ -486,7 +487,7 @@
           "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
           "CODE_SIGN_IDENTITY": "Apple Development",
           "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "PRODUCT_DISPLAY_NAME": "HunterGatherers",
+          "PRODUCT_DISPLAY_NAME": "Tundra Clans",
           "TARGETED_DEVICE_FAMILY": "1",
           "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).notification-service"
         },
@@ -534,7 +535,7 @@
           "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
           "CODE_SIGN_IDENTITY": "Apple Development",
           "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
-          "PRODUCT_DISPLAY_NAME": "HunterGatherers",
+          "PRODUCT_DISPLAY_NAME": "Tundra Clans",
           "TARGETED_DEVICE_FAMILY": "1",
           "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "$(HOST_BUNDLE_IDENTIFIER_SUFFIX).share-extension"
         },
@@ -570,9 +571,11 @@
       "settings": {
         "base": {
           "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).tests",
-          "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/HunterGatherers.app/HunterGatherers",
+          "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/$(HOST_PRODUCT_MODULE_NAME).app/$(HOST_PRODUCT_MODULE_NAME)",
           "BUNDLE_LOADER": "$(TEST_HOST)",
-          "GENERATE_INFOPLIST_FILE": "YES"
+          "GENERATE_INFOPLIST_FILE": "YES",
+                    "PRODUCT_MODULE_NAME": "TundraClansUnitTests",
+                    "HOST_PRODUCT_MODULE_NAME": "TundraClans"
         },
         "groups": [
           "compilerSettings"

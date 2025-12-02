@@ -1,5 +1,5 @@
 import XCTest
-@testable import HunterGatherers
+@testable import TundraClans
 @testable import HunterGatherersCore
 import HunterGatherersGameLoop
 

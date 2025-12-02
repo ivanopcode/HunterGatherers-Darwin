@@ -1,5 +1,5 @@
 import Testing
-@testable import HunterGatherers
+@testable import TundraClans
 import HunterGatherersCore
 
 struct GameBoardModelsTests {
