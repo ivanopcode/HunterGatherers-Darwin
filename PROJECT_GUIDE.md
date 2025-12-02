@@ -83,6 +83,13 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
    open HunterGatherers.xcodeproj
    ```
 
+### Worktrees with `xcgen`
+
+- **Install hooks once:** `xcgen install-hooks` sets up a post-checkout hook so each branch/worktree gets its own `.packages` symlink.
+- **Create a new worktree + branch with deps copied:** from the root worktree run `xcgen worktree add ../HG-feature feature/my-feature --from main`. Omit `--from` to base on the current branch; add `--skip-dependencies-copy` if you prefer a clean fetch.
+- **Initialize the new worktree:** inside the new folder run `xcgen fetch HunterGatherers.xcodeprojless` then `xcgen HunterGatherers.xcodeprojless` to wire local dependencies and generate the project.
+- **Resync manually if needed:** run `xcgen worktree post-checkout` in a worktree if the hook did not run (e.g., after manual branch switches).
+
 ### Running Tests
 
 **Headless tests with coverage (full suite via test plan):**
