@@ -323,8 +323,8 @@
       "DEVELOPMENT_TEAM": "V8V53456PB",
       "GENERATE_INFOPLIST_FILE": "YES",
       "HOST_BUNDLE_IDENTIFIER_SUFFIX": "app-ios",
-      "OWNER_NAME": "Eatml Ltd.",
-      "PROJECT_BUNDLE_ID_BASE": "com.eatml.huntergatherers"
+      "OWNER_NAME": "Waio Ltd.",
+      "PROJECT_BUNDLE_ID_BASE": "do.waio.hg"
     }
   },
   "targets": {
