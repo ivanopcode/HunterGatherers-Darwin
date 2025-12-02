@@ -272,6 +272,7 @@ final class GameBoardLogicTests: XCTestCase {
             features: [featureID: feature],
             tileFeatures: [tile.instance.coordinate: [0: featureID]]
         )
+        let connectionLookup = Dictionary(uniqueKeysWithValues: tileDef.connections.map { ($0.id, $0) })
 
         let vms = GameBoardLogic.debugFeatures(
             tile: tile,
