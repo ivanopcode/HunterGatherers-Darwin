@@ -92,6 +92,25 @@ struct GameBoardStateTests {
         let ordered = await sorter.sorted(from: map)
         #expect(ordered.map { $0.tile.definition.id } == ["C", "A", "B"])
     }
+
+    @Test
+    func renderableTileCachesConnectionLookup() {
+        let connection = TileConnection(id: 7, from: .north, to: .south, featureType: .grassland, slots: [.nCenter, .sCenter])
+        let tileDef = TileDefinition(
+            id: "T",
+            deck: .regular,
+            edges: [:],
+            connections: [connection]
+        )
+        let tile = BoardTile(instance: TileInstance(definitionID: "T", coordinate: .init(x: 0, y: 0), rotation: .degrees0), definition: tileDef)
+        let renderable = RenderableTile(tile: tile)
+        #expect(renderable.connectionLookup[7]?.featureType == .grassland)
+        // Rotation changes should reflect in equality/hash but lookup remains cached from init
+        let sameCoord = BoardTile(instance: TileInstance(definitionID: "T", coordinate: .init(x: 0, y: 0), rotation: .degrees90), definition: tileDef)
+        let renderable2 = RenderableTile(tile: sameCoord)
+        #expect(renderable != renderable2) // rotation differs
+        #expect(renderable2.connectionLookup[7]?.featureType == .grassland)
+    }
 }
 
 private actor FakeSorter: GameBoardTileSorting {
