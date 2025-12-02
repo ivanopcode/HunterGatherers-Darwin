@@ -26,12 +26,14 @@ extension UI.GameBoard {
                             for renderable in state.tiles {
                                 let coordinate = renderable.coordinate
                                 let tile = renderable.tile
+                                let connectionByID = tile.definition.connections.reduce(into: [Int: TileConnection]()) { $0[$1.id] = $1 }
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
                                 if state.showDebugIndicators, let topologySnapshot {
                                     GameBoardDebugRenderer.renderDebugFeatureInfo(
                                         tile: tile,
                                         topology: topologySnapshot,
+                                        connectionLookup: connectionByID,
                                         coordinate: coordinate,
                                         tileSize: tileSize * zoom,
                                         origin: origin,
@@ -633,14 +635,16 @@ extension UI.GameBoard {
             }
         }
         
-        private func featureSlots(for connectionID: Int, in coordinate: Coordinate) -> [EdgeSlot] {
+        private func featureSlots(for connectionID: Int, in coordinate: Coordinate, connectionLookup: [Int: TileConnection]) -> [EdgeSlot] {
             guard let topology = topologySnapshot,
-                  let tile = state.tile(for: coordinate) else { return [] }
+                  let tile = state.tile(for: coordinate),
+                  let connection = connectionLookup[connectionID] else { return [] }
             return GameBoardLogic.featureSlots(
                 for: connectionID,
                 coordinate: coordinate,
                 topology: topology,
-                tileDefinition: tile.definition
+                tileDefinition: tile.definition,
+                connection: connection
             )
         }
         

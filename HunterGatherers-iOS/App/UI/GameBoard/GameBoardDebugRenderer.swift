@@ -15,6 +15,7 @@ struct GameBoardDebugRenderer {
     static func renderDebugFeatureInfo(
         tile: BoardTile,
         topology: TopologySnapshot,
+        connectionLookup: [Int: TileConnection],
         coordinate: Coordinate,
         tileSize: CGFloat,
         origin: CGPoint,
@@ -24,6 +25,7 @@ struct GameBoardDebugRenderer {
         let instructions = GameBoardLogic.debugDrawInstructions(
             tile: tile,
             topology: topology,
+            connectionLookup: connectionLookup,
             coordinate: coordinate,
             tileSize: tileSize,
             origin: origin

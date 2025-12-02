@@ -403,11 +403,12 @@ enum GameBoardLogic {
     static func debugDrawInstructions(
         tile: BoardTile,
         topology: TopologySnapshot,
+        connectionLookup: [Int: TileConnection],
         coordinate: Coordinate,
         tileSize: CGFloat,
         origin: CGPoint
     ) -> DebugDrawInstructions {
-        let features = debugFeatures(tile: tile, topology: topology, coordinate: coordinate, tileSize: tileSize, origin: origin)
+        let features = debugFeatures(tile: tile, topology: topology, connectionLookup: connectionLookup, coordinate: coordinate, tileSize: tileSize, origin: origin)
         let scale = tileSize / baseTileSize
 
         let dots = features.flatMap { vm in
@@ -442,13 +443,16 @@ enum GameBoardLogic {
         for connectionID: Int,
         coordinate: Coordinate,
         topology: TopologySnapshot,
-        tileDefinition: TileDefinition
+        tileDefinition: TileDefinition,
+        connection: TileConnection? = nil
     ) -> [EdgeSlot] {
         guard
             let featureID = topology.tileFeatures[coordinate]?[connectionID],
-            topology.features[featureID] != nil,
-            let connection = tileDefinition.connections.first(where: { $0.id == connectionID })
+            topology.features[featureID] != nil
         else { return [] }
+
+        let connection = connection ?? tileDefinition.connections.first { $0.id == connectionID }
+        guard let connection else { return [] }
 
         return connection.slots.isEmpty
             ? connection.cardinalDirections.flatMap { $0.fullSlots }
@@ -458,6 +462,7 @@ enum GameBoardLogic {
     static func debugFeatures(
         tile: BoardTile,
         topology: TopologySnapshot,
+        connectionLookup: [Int: TileConnection],
         coordinate: Coordinate,
         tileSize: CGFloat,
         origin: CGPoint
@@ -476,7 +481,7 @@ enum GameBoardLogic {
 
         for (connectionID, featureID) in connectionMap {
             guard let feature = topology.features[featureID],
-                  let tileDefConnection = tile.definition.connections.first(where: { $0.id == connectionID })
+                  let tileDefConnection = connectionLookup[connectionID]
             else { continue }
 
             let isOpen = feature.openConnectors > 0
@@ -485,7 +490,8 @@ enum GameBoardLogic {
                 for: connectionID,
                 coordinate: coordinate,
                 topology: topology,
-                tileDefinition: tile.definition
+                tileDefinition: tile.definition,
+                connection: tileDefConnection
             )
             let slots = rawSlots.map { $0.rotated(by: rotation) }
             let dotRadius = 4 * (tileSize / baseTileSize)
