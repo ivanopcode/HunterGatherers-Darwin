@@ -23,7 +23,7 @@ struct GameBoardStateTests {
         #expect(ordered[2].tile.definition.id == "B")
     }
 
-    @MainActor @Test
+    @Test
     func sortedRenderableTilesStableWhenSameCoordinateReplaced() {
         let tileA1 = makeTile(id: "A1", x: 0, y: 0)
         let tileA2 = makeTile(id: "A2", x: 0, y: 0) // replace same coord
@@ -63,6 +63,22 @@ struct GameBoardStateTests {
         #expect(state.tiles.map(\.tile.definition.id) == ["B", "A"])
         let called = await fake.calledWith
         #expect(called?.count == 2)
+    }
+
+    @Test
+    func actorSorterOrdersByYThenX() async throws {
+        let tileA = makeTile(id: "A", x: 0, y: 0)
+        let tileB = makeTile(id: "B", x: 1, y: 0)
+        let tileC = makeTile(id: "C", x: 0, y: 1) // higher Y should come first
+        let map: [Coordinate: BoardTile] = [
+            tileA.instance.coordinate: tileA,
+            tileB.instance.coordinate: tileB,
+            tileC.instance.coordinate: tileC
+        ]
+
+        let sorter = GameBoardTileSorter()
+        let ordered = await sorter.sorted(from: map)
+        #expect(ordered.map { $0.tile.definition.id } == ["C", "A", "B"])
     }
 }
 

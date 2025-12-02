@@ -4,7 +4,7 @@ import HunterGatherersCore
 import HunterGatherersGameLoop
 import OrderedIDSet
 
-protocol GameBoardTileSorting {
+protocol GameBoardTileSorting: Actor {
     func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile]
 }
 
