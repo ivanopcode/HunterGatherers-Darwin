@@ -7,8 +7,7 @@ import OrderedIDSet
 extension UI.GameBoard {
     @MainActor
     final class GameBoardState: Relux.HybridState, ObservableObject {
-        @Published var tiles: [Coordinate: BoardTile] = [:]
-        @Published var orderedTiles = OrderedIDSet<RenderableTile>()
+        @Published var tiles: [RenderableTile] = []
         @Published var boardSnapshot: BoardSnapshot = .init()
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
@@ -84,8 +83,7 @@ extension UI.GameBoard {
                 activePlayerIndex = index
             case let .updateBoard(board):
                 boardSnapshot = board
-                tiles = board.tilesMap
-                rebuildOrderedTiles()
+                rebuildTiles(from: board.tilesMap)
             case let .didScoreFeature(event):
                 lastScoreEvent = event
             case let .applyScore(player, delta):
@@ -104,8 +102,7 @@ extension UI.GameBoard {
         }
 
         func cleanup() async {
-            tiles = [:]
-            orderedTiles.removeAll()
+            tiles = []
             boardSnapshot = .init()
             phase = .setup
             deckState = .init()
@@ -124,12 +121,10 @@ extension UI.GameBoard {
             bonusStatus = nil
         }
 
-        private func rebuildOrderedTiles() {
-            var set = OrderedIDSet<RenderableTile>()
-            for tile in tiles.values {
-                set.append(RenderableTile(tile: tile))
-            }
-            orderedTiles = set.sorted(by: renderOrder)
+        private func rebuildTiles(from map: [Coordinate: BoardTile]) {
+            tiles = map.values
+                .map { RenderableTile(tile: $0) }
+                .sorted(by: renderOrder)
         }
 
         private func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
@@ -137,6 +132,10 @@ extension UI.GameBoard {
             let b = rhs.coordinate
             if a.y == b.y { return a.x < b.x }
             return a.y > b.y
+        }
+
+        func tile(for coordinate: Coordinate) -> BoardTile? {
+            tiles.first { $0.coordinate == coordinate }?.tile
         }
 
         private func registerDelta(_ delta: Int, for player: PlayerColor) {

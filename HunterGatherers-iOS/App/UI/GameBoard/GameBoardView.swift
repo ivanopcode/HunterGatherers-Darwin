@@ -23,7 +23,7 @@ extension UI.GameBoard {
                     Canvas { context, size in
                         let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
                         context.drawLayer { layer in
-                            for renderable in state.orderedTiles {
+                            for renderable in state.tiles {
                                 let coordinate = renderable.coordinate
                                 let tile = renderable.tile
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
@@ -635,7 +635,7 @@ extension UI.GameBoard {
         
         private func featureSlots(for connectionID: Int, in coordinate: Coordinate) -> [EdgeSlot] {
             guard let topology = topologySnapshot,
-                  let tile = state.tiles[coordinate] else { return [] }
+                  let tile = state.tile(for: coordinate) else { return [] }
             return GameBoardLogic.featureSlots(
                 for: connectionID,
                 coordinate: coordinate,
