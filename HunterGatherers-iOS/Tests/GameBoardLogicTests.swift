@@ -312,6 +312,7 @@ final class GameBoardLogicTests: XCTestCase {
         let instr = GameBoardLogic.debugDrawInstructions(
             tile: tile,
             topology: topo,
+            connectionLookup: connectionLookup,
             coordinate: tile.instance.coordinate,
             tileSize: 192, // 2x base
             origin: CGPoint(x: 100, y: 100)
