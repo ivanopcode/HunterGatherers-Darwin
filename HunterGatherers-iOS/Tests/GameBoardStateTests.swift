@@ -47,6 +47,17 @@ struct GameBoardStateTests {
     }
 
     @Test
+    func tileMapPopulatedOnRebuild() async throws {
+        let tileA = makeTile(id: "A", x: 0, y: 0)
+        let map: [Coordinate: BoardTile] = [tileA.instance.coordinate: tileA]
+        let sorter = FakeSorter(result: [RenderableTile(tile: tileA)])
+        let state = await UI.GameBoard.GameBoardState(sorter: sorter)
+        await state.reduce(with: GameAction.updateBoard(map.toBoardSnapshot()))
+        let lookup = await state.tile(for: tileA.instance.coordinate)?.definition.id
+        #expect(lookup == "A")
+    }
+
+    @Test
     func reducerUsesSorterResult() async throws {
         let tileA = makeTile(id: "A", x: 0, y: 0)
         let tileB = makeTile(id: "B", x: 1, y: 1)
@@ -60,7 +71,7 @@ struct GameBoardStateTests {
 
         await state.reduce(with: GameAction.updateBoard(map.toBoardSnapshot()))
 
-        let tiles = await state.tiles.map(\.tile.definition.id)
+        let tiles = await state.tiles.elements.map(\.tile.definition.id)
         #expect(tiles == ["B", "A"])
         let called = await fake.calledWith
         #expect(called?.count == 2)
