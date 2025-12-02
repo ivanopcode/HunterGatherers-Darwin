@@ -139,7 +139,7 @@ extension UI.GameBoard {
             tiles = await sorter.sorted(from: map)
         }
 
-        private static func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
+        static func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
             let a = lhs.coordinate
             let b = rhs.coordinate
             if a.y == b.y { return a.x < b.x }
