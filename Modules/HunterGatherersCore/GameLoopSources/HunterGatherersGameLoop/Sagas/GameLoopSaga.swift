@@ -262,9 +262,6 @@ public actor GameLoopSaga: Relux.Saga {
             if placedRegularCount >= totalRegularCount {
                 // Last regular tile has been placed; finish after meeple/scoring for this turn.
                 shouldFinalizeAfterMeeple = true
-                // Cancel any pending menhir bonus turn because the game should end.
-                menhirBonusPending = false
-                isBonusTurn = false
             }
         }
         await resolveImmediateActions(tile: boardTile, topology: topologySnapshot)
@@ -409,6 +406,12 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPhase(.scoring)
         }
         await scorePendingFeatures()
+        
+        if menhirBonusPending {
+            await advanceTurn()
+            return
+        }
+
         if shouldFinalizeAfterMeeple {
             shouldFinalizeAfterMeeple = false
             await startFinalScoring()
@@ -426,53 +429,60 @@ public actor GameLoopSaga: Relux.Saga {
         var menhirTriggered = false
 
         for featureID in pendingClosedFeatures {
-            guard let feature = topologySnapshot.features[featureID],
-                  let outcome = scorer.score(feature: feature, topology: topologySnapshot)
-            else { continue }
-            scoredNow.insert(feature.id)
-            for assignment in outcome.assignments {
-                if let idx = players.firstIndex(where: { $0.id == assignment.player }) {
-                    players[idx].score += assignment.points
-                }
-                await actions {
-                    GameAction.applyScore(player: assignment.player, delta: assignment.points)
-                }
-            }
-            let event = ScoreEvent(
-                featureID: outcome.featureID,
-                featureType: outcome.featureType,
-                totalPoints: outcome.totalPoints,
-                winners: outcome.winners
-            )
-            await actions {
-                GameAction.didScoreFeature(event)
-                GameActionLog("Scored \(outcome.totalPoints) on \(outcome.featureType) for \(outcome.winners.map { $0.rawValue }.joined(separator: ", "))")
-            }
+            guard let feature = topologySnapshot.features[featureID] else { continue }
 
-            if outcome.shouldReturnMeeples, !feature.occupants.isEmpty {
-                for occupant in feature.occupants {
-                    guard let idx = players.firstIndex(where: { $0.id == occupant.player }) else { continue }
-                    switch occupant.piece {
-                    case .tribeMember:
-                        players[idx].inventory.meepleCount += 1
-                        inventoryChanged = true
-                    case .hut:
-                        players[idx].inventory.hutCount += 1
-                        inventoryChanged = true
-                    }
-                }
-                latestTopologySnapshot = await topologyManager.clearOccupants(feature: feature.id)
-            }
+            // Menhir Bonus Check: Triggers on completion, regardless of occupancy
             if feature.type == .forest && feature.hasMenhir {
                 menhirTriggered = true
-            } else if feature.type == .forest && !feature.hasMenhir {
-                await actions {
-                    GameAction.setPlacementMessage("Forest completed. No Menhir present.")
+            }
+
+            // Scoring Check: Requires occupancy (majority)
+            if let outcome = scorer.score(feature: feature, topology: topologySnapshot) {
+                scoredNow.insert(feature.id)
+                for assignment in outcome.assignments {
+                    if let idx = players.firstIndex(where: { $0.id == assignment.player }) {
+                        players[idx].score += assignment.points
+                    }
+                    await actions {
+                        GameAction.applyScore(player: assignment.player, delta: assignment.points)
+                    }
                 }
-                Task { [weak self] in
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    await self?.actions {
-                        GameAction.setPlacementMessage(nil)
+                let event = ScoreEvent(
+                    featureID: outcome.featureID,
+                    featureType: outcome.featureType,
+                    totalPoints: outcome.totalPoints,
+                    winners: outcome.winners
+                )
+                await actions {
+                    GameAction.didScoreFeature(event)
+                    GameActionLog("Scored \(outcome.totalPoints) on \(outcome.featureType) for \(outcome.winners.map { $0.rawValue }.joined(separator: ", "))")
+                }
+
+                if outcome.shouldReturnMeeples, !feature.occupants.isEmpty {
+                    for occupant in feature.occupants {
+                        guard let idx = players.firstIndex(where: { $0.id == occupant.player }) else { continue }
+                        switch occupant.piece {
+                        case .tribeMember:
+                            players[idx].inventory.meepleCount += 1
+                            inventoryChanged = true
+                        case .hut:
+                            players[idx].inventory.hutCount += 1
+                            inventoryChanged = true
+                        }
+                    }
+                    latestTopologySnapshot = await topologyManager.clearOccupants(feature: feature.id)
+                }
+                
+                // Show info message only if we participated in the scoring but didn't get a Menhir
+                if feature.type == .forest && !feature.hasMenhir {
+                    await actions {
+                        GameAction.setPlacementMessage("Forest completed. No Menhir present.")
+                    }
+                    Task { [weak self] in
+                        try? await Task.sleep(nanoseconds: 3_000_000_000)
+                        await self?.actions {
+                            GameAction.setPlacementMessage(nil)
+                        }
                     }
                 }
             }

@@ -329,6 +329,85 @@ struct GameLoopSagaTests {
         let feature = try #require(snapshot.topology?.features[forestFeatureID])
         #expect(feature.occupants.isEmpty)
     }
+
+    @Test
+    func finalRegularTileTriggeringBonusTurnMovesToBonusBeforeEnding() async throws {
+        let relux = try await makeRelux()
+        
+        // Setup:
+        // Start Tile: Forest North
+        // Regular Tile: Forest South (connects to Start), has MENHIR.
+        // Menhir Tile: Legal placement.
+        
+        let start = TileDefinition(
+            id: "START_MENHIR_BUG",
+            deck: .start,
+            edges: [.north: .forest, .east: .grass, .south: .grass, .west: .grass],
+            connections: [TileConnection(id: 0, from: .north, to: .north, featureType: .forest)]
+        )
+        
+        let menhirRegular = TileDefinition(
+            id: "REG_MENHIR",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .forest, .west: .grass],
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .south,
+                    to: .south,
+                    featureType: .forest,
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: true)
+                )
+            ]
+        )
+        
+        let bonusTile = TileDefinition(
+            id: "BONUS_TILE",
+            deck: .menhir,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
+        )
+        
+        let setup = GameSetup(
+            tileDefinitions: [start, menhirRegular, bonusTile],
+            decks: TileDeckSet(startTileID: "START_MENHIR_BUG", regularDeck: ["REG_MENHIR"], menhirDeck: ["BONUS_TILE"]),
+            players: [Player(color: .yellow)]
+        )
+        
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+        
+        // Place the final regular tile at (0, 1) (North of Start).
+        // Start is at (0,0). Start has Forest North.
+        // REG_MENHIR has Forest South.
+        // Placing REG_MENHIR at (0, 1) puts its South edge against Start's North edge. Match!
+        
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+        
+        // Verify we are in Meeple Phase
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        #expect(snapshot.phase == .meepleAction)
+        
+        // Pass meeple. This should trigger scoring.
+        // The forest is closed (Start North <-> Reg South).
+        // Reg South has Menhir.
+        // Should trigger Bonus Turn.
+        
+        await relux.dispatcher.actions { GameEffect.passMeepleAction }
+        
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+        
+        // BUG ASSERTION:
+        // Current behavior: Phase is .finalScoring
+        // Expected behavior: Phase is .draft (or placement), deckState.isBonusTurn is true
+        
+        #expect(snapshot.deckState.isBonusTurn, "Should be in bonus turn")
+        #expect(snapshot.phase != .finalScoring, "Should not be in final scoring")
+        #expect(snapshot.currentTile?.id == "BONUS_TILE", "Should have drawn the bonus tile")
+    }
 }
 
 private func makeSetup() -> GameSetup {
