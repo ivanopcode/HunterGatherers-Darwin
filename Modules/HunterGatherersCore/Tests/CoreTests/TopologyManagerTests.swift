@@ -142,4 +142,50 @@ struct TopologyManagerTests {
         #expect(newIDs.allSatisfy { !existingIDs.contains($0) })
         #expect(newIDs.map { $0.rawValue }.min() ?? 0 > highestExisting)
     }
+
+    @Test("Aggregates lake fish from center connection")
+    func aggregatesLakeFishFromCenterConnection() async throws {
+        let lakeDefinition = TileDefinition(
+            id: "TEST_LAKE_CENTER_FISH",
+            deck: .regular,
+            edges: [
+                .north: .river,
+                .south: .river,
+                .east: .grass,
+                .west: .grass
+            ],
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .north,
+                    to: .south,
+                    featureType: .riverSegment,
+                    slots: [.nCenter, .sCenter],
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+                ),
+                TileConnection(
+                    id: 1,
+                    from: .center,
+                    to: .center,
+                    featureType: .lake,
+                    slots: [],
+                    assets: TileAssets(fish: 4, animals: [], mushrooms: 0, menhir: false)
+                )
+            ],
+            hasLake: true
+        )
+
+        let tile = BoardTile(
+            instance: TileInstance(definitionID: lakeDefinition.id, coordinate: .init(x: 0, y: 0)),
+            definition: lakeDefinition
+        )
+
+        let manager = TopologyManager()
+        let snapshot = await manager.integrate(tile: tile, board: BoardSnapshot())
+
+        let river = try #require(snapshot.features.values.first { $0.type.isRiver })
+        let lakeID = try #require(river.terminatingLakes.first)
+        let lake = try #require(snapshot.features[lakeID])
+        #expect(lake.fish == 4)
+    }
 }

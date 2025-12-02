@@ -55,7 +55,7 @@ public actor TopologyManager {
         let lakeFeatureID: FeatureID?
         if tile.definition.hasLake {
             let fish = tile.definition.connections
-                .filter { $0.featureType.isRiver }
+                .filter { $0.featureType.isRiver || $0.featureType.isLake }
                 .reduce(0) { $0 + $1.assets.fish }
             lakeFeatureID = createLakeFeature(for: tile, fish: fish)
         } else {
