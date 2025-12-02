@@ -4,7 +4,7 @@ import HunterGatherersCore
 import HunterGatherersGameLoop
 
 extension UI.GameBoard {
-    struct View: SwiftUI.View {
+    struct BoardView: View {
         @ObservedObject var state: GameBoardState
         @State private var boardOffset: CGSize = .zero
         @State private var zoom: CGFloat = 1.0
@@ -17,7 +17,7 @@ extension UI.GameBoard {
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
         
-        var body: some SwiftUI.View {
+        var body: some View {
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
                     Canvas { context, size in
@@ -177,7 +177,7 @@ extension UI.GameBoard {
                 }
         }
         
-        private var currentTilePreview: some SwiftUI.View {
+        private var currentTilePreview: some View {
             VStack(alignment: .trailing, spacing: 12) {
                 if let tile = state.currentTile {
                     HStack {
@@ -229,7 +229,7 @@ extension UI.GameBoard {
             tileSize * zoom
         }
         
-        private var placementMessageBanner: some SwiftUI.View {
+        private var placementMessageBanner: some View {
             Group {
                 if let message = state.placementMessage {
                     Text(message)
@@ -247,7 +247,7 @@ extension UI.GameBoard {
             .allowsHitTesting(false)
         }
         
-        private var meepleActionPanel: some SwiftUI.View {
+        private var meepleActionPanel: some View {
             Group {
                 if state.phase == .meepleAction, let options = state.meepleOptions {
                     VStack(alignment: .trailing, spacing: 12) {
@@ -391,7 +391,7 @@ extension UI.GameBoard {
             }
         }
         
-        private func previewTile(for definition: TileDefinition) -> some SwiftUI.View {
+        private func previewTile(for definition: TileDefinition) -> some View {
             GeometryReader { geo in
                 Canvas { context, _ in
                     let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
@@ -408,7 +408,7 @@ extension UI.GameBoard {
             .frame(width: previewSize, height: previewSize)
         }
         
-        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some SwiftUI.View {
+        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some View {
             Canvas { context, size in
                 let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
@@ -661,7 +661,7 @@ extension UI.GameBoard {
             }
         }
         
-        private var scoreboardPanel: some SwiftUI.View {
+        private var scoreboardPanel: some View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
                     scoreboardRow(for: entry.element, index: entry.offset)
@@ -685,7 +685,7 @@ extension UI.GameBoard {
         }
         
         
-        private var debugPanel: some SwiftUI.View {
+        private var debugPanel: some View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Phase: \(state.phase.label)")
@@ -723,7 +723,7 @@ extension UI.GameBoard {
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         
-        private var deckStacks: some SwiftUI.View {
+        private var deckStacks: some View {
             let activePlayerColor = state.players.indices.contains(state.activePlayerIndex)
             ? state.players[state.activePlayerIndex].id
             : nil
@@ -763,7 +763,7 @@ extension UI.GameBoard {
             }
         }
         
-        private func turnIndicatorDot(color: Color) -> some SwiftUI.View {
+        private func turnIndicatorDot(color: Color) -> some View {
             Circle()
                 .fill(color)
                 .frame(width: 10, height: 10)
@@ -771,7 +771,7 @@ extension UI.GameBoard {
                 .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
         }
         
-        private func bonusBanner(for status: BonusStatus) -> some SwiftUI.View {
+        private func bonusBanner(for status: BonusStatus) -> some View {
             let banner = GameBoardLogic.bonusBanner(status: status)
             return HStack(spacing: 8) {
                 Image(systemName: "sparkles")
@@ -797,7 +797,7 @@ extension UI.GameBoard {
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         
-        private func lastScoreEventView(_ event: ScoreEvent) -> some SwiftUI.View {
+        private func lastScoreEventView(_ event: ScoreEvent) -> some View {
             let vm = GameBoardLogic.scoreEventBanner(event)
             return HStack {
                 Image(systemName: vm.icon)
@@ -815,7 +815,7 @@ extension UI.GameBoard {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         
-        private func scoreboardRow(for player: Player, index: Int) -> some SwiftUI.View {
+        private func scoreboardRow(for player: Player, index: Int) -> some View {
             let vm = GameBoardLogic.scoreRows(
                 players: state.players,
                 activeIndex: state.activePlayerIndex,
@@ -849,7 +849,7 @@ extension UI.GameBoard {
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         
-        private var finalScoringBanner: some SwiftUI.View {
+        private var finalScoringBanner: some View {
             Group {
                 if GameBoardLogic.shouldShowFinalScoring(state.phase) {
                     Text("Final scoring in progress")
