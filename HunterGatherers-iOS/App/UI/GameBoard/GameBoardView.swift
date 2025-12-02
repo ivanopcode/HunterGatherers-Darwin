@@ -26,14 +26,13 @@ extension UI.GameBoard {
                             for renderable in state.tiles {
                                 let coordinate = renderable.coordinate
                                 let tile = renderable.tile
-                                let connectionByID = renderable.connectionLookup
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
                                 if state.showDebugIndicators, let topologySnapshot {
                                     GameBoardDebugRenderer.renderDebugFeatureInfo(
                                         tile: tile,
                                         topology: topologySnapshot,
-                                        connectionLookup: connectionByID,
+                                        connectionLookup: renderable.connectionLookup,
                                         coordinate: coordinate,
                                         tileSize: tileSize * zoom,
                                         origin: origin,

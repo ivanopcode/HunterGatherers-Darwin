@@ -1,6 +1,5 @@
 import Foundation
 import HunterGatherersCore
-import OrderedIDSet
 
 struct RenderableTile: Identifiable, Hashable {
     var id: Coordinate { coordinate }
