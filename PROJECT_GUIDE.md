@@ -458,6 +458,14 @@ PRs should include:
 
 When tasks are performed by an AI Agent:
 
+### 0. Project generation must succeed
+
+Before presenting work (complete or partial) and before committing, run:
+```bash
+xcgen HunterGatherers.xcodeprojless
+```
+If this command fails, do not present or submit the work until it passes.
+
 ### 1. Propose Command
 
 Upon completing a coding task, the agent must generate a **ready-to-paste** `git commit` command string in the output. Use multiple `-m` flags to separate the subject from the body.
@@ -486,3 +494,16 @@ Run the full `xcodebuild` command; include the simulator/device target used.
 - Changing `Specs/tile_db.json` affects scoring; re-run tile validation tests after edits.
 - The `.xcodeproj` is **generated** and not committed. Always regenerate after changing `HunterGatherers.xcodeprojless`.
 - Avoid manual edits to the generated `.xcodeproj`; regenerate instead.
+
+## Specs Tooling: Converting Tiles YAML → JSON
+
+Use the helper script to regenerate the JSON database from YAML specs.
+
+1) From repo root: `cd Specs/Tiles`
+2) Create venv if missing: `python3 -m venv .venv`
+3) Activate: `source .venv/bin/activate`
+4) Install deps (once): `pip install pyyaml`
+5) Convert: `python3 yml2json.py` (writes `../tile_db_new.json`)
+6) Deactivate: `deactivate`
+
+Always rerun conversion after editing YAML tile specs, and commit the resulting `tile_db_new.json` together with the source changes.
