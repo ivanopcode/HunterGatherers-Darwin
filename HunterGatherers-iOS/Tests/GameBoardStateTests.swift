@@ -60,7 +60,8 @@ struct GameBoardStateTests {
 
         await state.reduce(with: GameAction.updateBoard(map.toBoardSnapshot()))
 
-        #expect(state.tiles.map(\.tile.definition.id) == ["B", "A"])
+        let tiles = await state.tiles.map(\.tile.definition.id)
+        #expect(tiles == ["B", "A"])
         let called = await fake.calledWith
         #expect(called?.count == 2)
     }
