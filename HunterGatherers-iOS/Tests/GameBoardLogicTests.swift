@@ -276,6 +276,7 @@ final class GameBoardLogicTests: XCTestCase {
         let vms = GameBoardLogic.debugFeatures(
             tile: tile,
             topology: topo,
+            connectionLookup: connectionLookup,
             coordinate: tile.instance.coordinate,
             tileSize: 100,
             origin: CGPoint(x: 50, y: 50)
