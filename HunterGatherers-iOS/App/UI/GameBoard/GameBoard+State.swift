@@ -2,7 +2,6 @@ import Foundation
 import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
-import OrderedIDSet
 
 extension UI.GameBoard {
     @MainActor
@@ -122,16 +121,20 @@ extension UI.GameBoard {
         }
 
         private func rebuildTiles(from map: [Coordinate: BoardTile]) {
-            tiles = map.values
-                .map { RenderableTile(tile: $0) }
-                .sorted(by: renderOrder)
+            tiles = Self.sortedRenderableTiles(from: map)
         }
 
-        private func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
+        private static func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
             let a = lhs.coordinate
             let b = rhs.coordinate
             if a.y == b.y { return a.x < b.x }
             return a.y > b.y
+        }
+
+        static func sortedRenderableTiles(from map: [Coordinate: BoardTile]) -> [RenderableTile] {
+            map.values
+                .map { RenderableTile(tile: $0) }
+                .sorted(by: renderOrder)
         }
 
         func tile(for coordinate: Coordinate) -> BoardTile? {
