@@ -16,21 +16,21 @@ struct GameBoardStateTests {
             tileC.instance.coordinate: tileC
         ]
 
-        let ordered = UI.GameBoard.GameBoardState.sortedRenderableTiles(from: map)
+        let ordered = GameBoardOrdering.sortedRenderableTiles(from: map)
         #expect(ordered.count == 3)
         #expect(ordered[0].tile.definition.id == "C")
         #expect(ordered[1].tile.definition.id == "A")
         #expect(ordered[2].tile.definition.id == "B")
     }
 
-    @Test
+    @MainActor @Test
     func sortedRenderableTilesStableWhenSameCoordinateReplaced() {
         let tileA1 = makeTile(id: "A1", x: 0, y: 0)
         let tileA2 = makeTile(id: "A2", x: 0, y: 0) // replace same coord
         let map: [Coordinate: BoardTile] = [
             tileA1.instance.coordinate: tileA2 // only latest kept
         ]
-        let ordered = UI.GameBoard.GameBoardState.sortedRenderableTiles(from: map)
+        let ordered = GameBoardOrdering.sortedRenderableTiles(from: map)
         #expect(ordered.count == 1)
         #expect(ordered[0].tile.definition.id == "A2")
     }
@@ -56,7 +56,7 @@ struct GameBoardStateTests {
         ]
 
         let fake = FakeSorter(result: [RenderableTile(tile: tileB), RenderableTile(tile: tileA)])
-        let state = UI.GameBoard.GameBoardState(sorter: fake)
+        let state = await UI.GameBoard.GameBoardState(sorter: fake)
 
         await state.reduce(with: GameAction.updateBoard(map.toBoardSnapshot()))
 

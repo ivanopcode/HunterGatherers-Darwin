@@ -12,7 +12,7 @@ actor GameBoardTileSorter: GameBoardTileSorting {
     func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile] {
         map.values
             .map { RenderableTile(tile: $0) }
-            .sorted(by: UI.GameBoard.GameBoardState.renderOrder)
+            .sorted(by: RenderableTile.renderOrder)
     }
 }
 
@@ -144,12 +144,6 @@ extension UI.GameBoard {
             let b = rhs.coordinate
             if a.y == b.y { return a.x < b.x }
             return a.y > b.y
-        }
-
-        static func sortedRenderableTiles(from map: [Coordinate: BoardTile]) -> [RenderableTile] {
-            map.values
-                .map { RenderableTile(tile: $0) }
-                .sorted(by: renderOrder)
         }
 
         func tile(for coordinate: Coordinate) -> BoardTile? {

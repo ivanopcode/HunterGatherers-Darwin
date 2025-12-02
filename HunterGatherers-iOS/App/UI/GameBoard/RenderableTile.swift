@@ -21,4 +21,11 @@ struct RenderableTile: Identifiable, Hashable {
         hasher.combine(tile.definition.id)
         hasher.combine(tile.instance.rotation)
     }
+
+    static func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
+        let a = lhs.coordinate
+        let b = rhs.coordinate
+        if a.y == b.y { return a.x < b.x }
+        return a.y > b.y
+    }
 }
