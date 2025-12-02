@@ -20,7 +20,6 @@ extension UI.GameBoard {
     @MainActor
     final class GameBoardState: Relux.HybridState, ObservableObject {
         @Published var tiles: OrderedIDSet<RenderableTile> = []
-        @Published private(set) var tileMap: [Coordinate: BoardTile] = [:]
         @Published var boardSnapshot: BoardSnapshot = .init()
         @Published var phase: GamePhase = .setup
         @Published var deckState: DeckState = .init()
@@ -118,7 +117,6 @@ extension UI.GameBoard {
 
         func cleanup() async {
             tiles = []
-            tileMap = [:]
             boardSnapshot = .init()
             phase = .setup
             deckState = .init()
@@ -138,7 +136,6 @@ extension UI.GameBoard {
         }
 
         private func rebuildTiles(from map: [Coordinate: BoardTile]) async {
-            tileMap = map
             let sorted = await sorter.sorted(from: map)
             var set = OrderedIDSet<RenderableTile>()
             for item in sorted { set.append(item) }
@@ -153,7 +150,7 @@ extension UI.GameBoard {
         }
 
         func tile(for coordinate: Coordinate) -> BoardTile? {
-            tileMap[coordinate]
+            tiles[id: coordinate]?.tile
         }
 
         private func registerDelta(_ delta: Int, for player: PlayerColor) {
