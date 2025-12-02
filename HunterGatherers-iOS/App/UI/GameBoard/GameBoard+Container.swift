@@ -6,7 +6,7 @@ extension UI.GameBoard {
         @EnvironmentObject private var state: GameBoardState
 
         var body: some SwiftUI.View {
-            View(state: state)
+            BoardView(state: state)
                 .ignoresSafeArea()
         }
     }
