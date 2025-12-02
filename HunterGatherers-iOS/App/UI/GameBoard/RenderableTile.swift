@@ -6,10 +6,12 @@ struct RenderableTile: Identifiable, Hashable {
     var id: Coordinate { coordinate }
     let coordinate: Coordinate
     let tile: BoardTile
+    private let connectionLookupCache: [Int: TileConnection]
 
     init(tile: BoardTile) {
         self.tile = tile
         self.coordinate = tile.instance.coordinate
+        self.connectionLookupCache = Dictionary(uniqueKeysWithValues: tile.definition.connections.map { ($0.id, $0) })
     }
 
     static func == (lhs: RenderableTile, rhs: RenderableTile) -> Bool {
@@ -28,4 +30,6 @@ struct RenderableTile: Identifiable, Hashable {
         if a.y == b.y { return a.x < b.x }
         return a.y > b.y
     }
+
+    var connectionLookup: [Int: TileConnection] { connectionLookupCache }
 }
