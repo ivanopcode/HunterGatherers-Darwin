@@ -1,6 +1,7 @@
 import Testing
 @testable import HunterGatherers
 import HunterGatherersCore
+import HunterGatherersGameLoop
 
 struct GameBoardStateTests {
     @Test
@@ -43,5 +44,48 @@ struct GameBoardStateTests {
         )
         let instance = TileInstance(definitionID: id, coordinate: Coordinate(x: x, y: y), rotation: .degrees0)
         return BoardTile(instance: instance, definition: definition)
+    }
+
+    @Test
+    func reducerUsesSorterResult() async throws {
+        let tileA = makeTile(id: "A", x: 0, y: 0)
+        let tileB = makeTile(id: "B", x: 1, y: 1)
+        let map: [Coordinate: BoardTile] = [
+            tileA.instance.coordinate: tileA,
+            tileB.instance.coordinate: tileB
+        ]
+
+        let fake = FakeSorter(result: [RenderableTile(tile: tileB), RenderableTile(tile: tileA)])
+        let state = UI.GameBoard.GameBoardState(sorter: fake)
+
+        await state.reduce(with: GameAction.updateBoard(map.toBoardSnapshot()))
+
+        #expect(state.tiles.map(\.tile.definition.id) == ["B", "A"])
+        let called = await fake.calledWith
+        #expect(called?.count == 2)
+    }
+}
+
+private actor FakeSorter: GameBoardTileSorting {
+    var calledWith: [Coordinate: BoardTile]?
+    let result: [RenderableTile]
+
+    init(result: [RenderableTile]) {
+        self.result = result
+    }
+
+    func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile] {
+        calledWith = map
+        return result
+    }
+}
+
+private extension Dictionary where Key == Coordinate, Value == BoardTile {
+    func toBoardSnapshot() -> BoardSnapshot {
+        var snapshot = BoardSnapshot()
+        for tile in values {
+            snapshot.place(tile)
+        }
+        return snapshot
     }
 }

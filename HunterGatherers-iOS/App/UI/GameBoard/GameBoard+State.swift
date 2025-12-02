@@ -2,6 +2,19 @@ import Foundation
 import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import OrderedIDSet
+
+protocol GameBoardTileSorting {
+    func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile]
+}
+
+actor GameBoardTileSorter: GameBoardTileSorting {
+    func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile] {
+        map.values
+            .map { RenderableTile(tile: $0) }
+            .sorted(by: UI.GameBoard.GameBoardState.renderOrder)
+    }
+}
 
 extension UI.GameBoard {
     @MainActor
@@ -41,13 +54,15 @@ extension UI.GameBoard {
         }
 
         private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
+        private let sorter: any GameBoardTileSorting
         
-        init() {
+        init(sorter: any GameBoardTileSorting = GameBoardTileSorter()) {
             let savedRenderMode = UserDefaults.standard.string(forKey: "renderMode")
             self.renderMode = savedRenderMode.flatMap(RenderMode.init) ?? .skeleton
             
             let savedDbMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
             self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
+            self.sorter = sorter
 
             if UserDefaults.standard.object(forKey: "showDebugIndicators") != nil {
                 self.showDebugIndicators = UserDefaults.standard.bool(forKey: "showDebugIndicators")
@@ -82,7 +97,7 @@ extension UI.GameBoard {
                 activePlayerIndex = index
             case let .updateBoard(board):
                 boardSnapshot = board
-                rebuildTiles(from: board.tilesMap)
+                await rebuildTiles(from: board.tilesMap)
             case let .didScoreFeature(event):
                 lastScoreEvent = event
             case let .applyScore(player, delta):
@@ -120,8 +135,8 @@ extension UI.GameBoard {
             bonusStatus = nil
         }
 
-        private func rebuildTiles(from map: [Coordinate: BoardTile]) {
-            tiles = Self.sortedRenderableTiles(from: map)
+        private func rebuildTiles(from map: [Coordinate: BoardTile]) async {
+            tiles = await sorter.sorted(from: map)
         }
 
         private static func renderOrder(_ lhs: RenderableTile, _ rhs: RenderableTile) -> Bool {
