@@ -4,94 +4,113 @@ import HunterGatherersGameLoop
 import Relux
 
 extension EntryPoint {
+    /// Called on launch - prepares tile data but does NOT start the game.
+    /// The game starts when the user presses "Start Game" in the setup sheet.
     @MainActor
-    static func bootstrapDemoGame() async {
-        guard await DemoBootstrapper.shared.shouldBootstrap else { return }
-        await restartGame()
-    }
-    
-    @MainActor
-    static func restartGame() async {
+    static func prepareGameData() async {
+        guard await GameDataLoader.shared.shouldLoad else { return }
         do {
-            let setup = try await DemoBootstrapper.shared.makeSetup()
+            try await GameDataLoader.shared.loadTileData()
+        } catch {
+            print("[GameDataLoader] failed: \(error)")
+        }
+    }
+
+    /// Starts a game with the given player configurations.
+    @MainActor
+    static func startGame(with playerConfigs: [UI.GameBoard.PlayerConfig]) async {
+        do {
+            let setup = try await GameDataLoader.shared.makeSetup(players: playerConfigs.map { $0.toPlayer() })
             await actions {
                 GameEffect.startGame(setup)
             }
         } catch {
-            print("[DemoBootstrapper] failed: \(error)")
+            print("[GameDataLoader] startGame failed: \(error)")
+        }
+    }
+
+    /// Restarts the game with the current player setup (used for database mode changes).
+    @MainActor
+    static func restartGame() async {
+        do {
+            // Reload tile data in case database mode changed
+            try await GameDataLoader.shared.reloadTileData()
+            let setup = try await GameDataLoader.shared.makeSetup(players: [
+                Player(color: .yellow),
+                Player(color: .red),
+                Player(color: .blue)
+            ])
+            await actions {
+                GameEffect.startGame(setup)
+            }
+        } catch {
+            print("[GameDataLoader] restartGame failed: \(error)")
         }
     }
 }
 
-private actor DemoBootstrapper {
-    static let shared = DemoBootstrapper()
-    private var didStart = false
+private actor GameDataLoader {
+    static let shared = GameDataLoader()
 
-    var shouldBootstrap: Bool {
+    private var didLoad = false
+    private var cachedDefinitions: [TileDefinition]?
+    private var cachedDecks: TileDeckSet?
+
+    var shouldLoad: Bool {
         get async {
-            guard !didStart else { return false }
-            didStart = true
+            guard !didLoad else { return false }
+            didLoad = true
             return true
         }
     }
 
-    func makeSetup() async throws -> GameSetup {
+    func loadTileData() async throws {
         let savedMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
         let mode = savedMode.flatMap(TileDatabaseMode.init(rawValue:)) ?? .new
         let resourceName = mode.filename
-        
-        print("[DemoBootstrapper] Loading DB: \(resourceName)")
-        
+
+        print("[GameDataLoader] Loading DB: \(resourceName)")
+
         let loader = TileDefinitionLoader(bundle: .main, resourceName: resourceName)
         let startTileID = "START_01"
         let definitions = try await loader.loadDefinitions()
-        // logCountsIfMismatched(definitions) // Disabled for new DB
-        guard let startTile = definitions.first(where: { $0.id == startTileID }) else {
+
+        guard definitions.first(where: { $0.id == startTileID }) != nil else {
             throw TileDataError.missingStartTile
         }
 
         let decks = try TileDeckBuilder().makeDecks(
             from: definitions,
-            startTileID: startTile.id
+            startTileID: startTileID
         )
 
-        let players = [
-            Player(color: .yellow),
-            Player(color: .red),
-            Player(color: .blue)
-        ]
+        cachedDefinitions = definitions
+        cachedDecks = decks
+    }
+
+    func reloadTileData() async throws {
+        cachedDefinitions = nil
+        cachedDecks = nil
+        try await loadTileData()
+    }
+
+    func makeSetup(players: [Player]) async throws -> GameSetup {
+        guard let definitions = cachedDefinitions, let decks = cachedDecks else {
+            try await loadTileData()
+            guard let definitions = cachedDefinitions, let decks = cachedDecks else {
+                throw TileDataError.missingStartTile
+            }
+            return GameSetup(
+                tileDefinitions: definitions,
+                decks: decks,
+                players: players
+            )
+        }
 
         return GameSetup(
             tileDefinitions: definitions,
             decks: decks,
             players: players
         )
-    }
-}
-
-private extension DemoBootstrapper {
-    func logCountsIfMismatched(_ definitions: [TileDefinition]) {
-        let expected = TileValidationCounts.standard
-        let counts = Dictionary(grouping: definitions, by: \.deck).mapValues(\.count)
-        let total = definitions.count
-        let problems = [
-            expected.total.map { ($0, total) },
-        ].compactMap { pair -> String? in
-            guard let (exp, act) = pair, exp != act else { return nil }
-            return "total expected \(exp) got \(act)"
-        }
-
-        let start = counts[.start] ?? 0
-        let regular = counts[.regular] ?? 0
-        let menhir = counts[.menhir] ?? 0
-        var deckIssues: [String] = []
-        if let exp = expected.start, exp != start { deckIssues.append("start expected \(exp) got \(start)") }
-        if let exp = expected.regular, exp != regular { deckIssues.append("regular expected \(exp) got \(regular)") }
-        if let exp = expected.menhir, exp != menhir { deckIssues.append("menhir expected \(exp) got \(menhir)") }
-
-        let allIssues = problems + deckIssues
-        if !allIssues.isEmpty {
-            print("[Tiles] Warning: counts differ from spec (95 total / start 1 / regular 78 / menhir 16). \(allIssues.joined(separator: "; "))")
-        }
     }
 }

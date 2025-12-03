@@ -69,34 +69,27 @@ extension UI.GameBoard {
                                      canvasSize: size)
                     }
                     
-                    if state.isHUDVisible {
-                        scoreboardPanel
-                            .padding()
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                            .zIndex(100)
-                    }
-                    
                     if isDebugMenuVisible {
                         debugPanel
                             .frame(maxWidth: 340, alignment: .leading)
                             .padding(.leading)
-                            .padding(.bottom, 140)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                            .padding(.top, 110)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             .transition(.move(edge: .leading).combined(with: .opacity))
                             .zIndex(101)
                     }
-                    
+
                     if isLogVisible {
                         ActionLogView(logs: state.logs)
                             .frame(maxWidth: 320, maxHeight: 400)
-                            .padding(.trailing, 16)
-                            .padding(.top, 60)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            .padding(.leading)
+                            .padding(.top, 230)
+                            .transition(.move(edge: .leading).combined(with: .opacity))
                             .zIndex(102)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
 
-                    VStack(spacing: 12) {
+                    HStack(spacing: 12) {
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.3)) {
                                 isDebugMenuVisible.toggle()
@@ -110,7 +103,7 @@ extension UI.GameBoard {
                                 .clipShape(Circle())
                                 .shadow(radius: 4)
                         }
-                        
+
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.3)) {
                                 isLogVisible.toggle()
@@ -124,34 +117,23 @@ extension UI.GameBoard {
                                 .clipShape(Circle())
                                 .shadow(radius: 4)
                         }
-
-                        Button(action: {
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                state.isHUDVisible.toggle()
-                            }
-                        }) {
-                            Image(systemName: state.isHUDVisible ? "eye.slash.fill" : "eye.fill")
-                                .font(.system(size: 20))
-                                .foregroundColor(.white)
-                                .padding(12)
-                                .background(.ultraThinMaterial)
-                                .clipShape(Circle())
-                                .shadow(radius: 4)
-                        }
                     }
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    
+                    .padding(.horizontal)
+                    .padding(.top, 50)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
                     currentTilePreview
-                        .padding()
+                        .padding(.trailing)
+                        .padding(.bottom, 120)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    
+
                     placementMessageBanner
-                        .padding()
+                        .padding(.bottom, 120)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    
+
                     meepleActionPanel
-                        .padding()
+                        .padding(.trailing)
+                        .padding(.bottom, 120)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     
                     finalScoringBanner
@@ -739,30 +721,6 @@ extension UI.GameBoard {
             }
         }
         
-        private var scoreboardPanel: some View {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
-                    scoreboardRow(for: entry.element, index: entry.offset)
-                }
-                
-                Divider().background(Color.white.opacity(0.2))
-                
-                deckStacks
-                
-                if let bonus = state.bonusStatus {
-                    bonusBanner(for: bonus)
-                }
-                
-                if let scoreEvent = state.lastScoreEvent {
-                    lastScoreEventView(scoreEvent)
-                }
-            }
-            .padding(12)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        }
-        
-        
         private var debugPanel: some View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -800,133 +758,7 @@ extension UI.GameBoard {
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
-        
-        private var deckStacks: some View {
-            let activePlayerColor = state.players.indices.contains(state.activePlayerIndex)
-            ? state.players[state.activePlayerIndex].id
-            : nil
-            let display = GameBoardLogic.deckDisplay(
-                deckState: state.deckState,
-                currentTile: state.currentTile,
-                activePlayerColor: activePlayerColor
-            )
-            let activeTint = display.activePlayerColor?.tint ?? .clear
-            
-            return HStack(spacing: 20) {
-                HStack(spacing: 6) {
-                    if !display.isBonus {
-                        turnIndicatorDot(color: activeTint)
-                    }
-                    DeckStackView(
-                        type: .regular,
-                        remaining: display.remainingRegular,
-                        total: display.totalRegular,
-                        inHand: display.inHandRegular,
-                        isActive: !display.isBonus
-                    )
-                }
-                
-                HStack(spacing: 6) {
-                    if display.isBonus {
-                        turnIndicatorDot(color: activeTint)
-                    }
-                    DeckStackView(
-                        type: .menhir,
-                        remaining: display.remainingMenhir,
-                        total: display.totalMenhir,
-                        inHand: display.inHandMenhir,
-                        isActive: display.isBonus
-                    )
-                }
-            }
-        }
-        
-        private func turnIndicatorDot(color: Color) -> some View {
-            Circle()
-                .fill(color)
-                .frame(width: 10, height: 10)
-                .shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 1)
-                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
-        }
-        
-        private func bonusBanner(for status: BonusStatus) -> some View {
-            let banner = GameBoardLogic.bonusBanner(status: status)
-            return HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .foregroundColor(.yellow)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(banner.title)
-                        .font(.caption.bold())
-                        .foregroundColor(.white)
-                    Text(banner.detail)
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.85))
-                }
-                Spacer()
-            }
-            .padding(10)
-            .background(
-                LinearGradient(
-                    colors: [Color.purple.opacity(0.55), Color.blue.opacity(0.45)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-        
-        private func lastScoreEventView(_ event: ScoreEvent) -> some View {
-            let vm = GameBoardLogic.scoreEventBanner(event)
-            return HStack {
-                Image(systemName: vm.icon)
-                VStack(alignment: .leading) {
-                    Text(vm.headline)
-                    Text(vm.subline)
-                        .font(.caption)
-                        .foregroundColor(.white.opacity(0.8))
-                }
-                Spacer()
-            }
-            .font(.caption)
-            .padding(8)
-            .background(Color.black.opacity(0.3))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-        }
-        
-        private func scoreboardRow(for player: Player, index: Int) -> some View {
-            let vm = GameBoardLogic.scoreRows(
-                players: state.players,
-                activeIndex: state.activePlayerIndex,
-                scoreDeltas: state.scoreDeltas
-            )[index]
-            return VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(vm.color.tint)
-                        .frame(width: 10, height: 10)
-                    Text(vm.displayName)
-                        .foregroundColor(.white)
-                        .fontWeight(vm.isActive ? .bold : .regular)
-                    Spacer()
-                    Text("\(vm.score)")
-                        .foregroundColor(.white)
-                        .fontWeight(.semibold)
-                    if let delta = vm.delta, delta != 0 {
-                        Text(delta > 0 ? "+\(delta)" : "\(delta)")
-                            .font(.caption)
-                            .foregroundColor(delta > 0 ? .green : .red)
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                    }
-                }
-                ProgressView(value: vm.progress, total: 1.0)
-                    .progressViewStyle(.linear)
-                    .tint(vm.color.tint)
-            }
-            .padding(8)
-            .background(vm.isActive ? Color.white.opacity(0.15) : Color.black.opacity(0.2))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-        
+
         private var finalScoringBanner: some View {
             Group {
                 if GameBoardLogic.shouldShowFinalScoring(state.phase) {

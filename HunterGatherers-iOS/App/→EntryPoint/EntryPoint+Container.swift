@@ -17,7 +17,7 @@ extension EntryPoint {
         var body: some View {
             UI.GameBoard.Container()
                 .task {
-                    await EntryPoint.bootstrapDemoGame()
+                    await EntryPoint.prepareGameData()
                 }
         }
     }

@@ -6,6 +6,80 @@ import OrderedIDSet
 import ActionLog
 import SwiftUI
 
+// MARK: - Player Configuration (Setup Phase)
+
+extension UI.GameBoard {
+    struct PlayerConfig: Identifiable, Equatable, Sendable {
+        let id: UUID
+        var name: String
+        var color: PlayerColor
+        var symbol: String
+
+        init(id: UUID = UUID(), name: String = "", color: PlayerColor, symbol: String = "person.fill") {
+            self.id = id
+            self.name = name.isEmpty ? color.defaultName : name
+            self.color = color
+            self.symbol = symbol
+        }
+
+        func toPlayer() -> Player {
+            Player(color: color)
+        }
+
+        static var defaultSetup: [PlayerConfig] {
+            [
+                PlayerConfig(color: .yellow),
+                PlayerConfig(color: .red),
+                PlayerConfig(color: .blue)
+            ]
+        }
+
+        static var symbols: [String] {
+            ["person.fill", "star.fill", "heart.fill", "leaf.fill", "bolt.fill"]
+        }
+    }
+}
+
+extension PlayerColor {
+    var defaultName: String {
+        rawValue.capitalized
+    }
+
+    static var availableForSetup: [PlayerColor] {
+        allCases
+    }
+}
+
+// MARK: - Sheet Detent Configuration
+
+extension UI.GameBoard {
+    enum SheetDetent: Hashable, Sendable {
+        case large
+        case medium
+        case peek
+
+        var presentationDetent: PresentationDetent {
+            switch self {
+            case .large: return .large
+            case .medium: return .medium
+            case .peek: return .fraction(0.08)
+            }
+        }
+
+        static var peekFraction: CGFloat { 0.08 }
+
+        static var setupDetents: Set<PresentationDetent> {
+            [PresentationDetent.large, PresentationDetent.medium]
+        }
+
+        static var gameDetents: Set<PresentationDetent> {
+            [PresentationDetent.fraction(peekFraction), PresentationDetent.medium, PresentationDetent.large]
+        }
+    }
+}
+
+// MARK: - Tile Sorting
+
 protocol GameBoardTileSorting: Actor {
     func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile]
 }
@@ -21,6 +95,7 @@ actor GameBoardTileSorter: GameBoardTileSorting {
 extension UI.GameBoard {
     @MainActor
     final class GameBoardState: Relux.HybridState, ObservableObject {
+        // MARK: - Board State
         @Published var tiles: OrderedIDSet<RenderableTile> = []
         @Published var boardSnapshot: BoardSnapshot = .init()
         @Published var phase: GamePhase = .setup
@@ -36,33 +111,72 @@ extension UI.GameBoard {
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
-        @Published var isHUDVisible: Bool = false
         @Published var logs: [ActionLog.LogEntry] = []
+
+        // MARK: - Setup State
+        @Published var setupPlayers: [PlayerConfig] = PlayerConfig.defaultSetup
+        @Published var sheetDetent: PresentationDetent = .large
+
+        // MARK: - UI Preferences
+        @Published var isHUDVisible: Bool = false
         @Published var showDebugIndicators: Bool = true {
             didSet {
                 UserDefaults.standard.set(showDebugIndicators, forKey: "showDebugIndicators")
             }
         }
-        
+
         @Published var renderMode: RenderMode {
             didSet {
                 UserDefaults.standard.set(renderMode.rawValue, forKey: "renderMode")
             }
         }
-        
+
         @Published var databaseMode: TileDatabaseMode {
             didSet {
                 UserDefaults.standard.set(databaseMode.rawValue, forKey: "tileDatabaseMode")
             }
         }
 
+        // MARK: - Computed Properties
+        var isSetupPhase: Bool {
+            phase == .setup
+        }
+
+        var availableDetents: Set<PresentationDetent> {
+            isSetupPhase ? SheetDetent.setupDetents : SheetDetent.gameDetents
+        }
+
+        var canStartGame: Bool {
+            setupPlayers.count >= 2
+        }
+
+        var canAddPlayer: Bool {
+            setupPlayers.count < 5
+        }
+
+        var canRemovePlayer: Bool {
+            setupPlayers.count > 2
+        }
+
+        var usedColors: Set<PlayerColor> {
+            Set(setupPlayers.map(\.color))
+        }
+
+        func availableColors(excluding current: PlayerColor? = nil) -> [PlayerColor] {
+            let used = usedColors
+            return PlayerColor.availableForSetup.filter { color in
+                color == current || !used.contains(color)
+            }
+        }
+
+        // MARK: - Private
         private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
         private let sorter: any GameBoardTileSorting
-        
+
         init(sorter: any GameBoardTileSorting = GameBoardTileSorter()) {
             let savedRenderMode = UserDefaults.standard.string(forKey: "renderMode")
             self.renderMode = savedRenderMode.flatMap(RenderMode.init) ?? .skeleton
-            
+
             let savedDbMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
             self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
             self.sorter = sorter
@@ -147,6 +261,8 @@ extension UI.GameBoard {
             activePlayerIndex = 0
             bonusStatus = nil
             logs = []
+            setupPlayers = PlayerConfig.defaultSetup
+            sheetDetent = .large
         }
 
         private func rebuildTiles(from map: [Coordinate: BoardTile]) async {
