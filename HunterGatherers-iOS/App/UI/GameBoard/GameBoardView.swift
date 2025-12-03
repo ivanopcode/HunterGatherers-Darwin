@@ -29,7 +29,7 @@ extension UI.GameBoard {
                                 let coordinate = renderable.coordinate
                                 let tile = renderable.tile
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom)
+                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)
                                 if state.showDebugIndicators, let topologySnapshot {
                                     GameBoardDebugRenderer.renderDebugFeatureInfo(
                                         tile: tile,
@@ -468,7 +468,8 @@ extension UI.GameBoard {
             tile: BoardTile,
             at center: CGPoint,
             in context: inout GraphicsContext,
-            tileSize: CGFloat
+            tileSize: CGFloat,
+            topology: TopologySnapshot? = nil
         ) {
             let scale = max(0.5, tileSize / self.tileSize)
             let rect = CGRect(x: center.x - tileSize / 2, y: center.y - tileSize / 2, width: tileSize, height: tileSize)
@@ -512,7 +513,7 @@ extension UI.GameBoard {
             if state.renderMode == .skeleton {
                 drawVisualAnchors(for: tile, in: rect, scale: scale, context: &context)
             }
-            drawMeepleOccupants(for: tile, in: rect, scale: scale, topology: topologySnapshot, context: &context)
+            drawMeepleOccupants(for: tile, in: rect, scale: scale, topology: topology, context: &context)
         }
         
         private func updateGhost(for location: CGPoint) {
