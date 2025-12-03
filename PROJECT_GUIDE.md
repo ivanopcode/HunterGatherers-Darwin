@@ -94,7 +94,7 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
 
 **Headless tests with coverage (full suite via test plan):**
 ```bash
-xcodebuild test -scheme app-ios -testPlan HunterGatherersCoreTests -destination 'platform=iOS Simulator,name=iPhone 17'
+xcodebuild test -scheme app-ios -testPlan HunterGatherersCoreTests -destination 'platform=iOS Simulator,name=iPhone 17' | xcbeautify
 ```
 
 **Package-only tests (fast, no simulator):**
@@ -275,7 +275,8 @@ xcodebuild test \
   -project TundraClans.xcodeproj \
   -scheme app-ios \
   -testPlan TundraClans \
-  -destination 'platform=iOS Simulator,name=iPhone 17'
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+| xcbeautify
 
 # Run package tests directly (faster, no simulator)
 cd Modules/HunterGatherersCore && swift test
@@ -502,8 +503,9 @@ Run the full `xcodebuild` command; include the simulator/device target used.
 Capture the full log to disk and only surface the banner plus nearby errors to avoid flooding the agent:
 ```bash
 log=/tmp/xcb.log
+set -o pipefail
 xcodebuild -scheme app-ios -destination 'platform=iOS Simulator,name=iPhone 17' test \
-  >"$log" 2>&1
+  2>&1 | tee "$log" | xcbeautify
 status=$?
 
 if [ $status -ne 0 ]; then

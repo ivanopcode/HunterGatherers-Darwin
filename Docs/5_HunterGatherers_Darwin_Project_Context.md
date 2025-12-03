@@ -190,7 +190,8 @@ xcodebuild test \
   -project HunterGatherers.xcodeproj \
   -scheme app-ios \
   -testPlan HunterGatherers \
-  -destination 'platform=iOS Simulator,name=iPhone 16'
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+| xcbeautify
 
 # Run package tests directly (faster, no simulator)
 cd Modules/HunterGatherersCore && swift test
