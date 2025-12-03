@@ -16,6 +16,7 @@ public actor GameState: Relux.BusinessState {
     public private(set) var meepleHighlights: MeepleHighlights = .empty
     public private(set) var bonusStatus: BonusStatus?
     public private(set) var placementMessage: String?
+    public private(set) var logs: [GameLogEvent] = []
 
     public init() {}
 
@@ -56,6 +57,8 @@ public actor GameState: Relux.BusinessState {
             var updated = players[idx]
             updated.score += delta
             players[idx] = updated
+        case let .log(event):
+            self.logs.append(event)
         }
     }
 
@@ -73,6 +76,7 @@ public actor GameState: Relux.BusinessState {
         meepleHighlights = .empty
         bonusStatus = nil
         placementMessage = nil
+        logs.removeAll()
     }
 
     public func snapshot() -> GameStateSnapshot {
@@ -89,7 +93,8 @@ public actor GameState: Relux.BusinessState {
             meepleOptions: meepleOptions,
             meepleHighlights: meepleHighlights,
             bonusStatus: bonusStatus,
-            placementMessage: placementMessage
+            placementMessage: placementMessage,
+            logs: logs
         )
     }
 }
@@ -108,4 +113,5 @@ public struct GameStateSnapshot: Sendable {
     public let meepleHighlights: MeepleHighlights
     public let bonusStatus: BonusStatus?
     public let placementMessage: String?
+    public let logs: [GameLogEvent]
 }

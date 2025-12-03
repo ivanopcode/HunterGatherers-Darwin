@@ -2,6 +2,7 @@ import SwiftUI
 import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import ActionLog
 
 extension UI.GameBoard {
     struct BoardView: View {
@@ -13,6 +14,7 @@ extension UI.GameBoard {
         @State private var dragCoordinate: Coordinate?
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
+        @State private var isLogVisible: Bool = false
         
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
@@ -73,6 +75,16 @@ extension UI.GameBoard {
                             .zIndex(101)
                     }
                     
+                    if isLogVisible {
+                        ActionLogView(logs: state.logs)
+                            .frame(maxWidth: 320, maxHeight: 400)
+                            .padding(.trailing, 16)
+                            .padding(.top, 60)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            .zIndex(102)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    }
+
                     VStack(spacing: 12) {
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.3)) {
@@ -88,6 +100,20 @@ extension UI.GameBoard {
                                 .shadow(radius: 4)
                         }
                         
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                isLogVisible.toggle()
+                            }
+                        }) {
+                            Image(systemName: isLogVisible ? "list.bullet.rectangle.portrait.fill" : "list.bullet.rectangle.portrait")
+                                .font(.system(size: 20))
+                                .foregroundColor(isLogVisible ? .yellow : .white)
+                                .padding(12)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                                .shadow(radius: 4)
+                        }
+
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.3)) {
                                 state.isHUDVisible.toggle()

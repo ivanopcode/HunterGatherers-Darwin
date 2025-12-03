@@ -112,7 +112,7 @@ public actor GameLoopSaga: Relux.Saga {
         if !deduplicated.duplicates.isEmpty {
             let list = deduplicated.duplicates.joined(separator: ", ")
             await actions {
-                GameActionLog("Duplicate tile IDs detected (\(list)). Using the first definition for each ID.")
+                GameAction.log(.init(category: .system, message: "Duplicate tile IDs detected", detail: list))
             }
         }
 
@@ -133,7 +133,7 @@ public actor GameLoopSaga: Relux.Saga {
         } else {
             let startTileID = deck.startTileID
             await actions {
-                GameActionLog("Start tile '\(startTileID)' not found in definitions. Board will remain empty.")
+                GameAction.log(.init(category: .system, message: "Start tile not found", detail: startTileID))
             }
         }
 
@@ -241,6 +241,22 @@ public actor GameLoopSaga: Relux.Saga {
         await logSlotNotation(for: boardTile)
         let topologySnapshot = await topologyManager.integrate(tile: boardTile, board: board)
         board.place(boardTile)
+        
+        // Log placement for user HUD
+        if players.indices.contains(activePlayerIndex) {
+            let player = players[activePlayerIndex]
+            let detail = "Rotation: \(rotation.angle)°"
+            let playerName = player.id.rawValue.capitalized
+            await actions {
+                GameAction.log(.init(
+                    category: .placement,
+                    message: "\(playerName) placed tile \(definition.id)",
+                    detail: detail,
+                    relatedPlayer: player.id
+                ))
+            }
+        }
+
         currentTile = nil
         currentRotation = .degrees0
 
@@ -341,7 +357,7 @@ public actor GameLoopSaga: Relux.Saga {
 
         let message = "[Tile] \(tile.definition.id) @ \(tile.instance.coordinate) rot=\(rotation.angle)° -> \(connectionLines)"
         await actions {
-            GameActionLog(message)
+            GameAction.log(.init(category: .system, message: "Debug Slot Info", detail: message))
         }
 #endif
     }
@@ -455,7 +471,11 @@ public actor GameLoopSaga: Relux.Saga {
                 )
                 await actions {
                     GameAction.didScoreFeature(event)
-                    GameActionLog("Scored \(outcome.totalPoints) on \(outcome.featureType) for \(outcome.winners.map { $0.rawValue }.joined(separator: ", "))")
+                    GameAction.log(.init(
+                        category: .scoring,
+                        message: "Scored \(outcome.totalPoints) on \(outcome.featureType)",
+                        detail: "Winners: \(outcome.winners.map { $0.rawValue }.joined(separator: ", "))"
+                    ))
                 }
 
                 if outcome.shouldReturnMeeples, !feature.occupants.isEmpty {
@@ -558,10 +578,18 @@ public actor GameLoopSaga: Relux.Saga {
         players[activePlayerIndex].inventory.meepleCount -= 1
 
         let updatedPlayers = players
+        let player = players[activePlayerIndex]
+        let playerName = player.id.rawValue.capitalized
         await actions {
             GameAction.setPlayers(updatedPlayers)
             GameAction.updateTopology(snapshot)
             GameAction.setPlacementMessage(nil)
+            GameAction.log(.init(
+                category: .meeple,
+                message: "\(playerName) placed Meeple",
+                detail: "On feature \(request.featureID)",
+                relatedPlayer: player.id
+            ))
         }
 
         await resolveMeeplePhase()
@@ -611,10 +639,18 @@ public actor GameLoopSaga: Relux.Saga {
         players[activePlayerIndex].inventory.hutCount -= 1
 
         let updatedPlayers = players
+        let player = players[activePlayerIndex]
+        let playerName = player.id.rawValue.capitalized
         await actions {
             GameAction.setPlayers(updatedPlayers)
             GameAction.updateTopology(snapshot)
             GameAction.setPlacementMessage(nil)
+            GameAction.log(.init(
+                category: .meeple,
+                message: "\(playerName) placed Hut",
+                detail: "On river system \(request.featureID)",
+                relatedPlayer: player.id
+            ))
         }
 
         await resolveMeeplePhase()
@@ -645,10 +681,30 @@ public actor GameLoopSaga: Relux.Saga {
         currentMeepleOptions = updatedOptions
 
         let updatedPlayers = players
+        
+        let player = players.indices.contains(activePlayerIndex) ? players[activePlayerIndex] : nil
+        let targetPlayer = players.first(where: { $0.id == target.player })
+        
+        var logAction: GameAction?
+        if let active = player, let returned = targetPlayer {
+            let activeName = active.id.rawValue.capitalized
+            let returnedName = returned.id.rawValue.capitalized
+            logAction = .log(.init(
+                category: .meeple,
+                message: "\(activeName) returned Meeple",
+                detail: "Returned \(returnedName)'s meeple from feature \(target.featureID)",
+                relatedPlayer: active.id
+            ))
+        }
+        
         await actions {
             GameAction.setPlayers(updatedPlayers)
             GameAction.updateTopology(snapshot)
             GameAction.setMeepleOptions(updatedOptions)
+        }
+        
+        if let log = logAction {
+            await actions { log }
         }
     }
 
@@ -681,7 +737,7 @@ public actor GameLoopSaga: Relux.Saga {
                 let player = players[activePlayerIndex].id
                 await actions {
                     GameAction.applyScore(player: player, delta: result.points)
-                    GameActionLog("Logboat: +\(result.points) points for \(player.rawValue)")
+                    GameAction.log(.init(category: .scoring, message: "Logboat Bonus", detail: "+\(result.points) for \(player.rawValue)", relatedPlayer: player))
                 }
             }
         case .huntingTrap:
@@ -715,7 +771,7 @@ public actor GameLoopSaga: Relux.Saga {
                 let points = totalPoints
                 await actions {
                     GameAction.applyScore(player: player, delta: points)
-                    GameActionLog("Hunting Trap: +\(points) points for \(player.rawValue)")
+                    GameAction.log(.init(category: .scoring, message: "Hunting Trap Bonus", detail: "+\(points) for \(player.rawValue)", relatedPlayer: player))
                 }
             }
         case .shaman:

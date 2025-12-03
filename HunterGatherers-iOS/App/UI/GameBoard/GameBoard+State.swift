@@ -3,6 +3,8 @@ import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
 import OrderedIDSet
+import ActionLog
+import SwiftUI
 
 protocol GameBoardTileSorting: Actor {
     func sorted(from map: [Coordinate: BoardTile]) async -> [RenderableTile]
@@ -35,6 +37,7 @@ extension UI.GameBoard {
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
         @Published var isHUDVisible: Bool = false
+        @Published var logs: [ActionLog.LogEntry] = []
         @Published var showDebugIndicators: Bool = true {
             didSet {
                 UserDefaults.standard.set(showDebugIndicators, forKey: "showDebugIndicators")
@@ -110,6 +113,16 @@ extension UI.GameBoard {
                 registerDelta(delta, for: player)
             case let .setBonusStatus(status):
                 bonusStatus = status
+            case let .log(event):
+                let entry = LogEntry(
+                    id: event.id,
+                    timestamp: event.timestamp,
+                    category: mapCategory(event.category),
+                    message: event.message,
+                    detail: event.detail,
+                    accentColor: mapColor(event.relatedPlayer)
+                )
+                logs.append(entry)
             default:
                 break
             }
@@ -133,6 +146,7 @@ extension UI.GameBoard {
             players = []
             activePlayerIndex = 0
             bonusStatus = nil
+            logs = []
         }
 
         private func rebuildTiles(from map: [Coordinate: BoardTile]) async {
@@ -151,6 +165,26 @@ extension UI.GameBoard {
 
         func tile(for coordinate: Coordinate) -> BoardTile? {
             tiles[id: coordinate]?.tile
+        }
+
+        private func mapCategory(_ category: GameLogCategory) -> LogEntry.LogCategory {
+            switch category {
+            case .placement: return .placement
+            case .meeple: return .meeple
+            case .scoring: return .scoring
+            case .system: return .system
+            }
+        }
+
+        private func mapColor(_ player: PlayerColor?) -> Color {
+            guard let player = player else { return .gray }
+            switch player {
+            case .yellow: return .yellow
+            case .red: return .red
+            case .green: return .green
+            case .blue: return .blue
+            case .violet: return .purple
+            }
         }
 
         private func registerDelta(_ delta: Int, for player: PlayerColor) {

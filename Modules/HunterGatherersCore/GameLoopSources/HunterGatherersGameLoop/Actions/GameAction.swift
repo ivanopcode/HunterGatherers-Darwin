@@ -18,6 +18,7 @@ public enum GameAction: Relux.Action {
     case updateTopology(TopologySnapshot)
     case markFeaturesScored(Set<FeatureID>)
     case applyScore(player: PlayerColor, delta: Int)
+    case log(GameLogEvent)
 }
 
 public struct GameActionLog: Relux.Action {

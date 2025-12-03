@@ -21,6 +21,9 @@
     "xcodeVersion": "16.0"
   },
   "packages": {
+    "local-action-log": {
+      "path": "Modules/ActionLog"
+    },
     "local-darwin-foundationplus": {
       "path": ".packages/darwin-foundationplus/"
     },
@@ -330,6 +333,10 @@
   "targets": {
     "app-ios": {
       "dependencies": [
+        {
+          "package": "local-action-log",
+          "product": "ActionLog"
+        },
         {
           "package": "remote-swiftui-relux",
           "product": "SwiftUIRelux"
