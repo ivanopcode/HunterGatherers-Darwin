@@ -16,6 +16,7 @@ extension UI.GameBoard {
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
         @State private var isLogVisible: Bool = false
+        @GestureState private var isDraggingTile: Bool = false
         
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
@@ -205,6 +206,9 @@ extension UI.GameBoard {
         
         private var tileDragGesture: some Gesture {
             DragGesture(coordinateSpace: .global)
+                .updating($isDraggingTile) { _, state, _ in
+                    state = true
+                }
                 .onChanged { value in
                     guard state.currentTile != nil,
                           boardSize != .zero,
@@ -249,6 +253,7 @@ extension UI.GameBoard {
                     }
                     previewTile(for: tile)
                         .frame(width: previewSize, height: previewSize)
+                        .opacity(isDraggingTile || pendingPlacement != nil ? 0 : 1)
                         .gesture(tileDragGesture)
                     HStack {
                         Button(action: rotateCounterClockwise) {
