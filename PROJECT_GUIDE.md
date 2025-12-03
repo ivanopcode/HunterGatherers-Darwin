@@ -497,6 +497,24 @@ The agent must **never** execute the `git commit` command automatically. Commits
 
 Run the full `xcodebuild` command; include the simulator/device target used.
 
+### 5. Trim `xcodebuild` output in transcripts
+
+Capture the full log to disk and only surface the banner plus nearby errors to avoid flooding the agent:
+```bash
+log=/tmp/xcb.log
+xcodebuild -scheme app-ios -destination 'platform=iOS Simulator,name=iPhone 17' test \
+  >"$log" 2>&1
+status=$?
+
+if [ $status -ne 0 ]; then
+  # Show errors and the BUILD FAILED banner with 3 lines of context, clipped to last 120 lines
+  rg -n "(error:|fatal error:|\\*\\* BUILD FAILED \\*\\*)" -C3 "$log" | tail -n 120
+else
+  rg "\\*\\* BUILD (SUCCEEDED|FAILED) \\*\\*" "$log"
+fi
+```
+If `rg` is unavailable, swap in `grep -n -C3`.
+
 ---
 
 ## Configuration & Safety Notes
