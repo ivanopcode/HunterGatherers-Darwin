@@ -12,6 +12,7 @@ extension UI.GameBoard {
         @State private var boardSize: CGSize = .zero
         @State private var boardFrame: CGRect = .zero
         @State private var dragCoordinate: Coordinate?
+        @State private var pendingPlacement: (tile: TileDefinition, coordinate: Coordinate, rotation: Rotation)?
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
         @State private var isLogVisible: Bool = false
@@ -49,6 +50,15 @@ extension UI.GameBoard {
                     
                     // Gesture handling layer (transparent)
                     BoardGestureView(zoom: $zoom, offset: $boardOffset)
+                    
+                    if let pending = pendingPlacement, let size = optionalBoardSize {
+                        optimisticOverlay(
+                            tile: pending.tile,
+                            coordinate: pending.coordinate,
+                            rotation: pending.rotation,
+                            canvasSize: size
+                        )
+                    }
                     
                     if let coordinate = dragCoordinate,
                        let tile = state.currentTile,
@@ -161,6 +171,17 @@ extension UI.GameBoard {
                 .onChange(of: state.currentTile?.id) { _, _ in
                     resetDrag()
                 }
+                .onChange(of: state.tiles) { _, newTiles in
+                    if let pending = pendingPlacement,
+                       newTiles.contains(where: { $0.coordinate == pending.coordinate }) {
+                        pendingPlacement = nil
+                    }
+                }
+                .onChange(of: state.placementMessage) { _, message in
+                    if message != nil {
+                        pendingPlacement = nil
+                    }
+                }
                 .onChange(of: state.databaseMode) { _, _ in
                     Task {
                         await EntryPoint.restartGame()
@@ -195,10 +216,17 @@ extension UI.GameBoard {
                     defer { resetDrag() }
                     guard let point = convertToBoardSpace(value.location) else { return }
                     updateGhost(for: point)
-                    guard let coordinate = dragCoordinate else { return }
-                    let draftRotation = draftRotation
+                    guard let coordinate = dragCoordinate, 
+                          placementIsValid,
+                          let tile = state.currentTile 
+                    else { return }
+                    
+                    let rotation = draftRotation
+                    // Optimistic placement: Keep the tile visible until the engine confirms it
+                    pendingPlacement = (tile: tile, coordinate: coordinate, rotation: rotation)
+                    
                     performAsync {
-                        GameEffect.placeTile(.init(coordinate: coordinate, rotation: draftRotation))
+                        GameEffect.placeTile(.init(coordinate: coordinate, rotation: rotation))
                     }
                 }
         }
@@ -458,6 +486,24 @@ extension UI.GameBoard {
                     drawingContext.fill(Path(rect), with: .color(overlayColor))
                     let borderColor: Color = placementIsValid ? .green : .red
                     drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3 * scale)
+                }
+            }
+            .frame(width: canvasSize.width, height: canvasSize.height)
+            .allowsHitTesting(false)
+        }
+        
+        private func optimisticOverlay(tile: TileDefinition, coordinate: Coordinate, rotation: Rotation, canvasSize: CGSize) -> some View {
+            Canvas { context, size in
+                let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
+                let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+                let ghostSize = tileSize * zoom
+                let ghostTile = BoardTile(
+                    instance: TileInstance(definitionID: tile.id, coordinate: coordinate, rotation: rotation),
+                    definition: tile
+                )
+                context.drawLayer { layer in
+                    var drawingContext = layer
+                    draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: ghostSize)
                 }
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
