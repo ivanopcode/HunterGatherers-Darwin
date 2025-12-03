@@ -7,10 +7,6 @@
 
 This repository contains the source code for the digital adaptation of **Carcassonne: Hunters & Gatherers (2020 Edition)**. The project is architected as a scalable, modular iOS/macOS application using **Unidirectional Data Flow (UDF)** via [Darwin Relux](https://github.com/ivalx1s/darwin-relux).
 
-## 📦 Tile Deck Counts (spec)
-- Total tiles: **95**
-- Split: **1 Start**, **78 Regular**, **16 Menhir**
-- If `Specs/tile_db.json` deviates from these counts, the app will still launch but bootstrap will log a warning so you can correct the data before release.
 
 ## 🚀 Getting Started
 
@@ -40,59 +36,56 @@ This project uses a custom toolchain based on **XcodeGen** and a helper utility 
 3.  **Fetch Dependencies:**
     Recursively fetch SwiftPM dependencies into the local `.packages` directory and checkout exact tags.
     ```bash
-    xcgen fetch HunterGatherers.xcodeprojless
+    xcgen fetch TundraClans.xcodeprojless
     ```
     *This ensures you are working against local, editable clones of all vendor libraries, enabling efficient spm based development.*
 
 4.  **Generate Project:**
     Generate the Xcode project linking specifically to the local `.packages`.
     ```bash
-    xcgen HunterGatherers.xcodeprojless
+    xcgen TundraClans.xcodeprojless
     ```
 
 5.  **Open Project:**
     ```bash
-    open HunterGatherers.xcodeproj
+    open TundraClans.xcodeproj
     ```
 
 ---
 
 ## 🧪 Testing
 
-Tests live in the `Modules/HunterGatherersCore` Swift package: `Tests/` covers the core engine target, and `GameLoopTests/` covers the game loop saga target. The `app-ios` scheme uses the shared plan `Modules/HunterGatherersCore/HunterGatherersCoreTests.xctestplan` (linked in `HunterGatherers.xcodeprojless` under `schemes.app-ios.test.testPlans`). Run the whole suite headlessly with:
+Tests live in the `Modules/HunterGatherersCore` Swift package: `Tests/` covers the core engine target, and `GameLoopTests/` covers the game loop saga target. The `app-ios` scheme uses the shared plan `TundraClans.xctestplan` (linked in `TundraClans.xcodeprojless`). Run the whole suite headlessly with:
 ```bash
-xcodebuild test -scheme app-ios -testPlan HunterGatherersCoreTests -destination 'platform=iOS Simulator,name=iPhone 17' | xcbeautify
+xcodebuild test -scheme app-ios -testPlan TundraClans -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
 ---
 
 ## 📂 Project Structure
 
-(Initial draft, not set in stone)
-
-The codebase is organized into strict modules. External dependencies live in `.packages/` (git-ignored), while internal logic lives in `Modules/` where local spm packages reside (and connecred to main project through xcodegen `HunterGatherers.xcodeprojless` manifest).
+The codebase is organized into strict modules. External dependencies live in `.packages/` (git-ignored), while internal logic lives in `Modules/` where local spm packages reside (and connected to main project through xcodegen `TundraClans.xcodeprojless` manifest).
 
 ```text
-CarcassonneHG/
-├── project.yml                  # Main Project Spec
+HunterGatherers-Darwin/
+├── TundraClans.xcodeprojless    # Main Project Spec (JSON format)
 ├── Mintfile                     # Tooling versions (xcodegen, xcgen)
+├── PROJECT_GUIDE.md             # Comprehensive Developer Guide (Human & AI)
 ├── .packages/                   # [Generated] Vendor Source Code (Relux, IoC, etc.)
 ├── Modules/                     # Internal Domain Packages (Monorepo)
-│   ├── Core/                    # Game Engine & Logic
-│   │   ├── Models/              # Tile, Feature, Player
-│   │   ├── Logic/               # Topology, Scoring
-│   │   └── State/               # Relux BusinessState
-│   └── UI/                      # Design System & Views
-│       ├── GameBoard/           # Canvas Renderer
-│       └── Navigation/          # Router Configurations
-├── App/                         # Composition Root
-│   └── Sources/
-│       ├── App.swift            # Entry Point
-│       └── DI/                  # Dependency Injection Registry
-├── Specs/
-│   └── tile_db.json             # Static Data (95 Tiles)
-└── Assets/                      # Vector PDF Assets
+│   ├── HunterGatherersCore/     # Game Engine & Loop
+│   │   ├── Sources/             # Pure Logic (Topology, Scoring)
+│   │   └── GameLoopSources/     # Relux State, Sagas, Actions
+│   └── ActionLog/               # UI HUD for Logging System
+├── HunterGatherers-iOS/         # Application Target
+│   ├── App/                     # Composition Root (DI, Startup)
+│   └── UI/                      # SwiftUI Views (GameBoard, HUD)
+└── Specs/
+    ├── Tiles/                   # Source of Truth (YAML definitions)
+    └── tile_db.json             # Generated DB (via yml2json.py)
 ```
+
+> **Developer Note:** For detailed instructions on workflow, architecture, and coding standards, strictly refer to [PROJECT_GUIDE.md](PROJECT_GUIDE.md). This file is the primary reference for both human developers and AI agents.
 
 ---
 
@@ -112,7 +105,9 @@ We utilize the **Darwin Relux** ecosystem to ensure thread-safe, deterministic s
 
 For deep dives into specific systems, refer to the internal documentation:
 
-1.  **System Design Document (SDD v2.3):** Mechanics, Rules, and Data Models.
-2.  **Technical Architecture Document (TAD v2.2):** Algorithms and Abstract Patterns.
-3.  **Technical Stack Document (TSD):** Concrete Swift implementation details.
-4.  **UI/UX Specification (v4.1):** Rendering pipeline, Coordinate systems, and Input handling.
+1.  **[System Design Document (SDD v2.3)](Docs/1_HunterGatherers_System_Design_Document_Mechanics_And_Logic.md):** Mechanics, Rules, and Data Models.
+2.  **[Technical Architecture Document (TAD v2.2)](Docs/2_HunterGatherers_Technical_Architecture_Document_Core_Engine.md):** Algorithms and Abstract Patterns.
+3.  **[Technical Stack Document (TSD)](Docs/3_HunterGatherers_Darwin_Technical_Stack_Document_Implementation_Specification.md):** Concrete Swift implementation details.
+4.  **[UI/UX Specification (v4.1)](Docs/4_HunterGatherers_Darwin_UI-UX_Interaction_And_Rendering_Specification.md):** Rendering pipeline, Coordinate systems, and Input handling.
+5.  **[Project Context (Context)](Docs/5_HunterGatherers_Darwin_Project_Context.md):** Project history, goals, and legacy constraints.
+6.  **[Vector Art & Topology Spec](Docs/6_HunterGatherers_Vector_Art_And_Topology_Specification.md):** Detailed breakdown of asset layers and logical connectivity rules.
