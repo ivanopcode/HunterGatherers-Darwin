@@ -1,6 +1,7 @@
 import SwiftUI
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import Relux
 
 extension UI.GameBoard {
     struct GameHUDView: View {
@@ -9,6 +10,10 @@ extension UI.GameBoard {
         var body: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if state.phase == .meepleAction, let options = state.meepleOptions {
+                        meepleActionSection(options: options)
+                    }
+
                     scoreboardSection
 
                     Divider().background(Color.white.opacity(0.2))
@@ -28,6 +33,212 @@ extension UI.GameBoard {
                     }
                 }
                 .padding()
+            }
+        }
+
+        // MARK: - Meeple Action Section
+
+        private func meepleActionSection(options: MeeplePlacementOptions) -> some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Place Follower")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                    Spacer()
+                    inventoryBadges(options: options)
+                }
+
+                if !state.meepleHighlights.anchors.isEmpty {
+                    placementOptions
+                }
+
+                actionButtons(options: options)
+            }
+            .padding(12)
+            .background(
+                LinearGradient(
+                    colors: [Color.blue.opacity(0.4), Color.purple.opacity(0.3)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+
+        private func inventoryBadges(options: MeeplePlacementOptions) -> some View {
+            HStack(spacing: 12) {
+                Label("\(options.inventory.meepleCount)", systemImage: "person.fill")
+                    .font(.caption)
+                    .foregroundColor(options.inventory.meepleCount > 0 ? .white : .white.opacity(0.5))
+                Label("\(options.inventory.hutCount)", systemImage: "house.fill")
+                    .font(.caption)
+                    .foregroundColor(options.inventory.hutCount > 0 ? .white : .white.opacity(0.5))
+            }
+        }
+
+        private var placementOptions: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(state.meepleHighlights.anchors, id: \.id) { highlight in
+                    placementRow(for: highlight)
+                }
+            }
+        }
+
+        private func placementRow(for highlight: MeepleHighlights.AnchorHighlight) -> some View {
+            let enabled = isHighlightEnabled(highlight)
+            return HStack(spacing: 8) {
+                Image(systemName: iconName(for: highlight))
+                    .frame(width: 20)
+                Text(label(for: highlight))
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundColor(.white.opacity(0.5))
+            }
+            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .background(backgroundColor(for: highlight))
+            .foregroundColor(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .opacity(enabled ? 1.0 : 0.5)
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .onTapGesture {
+                guard enabled else { return }
+                handleHighlightTap(highlight)
+            }
+        }
+
+        private func actionButtons(options: MeeplePlacementOptions) -> some View {
+            HStack(spacing: 12) {
+                Button(action: passAction) {
+                    Label("Pass", systemImage: "arrow.right.circle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(.orange)
+
+                if !options.shamanTargets.isEmpty {
+                    Menu {
+                        ForEach(options.shamanTargets) { target in
+                            Button("Return \(target.player.defaultName) meeple") {
+                                returnMeeple(target)
+                            }
+                        }
+                    } label: {
+                        Label("Shaman", systemImage: "person.crop.circle.badge.xmark")
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.purple)
+                }
+            }
+        }
+
+        // MARK: - Meeple Action Helpers
+
+        private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
+            switch highlight.kind {
+            case .hut: return "house.fill"
+            case let .meeple(pose):
+                switch pose {
+                case .standing: return "person.fill"
+                case .lying: return "figure.hunting"
+                }
+            }
+        }
+
+        private func backgroundColor(for highlight: MeepleHighlights.AnchorHighlight) -> Color {
+            switch highlight.featureType {
+            case .forest: return Color.green.opacity(0.7)
+            case .grassland: return Color.yellow.opacity(0.6)
+            case .riverSegment, .riverSystem: return Color.blue.opacity(0.7)
+            case .lake: return Color.cyan.opacity(0.7)
+            }
+        }
+
+        private func label(for highlight: MeepleHighlights.AnchorHighlight) -> String {
+            let base: String
+            switch highlight.featureType {
+            case .forest: base = "Forest"
+            case .grassland: base = "Field"
+            case .riverSegment, .riverSystem: base = "River"
+            case .lake: base = "Lake"
+            }
+            let typeLabel: String
+            switch highlight.kind {
+            case .hut: typeLabel = "\(base) - Hut"
+            case let .meeple(pose):
+                switch pose {
+                case .standing:
+                    let role = (highlight.featureType == .riverSegment || highlight.featureType == .riverSystem) ? "Fisherman" : "Meeple"
+                    typeLabel = "\(base) - \(role)"
+                case .lying: typeLabel = "\(base) - Hunter"
+                }
+            }
+            if state.showDebugIndicators {
+                return "\(typeLabel) [F\(highlight.featureID.rawValue)]"
+            }
+            return typeLabel
+        }
+
+        private func isHighlightEnabled(_ highlight: MeepleHighlights.AnchorHighlight) -> Bool {
+            guard let options = state.meepleOptions else { return false }
+            switch highlight.kind {
+            case .hut: return options.inventory.hutCount > 0
+            case .meeple: return options.inventory.meepleCount > 0
+            }
+        }
+
+        private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
+            guard state.phase == .meepleAction else { return }
+            guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else { return }
+            let coordinate = state.meepleHighlights.tileCoordinate
+            foldSheet()
+            switch highlight.kind {
+            case let .meeple(pose):
+                Task { @MainActor in
+                    await actions {
+                        GameEffect.placeMeeple(.init(
+                            featureID: highlight.featureID,
+                            pose: pose,
+                            coordinate: coordinate,
+                            connectionID: highlight.connectionID
+                        ))
+                    }
+                }
+            case .hut:
+                Task { @MainActor in
+                    await actions {
+                        GameEffect.placeHut(.init(
+                            featureID: highlight.featureID,
+                            coordinate: coordinate,
+                            connectionID: highlight.connectionID
+                        ))
+                    }
+                }
+            }
+        }
+
+        private func passAction() {
+            foldSheet()
+            Task { @MainActor in
+                await actions {
+                    GameEffect.passMeepleAction
+                }
+            }
+        }
+
+        private func returnMeeple(_ target: ShamanTarget) {
+            foldSheet()
+            Task { @MainActor in
+                await actions {
+                    GameEffect.returnMeeple(target)
+                }
+            }
+        }
+
+        private func foldSheet() {
+            withAnimation(.easeInOut(duration: 0.3)) {
+                state.sheetDetent = .fraction(SheetDetent.peekFraction)
             }
         }
 

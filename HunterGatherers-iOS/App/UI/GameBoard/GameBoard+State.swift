@@ -68,12 +68,34 @@ extension UI.GameBoard {
 
         static var peekFraction: CGFloat { 0.08 }
 
+        /// Calculate the fraction needed to show the meeple action HUD based on option count
+        static func meepleActionFraction(optionCount: Int) -> CGFloat {
+            // Approximate heights (in points):
+            // - Sheet handle: ~17pt
+            // - Header row: ~30pt
+            // - Each option row: ~50pt (44pt content + 6pt spacing)
+            // - Action buttons: ~50pt
+            // - Section padding: ~36pt
+            let baseHeight: CGFloat = 17 + 30 + 50 + 36
+            let perOptionHeight: CGFloat = 50
+            let totalHeight = baseHeight + CGFloat(max(0, optionCount)) * perOptionHeight
+
+            // Assume average screen height ~850pt, clamp fraction between 0.15 and 0.5
+            let fraction = totalHeight / 850.0
+            return min(0.5, max(0.15, fraction))
+        }
+
         static var setupDetents: Set<PresentationDetent> {
             [PresentationDetent.large, PresentationDetent.medium]
         }
 
-        static var gameDetents: Set<PresentationDetent> {
-            [PresentationDetent.fraction(peekFraction), PresentationDetent.medium, PresentationDetent.large]
+        static func gameDetents(meepleOptionCount: Int) -> Set<PresentationDetent> {
+            [
+                PresentationDetent.fraction(peekFraction),
+                PresentationDetent.fraction(meepleActionFraction(optionCount: meepleOptionCount)),
+                PresentationDetent.medium,
+                PresentationDetent.large
+            ]
         }
     }
 }
@@ -117,6 +139,10 @@ extension UI.GameBoard {
         @Published var setupPlayers: [PlayerConfig] = PlayerConfig.defaultSetup
         @Published var sheetDetent: PresentationDetent = .large
 
+        // MARK: - Board Focus
+        /// When set, the board should animate to center on this coordinate
+        @Published var focusCoordinate: Coordinate?
+
         // MARK: - UI Preferences
         @Published var isHUDVisible: Bool = false
         @Published var showDebugIndicators: Bool = true {
@@ -143,7 +169,7 @@ extension UI.GameBoard {
         }
 
         var availableDetents: Set<PresentationDetent> {
-            isSetupPhase ? SheetDetent.setupDetents : SheetDetent.gameDetents
+            isSetupPhase ? SheetDetent.setupDetents : SheetDetent.gameDetents(meepleOptionCount: meepleHighlights.anchors.count)
         }
 
         var canStartGame: Bool {
