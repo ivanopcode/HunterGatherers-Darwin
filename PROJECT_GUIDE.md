@@ -517,6 +517,10 @@ fi
 ```
 If `rg` is unavailable, swap in `grep -n -C3`.
 
+### 6. Task Status Management
+
+The agent must not move task files (e.g., from `InProgress/` to `Done/`) until **after** the human developer has explicitly approved the implementation or requested the commit.
+
 ---
 
 ## Configuration & Safety Notes
