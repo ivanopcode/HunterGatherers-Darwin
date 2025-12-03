@@ -90,18 +90,6 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
 - **Initialize the new worktree:** inside the new folder run `xcgen fetch TundraClans.xcodeprojless` then `xcgen TundraClans.xcodeprojless` to wire local dependencies and generate the project.
 - **Resync manually if needed:** run `xcgen worktree post-checkout` in a worktree if the hook did not run (e.g., after manual branch switches).
 
-### Running Tests
-
-**Headless tests with coverage (full suite via test plan):**
-```bash
-xcodebuild test -scheme app-ios -testPlan HunterGatherersCoreTests -destination 'platform=iOS Simulator,name=iPhone 17' | xcbeautify
-```
-
-**Package-only tests (fast, no simulator):**
-```bash
-swift test --package-path Modules/HunterGatherersCore
-```
-
 ---
 
 ## Architecture
