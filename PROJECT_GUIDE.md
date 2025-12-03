@@ -1,12 +1,12 @@
 # PROJECT_GUIDE.md
 
-This file provides comprehensive guidance for human developers and AI agents working with the HunterGatherers codebase.
+This file provides comprehensive guidance for human developers and AI agents working with the Tundra Clans codebase.
 
 ---
 
 ## Project Overview
 
-**HunterGatherers** is a digital adaptation of the board game *Carcassonne: Hunters & Gatherers (2020 Edition)* for iOS and macOS.
+** Tundra Clans** is a digital adaptation of the board game *Carcassonne: Hunters & Gatherers (2020 Edition)* for iOS and macOS.
 
 The project is engineered with a strong emphasis on **Domain-Driven Design (DDD)** and **Unidirectional Data Flow (UDF)**, utilizing a custom state management library called **Darwin Relux**.
 
@@ -40,7 +40,7 @@ The project follows a modular monorepo-style structure:
 | `Specs/tile_db.json` | Authoritative source for the 95 game tiles (1 start, 78 regular, 16 menhir). |
 | `.packages/` | Vendor SwiftPM checkouts fetched by `xcgen`; treat as read-only. |
 | `Docs/` | Design, architecture, and rendering references; skim before large changes to rules or UI. |
-| `HunterGatherers.xcodeprojless` | XcodeGen manifest (JSON format with custom extension) — source of build settings. |
+| `TundraClans.xcodeprojless` | XcodeGen manifest (JSON format with custom extension) — source of build settings. |
 
 ---
 
@@ -70,24 +70,24 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
 
 3. **Fetch Dependencies** (clones dependencies into `.packages/`):
    ```bash
-   xcgen fetch HunterGatherers.xcodeprojless
+   xcgen fetch TundraClans.xcodeprojless
    ```
 
-4. **Generate Xcode Project** (creates `HunterGatherers.xcodeproj`):
+4. **Generate Xcode Project** (creates `TundraClans.xcodeproj`):
    ```bash
-   xcgen HunterGatherers.xcodeprojless
+   xcgen TundraClans.xcodeprojless
    ```
 
-5. **Open Project**:
+5. **Open Project – for Human operators**:
    ```bash
-   open HunterGatherers.xcodeproj
+   open TundraClans.xcodeproj
    ```
 
 ### Worktrees with `xcgen`
 
 - **Install hooks once:** `xcgen install-hooks` sets up a post-checkout hook so each branch/worktree gets its own `.packages` symlink.
 - **Create a new worktree + branch with deps copied:** from the root worktree run `xcgen worktree add ../HG-feature feature/my-feature --from main`. Omit `--from` to base on the current branch; add `--skip-dependencies-copy` if you prefer a clean fetch.
-- **Initialize the new worktree:** inside the new folder run `xcgen fetch HunterGatherers.xcodeprojless` then `xcgen HunterGatherers.xcodeprojless` to wire local dependencies and generate the project.
+- **Initialize the new worktree:** inside the new folder run `xcgen fetch TundraClans.xcodeprojless` then `xcgen TundraClans.xcodeprojless` to wire local dependencies and generate the project.
 - **Resync manually if needed:** run `xcgen worktree post-checkout` in a worktree if the hook did not run (e.g., after manual branch switches).
 
 ### Running Tests
@@ -153,7 +153,7 @@ The composition root and UI layer.
 | `Modules/HunterGatherersCore/GameLoopSources/.../State/GameState.swift` | Central source of truth |
 | `Modules/HunterGatherersCore/Sources/.../Topology/TopologyManager.swift` | Core logic for connecting board features |
 | `HunterGatherers-iOS/App/EntryPoint/HunterGatherers+AppReluxContainer.swift` | Main DI and Store configuration |
-| `HunterGatherers.xcodeprojless` | XcodeGen configuration in JSON format |
+| `TundraClans.xcodeprojless` | XcodeGen configuration in JSON format |
 | `Specs/tile_db.json` | Authoritative tile data (95 tiles: 1 start, 78 regular, 16 menhir) |
 
 ---
@@ -198,7 +198,7 @@ The project uses the **Swift Testing** framework (macros like `@Suite`, `@Test`,
 |--------|------|----------|---------|
 | `HunterGatherersCoreTests` | Package (hostless) | `Modules/HunterGatherersCore/Tests/` | Core logic: topology, scoring, tile validation |
 | `HunterGatherersGameLoopTests` | Package (hostless) | `Modules/HunterGatherersCore/GameLoopTests/` | Game state, saga actions, Relux integration |
-| `app-ios-tests` | Hosted | `HunterGatherers-iOS/Tests/` | App-specific logic requiring `@testable import HunterGatherers` |
+| `app-ios-tests` | Hosted | `HunterGatherers-iOS/Tests/` | App-specific logic requiring `@testable import TundraClans` |
 
 **Hostless vs Hosted:**
 
@@ -270,12 +270,12 @@ All tests from the test plan run together.
 **CLI:**
 
 ```bash
-# Run all tests via test plan
+# Run all tests via test plan; check for available simulators prior to that.
 xcodebuild test \
-  -project HunterGatherers.xcodeproj \
+  -project TundraClans.xcodeproj \
   -scheme app-ios \
-  -testPlan HunterGatherers \
-  -destination 'platform=iOS Simulator,name=iPhone 16'
+  -testPlan TundraClans \
+  -destination 'platform=iOS Simulator,name=iPhone 17'
 
 # Run package tests directly (faster, no simulator)
 cd Modules/HunterGatherersCore && swift test
@@ -287,7 +287,7 @@ When creating a new Swift Package with tests:
 
 1. **Create the package** in `Modules/YourPackage/` with test targets in `Package.swift`
 
-2. **Add to project manifest** (`HunterGatherers.xcodeprojless`):
+2. **Add to project manifest** (`TundraClans.xcodeprojless`):
    ```json
    "packages": {
      "local-your-package": {
@@ -303,7 +303,7 @@ When creating a new Swift Package with tests:
    ]
    ```
 
-4. **Add tests to test plan** (`HunterGatherers.xctestplan`):
+4. **Add tests to test plan** (`TundraClans.xctestplan`):
    ```json
    {
      "target": {
@@ -316,7 +316,7 @@ When creating a new Swift Package with tests:
 
 5. **Regenerate project:**
    ```bash
-   xcodegen generate --spec HunterGatherers.xcodeprojless
+   xcodegen generate --spec TundraClans.xcodeprojless
    ```
 
 ### Adding a New Hosted Test Target
@@ -325,7 +325,7 @@ When tests need `@testable import` access to app internals:
 
 1. **Create test directory:** `HunterGatherers-iOS/YourTests/`
 
-2. **Add target to manifest** (`HunterGatherers.xcodeprojless`):
+2. **Add target to manifest** (`TundraClans.xcodeprojless`):
    ```json
    "your-tests": {
      "type": "bundle.unit-test",
@@ -336,7 +336,7 @@ When tests need `@testable import` access to app internals:
      "settings": {
        "base": {
          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).your-tests",
-         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/HunterGatherers.app/HunterGatherers",
+         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/$(HOST_PRODUCT_MODULE_NAME).app/$(HOST_PRODUCT_MODULE_NAME)",
          "BUNDLE_LOADER": "$(TEST_HOST)",
          "GENERATE_INFOPLIST_FILE": "YES"
        },
@@ -355,11 +355,11 @@ When tests need `@testable import` access to app internals:
    }
    ```
 
-4. **Add to test plan** (`HunterGatherers.xctestplan`):
+4. **Add to test plan** (`TundraClans.xctestplan`):
    ```json
    {
      "target": {
-       "containerPath": "container:HunterGatherers.xcodeproj",
+       "containerPath": "container:TundraClans.xcodeproj",
        "identifier": "your-tests",
        "name": "your-tests"
      }
@@ -370,7 +370,7 @@ When tests need `@testable import` access to app internals:
 
 5. **Regenerate project:**
    ```bash
-   xcodegen generate --spec HunterGatherers.xcodeprojless
+   xcodegen generate --spec TundraClans.xcodeprojless
    ```
 
 ---
@@ -395,7 +395,7 @@ The `GameBoardView` includes a debug overlay that renders topology information d
 
 ## Coding Style & Naming Conventions
 
-- Swift 6, 4-space indent (see `HunterGatherers.xcodeprojless`), line length ≈ 120.
+- Swift 6, 4-space indent (see `TundraClans.xcodeprojless`), line length ≈ 120.
 - Follow Swift API Design Guidelines: PascalCase types, lowerCamelCase members, verbs for functions.
 - Favor value semantics and pure reducers/sagas (Relux UDF). Keep side effects inside actions/sagas, not reducers.
 - `@MainActor` for UI/state-touching async code.
@@ -405,14 +405,14 @@ The `GameBoardView` includes a debug overlay that renders topology information d
 
 ## Development Workflow
 
-- **Do not edit the `.xcodeproj` manually.** Any changes to file structure or build settings should be made in `HunterGatherers.xcodeprojless` (or by adding files to the Swift Packages in `Modules/`), followed by regeneration.
+- **Do not edit the `.xcodeproj` manually.** Any changes to file structure or build settings should be made in `TundraClans.xcodeprojless` (or by adding files to the Swift Packages in `Modules/`), followed by regeneration.
 - **Core Logic vs. UI:** Strictly separate game logic from UI.
   - Logic goes in `Modules/HunterGatherersCore`.
   - UI goes in `HunterGatherers-iOS/UI`.
   - The UI should only dispatch Relux actions; it should never calculate scores or validate moves directly.
 - **Data Consistency:** The `Specs/tile_db.json` file is the source of truth for tile data. Keep counts at 95 tiles (1 start, 78 regular, 16 menhir). If you modify it, ensure you run tile validation tests.
-- **Dependencies:** If adding dependencies, prefer local overrides in `.packages/` pinned via `xcgen fetch`; update `HunterGatherers.xcodeprojless` accordingly.
-- **New Modules:** Add them under `Modules/` and wire them through `HunterGatherers.xcodeprojless` so `xcgen` can generate schemes.
+- **Dependencies:** If adding dependencies, prefer local overrides in `.packages/` pinned via `xcgen fetch`; update `TundraClans.xcodeprojless` accordingly.
+- **New Modules:** Add them under `Modules/` and wire them through `TundraClans.xcodeprojless` so `xcgen` can generate schemes.
 
 ---
 
@@ -472,7 +472,7 @@ When tasks are performed by an AI Agent:
 
 Before presenting work (complete or partial) and before committing, run:
 ```bash
-xcgen HunterGatherers.xcodeprojless
+xcgen TundraClans.xcodeprojless
 ```
 If this command fails, do not present or submit the work until it passes.
 
@@ -520,7 +520,7 @@ If `rg` is unavailable, swap in `grep -n -C3`.
 ## Configuration & Safety Notes
 
 - Changing `Specs/tile_db.json` affects scoring; re-run tile validation tests after edits.
-- The `.xcodeproj` is **generated** and not committed. Always regenerate after changing `HunterGatherers.xcodeprojless`.
+- The `.xcodeproj` is **generated** and not committed. Always regenerate after changing `TundraClans.xcodeprojless`.
 - Avoid manual edits to the generated `.xcodeproj`; regenerate instead.
 
 ## Specs Tooling: Converting Tiles YAML → JSON
