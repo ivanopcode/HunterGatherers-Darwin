@@ -5428,7 +5428,7 @@
           }
         },
         {
-          "id": 5,
+          "id": 6,
           "type": "GRASSLAND",
           "connects": [
             "W_LEFT"
@@ -5475,8 +5475,8 @@
             "y": 0.4
           },
           {
-            "connection_id": 5,
-            "type": "LAKE",
+            "connection_id": 6,
+            "type": "GRASSLAND",
             "x": 0.15,
             "y": 0.85
           }

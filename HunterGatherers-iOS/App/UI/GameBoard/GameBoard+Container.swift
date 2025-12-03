@@ -1,5 +1,6 @@
 import SwiftUI
 import Relux
+import HunterGatherersGameLoop
 
 extension UI.GameBoard {
     struct Container: Relux.UI.Container {
@@ -15,6 +16,16 @@ extension UI.GameBoard {
                         .presentationDragIndicator(.hidden)
                         .presentationBackgroundInteraction(.enabled(upThrough: .fraction(SheetDetent.peekFraction)))
                         .interactiveDismissDisabled(true)
+                }
+                .onChange(of: state.phase) { _, newPhase in
+                    if newPhase == .meepleAction {
+                        let optionCount = state.meepleHighlights.anchors.count
+                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            state.sheetDetent = detent
+                            state.focusCoordinate = state.meepleHighlights.tileCoordinate
+                        }
+                    }
                 }
         }
     }

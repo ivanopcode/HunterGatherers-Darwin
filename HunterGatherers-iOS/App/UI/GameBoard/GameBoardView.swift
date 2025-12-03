@@ -130,11 +130,6 @@ extension UI.GameBoard {
                     placementMessageBanner
                         .padding(.bottom, 120)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-
-                    meepleActionPanel
-                        .padding(.trailing)
-                        .padding(.bottom, 120)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     
                     finalScoringBanner
                         .padding(.top)
@@ -170,6 +165,45 @@ extension UI.GameBoard {
                         await EntryPoint.restartGame()
                     }
                 }
+                .onChange(of: state.focusCoordinate) { _, coordinate in
+                    guard let coordinate else { return }
+                    ensureTileVisible(at: coordinate)
+                    state.focusCoordinate = nil
+                }
+            }
+        }
+
+        private func ensureTileVisible(at coordinate: Coordinate) {
+            guard boardSize != .zero else { return }
+            let tileSize: CGFloat = 100
+            let optionCount = state.meepleHighlights.anchors.count
+            let sheetFraction = SheetDetent.meepleActionFraction(optionCount: optionCount)
+            let padding: CGFloat = 16
+
+            // Board center is at screen center, offset by boardOffset
+            let boardCenterY = boardSize.height / 2
+
+            // Tile Y position relative to board center (in screen points)
+            let tileRelativeY = -CGFloat(coordinate.y) * tileSize * zoom // Y is inverted
+
+            // Tile center in screen coordinates
+            let tileCenterY = boardCenterY + tileRelativeY + boardOffset.height
+            let tileBottomY = tileCenterY + (tileSize * zoom / 2)
+
+            // Sheet top edge position
+            let sheetTopY = boardSize.height * (1 - sheetFraction)
+
+            // Check if tile bottom is hidden by sheet
+            let overlap = tileBottomY - sheetTopY + padding
+            guard overlap > 0 else { return } // Tile is visible, no adjustment needed
+
+            // Move board up by exactly the overlap amount
+            let newOffset = CGSize(
+                width: boardOffset.width,
+                height: boardOffset.height - overlap
+            )
+            withAnimation(.easeInOut(duration: 0.35)) {
+                boardOffset = newOffset
             }
         }
         
@@ -287,151 +321,7 @@ extension UI.GameBoard {
             }
             .allowsHitTesting(false)
         }
-        
-        private var meepleActionPanel: some View {
-            Group {
-                if state.phase == .meepleAction, let options = state.meepleOptions {
-                    VStack(alignment: .trailing, spacing: 12) {
-                        // Inventory
-                        HStack(spacing: 12) {
-                            Label("Meeples: \(options.inventory.meepleCount)", systemImage: "person.fill")
-                                .font(.footnote)
-                            Label("Huts: \(options.inventory.hutCount)", systemImage: "house.fill")
-                                .font(.footnote)
-                        }
-                        .foregroundColor(.white)
-                        
-                        // Placement Options
-                        if !state.meepleHighlights.anchors.isEmpty {
-                            VStack(alignment: .trailing, spacing: 6) {
-                                Text("Available Placements")
-                                    .font(.caption2)
-                                    .foregroundColor(.white.opacity(0.7))
-                                    .padding(.bottom, 2)
-                                
-                                ForEach(state.meepleHighlights.anchors, id: \.id) { highlight in
-                                    Button(action: { handleHighlightTap(highlight) }) {
-                                        HStack {
-                                            Image(systemName: iconName(for: highlight))
-                                            Text(label(for: highlight))
-                                            Spacer()
-                                        }
-                                        .padding(.vertical, 4)
-                                        .frame(minWidth: 140)
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                    .disabled(!isHighlightEnabled(highlight))
-                                }
-                            }
-                        }
-                        
-                        Divider().background(Color.white.opacity(0.2))
-                        
-                        // Turn Actions
-                        HStack(spacing: 8) {
-                            Button("Pass") {
-                                performAsync {
-                                    GameEffect.passMeepleAction
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.red)
-                            
-                            if !options.shamanTargets.isEmpty {
-                                Menu {
-                                    ForEach(options.shamanTargets) { target in
-                                        Button("Return \(target.player.displayName) meeple") {
-                                            performAsync {
-                                                GameEffect.returnMeeple(target)
-                                            }
-                                        }
-                                    }
-                                } label: {
-                                    Label("Shaman", systemImage: "person.crop.circle.badge.xmark")
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                    }
-                    .padding(12)
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .shadow(radius: 10)
-                }
-            }
-        }
-        
-        private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
-            switch highlight.kind {
-                case .hut: return "house.fill"
-                case let .meeple(pose):
-                    switch pose {
-                        case .standing: return "person.fill"
-                        case .lying: return "figure.walk"
-                    }
-            }
-        }
-        
-        private func backgroundColor(for highlight: MeepleHighlights.AnchorHighlight) -> Color {
-            switch highlight.featureType {
-                case .forest: return Color.green.opacity(0.85)
-                case .grassland: return Color.yellow.opacity(0.85)
-                case .riverSegment, .riverSystem: return Color.blue.opacity(0.85)
-                case .lake: return Color.cyan.opacity(0.85)
-            }
-        }
-        
-        private func label(for highlight: MeepleHighlights.AnchorHighlight) -> String {
-            let base: String
-            switch highlight.featureType {
-                case .forest: base = "Forest"
-                case .grassland: base = "Field"
-                case .riverSegment, .riverSystem: base = "River"
-                case .lake: base = "Lake"
-            }
-            switch highlight.kind {
-                case .hut: return "\(base) #\(highlight.featureID.rawValue) • Hut"
-                case let .meeple(pose):
-                    switch pose {
-                        case .standing:
-                            let role = (highlight.featureType == .riverSegment || highlight.featureType == .riverSystem) ? "Fisherman" : "Meeple"
-                            return "\(base) #\(highlight.featureID.rawValue) • \(role)"
-                        case .lying: return "\(base) #\(highlight.featureID.rawValue) • Hunter"
-                    }
-            }
-        }
-        
-        private func isHighlightEnabled(_ highlight: MeepleHighlights.AnchorHighlight) -> Bool {
-            guard let options = state.meepleOptions else { return false }
-            switch highlight.kind {
-                case .hut: return options.inventory.hutCount > 0
-                case .meeple: return options.inventory.meepleCount > 0
-            }
-        }
-        
-        private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
-            guard state.phase == .meepleAction else { return }
-            guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else {
-                return
-            }
-            let coordinate = state.meepleHighlights.tileCoordinate
-            switch highlight.kind {
-                case let .meeple(pose):
-                    performAsync {
-                        GameEffect.placeMeeple(.init(featureID: highlight.featureID,
-                                                     pose: pose,
-                                                     coordinate: coordinate,
-                                                     connectionID: highlight.connectionID))
-                    }
-                case .hut:
-                    performAsync {
-                        GameEffect.placeHut(.init(featureID: highlight.featureID,
-                                                  coordinate: coordinate,
-                                                  connectionID: highlight.connectionID))
-                    }
-            }
-        }
-        
+
         private func previewTile(for definition: TileDefinition) -> some View {
             GeometryReader { geo in
                 Canvas { context, _ in

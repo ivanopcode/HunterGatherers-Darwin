@@ -111,6 +111,64 @@ struct GameBoardStateTests {
         #expect(renderable != renderable2) // rotation differs
         #expect(renderable2.connectionLookup[7]?.featureType == .grassland)
     }
+
+    @Test
+    func renderableTileHandlesDuplicateConnectionIDs() {
+        // Simulate a tile with duplicate connection IDs (data error scenario)
+        let connection1 = TileConnection(id: 5, from: .center, to: .center, featureType: .lake, slots: [])
+        let connection2 = TileConnection(id: 5, from: .west, to: .west, featureType: .grassland, slots: [.wLeft])
+        let tileDef = TileDefinition(
+            id: "DuplicateTest",
+            deck: .regular,
+            edges: [:],
+            connections: [connection1, connection2]
+        )
+        let tile = BoardTile(
+            instance: TileInstance(definitionID: "DuplicateTest", coordinate: .init(x: 0, y: 0), rotation: .degrees0),
+            definition: tileDef
+        )
+
+        // Should not crash - keeps first connection with duplicate ID
+        let renderable = RenderableTile(tile: tile)
+        #expect(renderable.connectionLookup[5]?.featureType == .lake) // first one wins
+    }
+
+    @Test
+    func renderableTileInitializesCoordinateFromInstance() {
+        let tileDef = TileDefinition(id: "CoordTest", deck: .regular, edges: [:], connections: [])
+        let coord = Coordinate(x: 42, y: -17)
+        let tile = BoardTile(
+            instance: TileInstance(definitionID: "CoordTest", coordinate: coord, rotation: .degrees0),
+            definition: tileDef
+        )
+        let renderable = RenderableTile(tile: tile)
+
+        #expect(renderable.coordinate == coord)
+        #expect(renderable.id == coord)
+    }
+
+    @Test
+    func renderableTileConnectionLookupWithMultipleConnections() {
+        let connections = [
+            TileConnection(id: 0, from: .north, to: .north, featureType: .riverSegment, slots: [.nCenter]),
+            TileConnection(id: 1, from: .south, to: .south, featureType: .forest, slots: [.sLeft, .sCenter, .sRight]),
+            TileConnection(id: 2, from: .east, to: .west, featureType: .grassland, slots: [.eCenter, .wCenter]),
+            TileConnection(id: 3, from: .center, to: .center, featureType: .lake, slots: [])
+        ]
+        let tileDef = TileDefinition(id: "MultiConn", deck: .regular, edges: [:], connections: connections)
+        let tile = BoardTile(
+            instance: TileInstance(definitionID: "MultiConn", coordinate: .init(x: 0, y: 0), rotation: .degrees0),
+            definition: tileDef
+        )
+        let renderable = RenderableTile(tile: tile)
+
+        #expect(renderable.connectionLookup.count == 4)
+        #expect(renderable.connectionLookup[0]?.featureType == .riverSegment)
+        #expect(renderable.connectionLookup[1]?.featureType == .forest)
+        #expect(renderable.connectionLookup[2]?.featureType == .grassland)
+        #expect(renderable.connectionLookup[3]?.featureType == .lake)
+        #expect(renderable.connectionLookup[99] == nil) // non-existent ID
+    }
 }
 
 private actor FakeSorter: GameBoardTileSorting {

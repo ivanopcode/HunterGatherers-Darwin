@@ -67,7 +67,7 @@ features:
     assets:
       fish: 1
 
-  - id: 5
+  - id: 6
     type: GRASSLAND
     note: "Southwest pocket (isolated)"
     connects:
@@ -81,4 +81,4 @@ visual_anchors:
   - { id: 2, x: 0.15, y: 0.15 }  # Inner Grass
   - { id: 3, x: 0.50, y: 0.85 }  # Forest
   - { id: 4, x: 0.85, y: 0.40 }  # East Grass (Aurochs)
-  - { id: 5, x: 0.15, y: 0.85 }  # Southwest Grass pocket
+  - { id: 6, x: 0.15, y: 0.85 }  # Southwest Grass pocket

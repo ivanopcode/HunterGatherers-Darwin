@@ -10,7 +10,10 @@ struct RenderableTile: Identifiable, Hashable {
     init(tile: BoardTile) {
         self.tile = tile
         self.coordinate = tile.instance.coordinate
-        self.connectionLookupCache = Dictionary(uniqueKeysWithValues: tile.definition.connections.map { ($0.id, $0) })
+        self.connectionLookupCache = Dictionary(
+            tile.definition.connections.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     static func == (lhs: RenderableTile, rhs: RenderableTile) -> Bool {
