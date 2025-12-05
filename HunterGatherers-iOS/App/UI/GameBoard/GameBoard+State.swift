@@ -80,9 +80,9 @@ extension UI.GameBoard {
             let perOptionHeight: CGFloat = 50
             let totalHeight = baseHeight + CGFloat(max(0, optionCount)) * perOptionHeight
 
-            // Assume average screen height ~850pt, clamp fraction between 0.15 and 0.5
+            // Assume average screen height ~850pt, clamp fraction between 0.15 and 0.75
             let fraction = totalHeight / 850.0
-            return min(0.5, max(0.15, fraction))
+            return min(0.75, max(0.15, fraction))
         }
 
         static var setupDetents: Set<PresentationDetent> {
