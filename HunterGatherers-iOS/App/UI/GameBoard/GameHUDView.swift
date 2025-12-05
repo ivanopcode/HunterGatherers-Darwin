@@ -174,7 +174,11 @@ extension UI.GameBoard {
                 case .lying: typeLabel = "\(base) - Hunter"
                 }
             }
-            if state.showDebugIndicators {
+            
+            let showDebug = state.featureOverlayMode == .alwaysVisible ||
+                            state.featureOverlayMode == .activeTileOnly
+            
+            if showDebug {
                 return "\(typeLabel) [F\(highlight.featureID.rawValue)]"
             }
             return typeLabel

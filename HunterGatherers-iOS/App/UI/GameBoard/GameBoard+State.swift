@@ -145,9 +145,17 @@ extension UI.GameBoard {
 
         // MARK: - UI Preferences
         @Published var isHUDVisible: Bool = false
-        @Published var showDebugIndicators: Bool = true {
+        
+        enum FeatureOverlayMode: String, CaseIterable, Identifiable {
+            case hidden = "Hidden"
+            case activeTileOnly = "Active Tile"
+            case alwaysVisible = "Always"
+            var id: String { rawValue }
+        }
+
+        @Published var featureOverlayMode: FeatureOverlayMode = .activeTileOnly {
             didSet {
-                UserDefaults.standard.set(showDebugIndicators, forKey: "showDebugIndicators")
+                UserDefaults.standard.set(featureOverlayMode.rawValue, forKey: "featureOverlayMode")
             }
         }
 
@@ -207,8 +215,13 @@ extension UI.GameBoard {
             self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
             self.sorter = sorter
 
-            if UserDefaults.standard.object(forKey: "showDebugIndicators") != nil {
-                self.showDebugIndicators = UserDefaults.standard.bool(forKey: "showDebugIndicators")
+            if let savedMode = UserDefaults.standard.string(forKey: "featureOverlayMode"),
+               let mode = FeatureOverlayMode(rawValue: savedMode) {
+                self.featureOverlayMode = mode
+            } else if UserDefaults.standard.object(forKey: "showDebugIndicators") != nil {
+                // Migration path
+                let legacyBool = UserDefaults.standard.bool(forKey: "showDebugIndicators")
+                self.featureOverlayMode = legacyBool ? .alwaysVisible : .hidden
             }
         }
 

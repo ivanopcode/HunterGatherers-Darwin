@@ -32,7 +32,17 @@ extension UI.GameBoard {
                                 let tile = renderable.tile
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)
-                                if state.showDebugIndicators, let topologySnapshot {
+                                
+                                let shouldDrawDebug: Bool
+                                switch state.featureOverlayMode {
+                                case .hidden: shouldDrawDebug = false
+                                case .alwaysVisible: shouldDrawDebug = true
+                                case .activeTileOnly:
+                                    shouldDrawDebug = (state.phase == .meepleAction) &&
+                                    (coordinate == state.meepleHighlights.tileCoordinate)
+                                }
+                                
+                                if shouldDrawDebug, let topologySnapshot {
                                     GameBoardDebugRenderer.renderDebugFeatureInfo(
                                         tile: tile,
                                         topology: topologySnapshot,
@@ -640,9 +650,13 @@ extension UI.GameBoard {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 
-                Toggle("Show Connections", isOn: $state.showDebugIndicators)
-                    .font(.caption)
-                    .tint(.yellow)
+                Picker("Overlay", selection: $state.featureOverlayMode) {
+                    ForEach(UI.GameBoard.GameBoardState.FeatureOverlayMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
             .padding(12)
             .background(.ultraThinMaterial)
