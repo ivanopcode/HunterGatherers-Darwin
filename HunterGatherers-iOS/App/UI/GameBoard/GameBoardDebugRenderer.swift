@@ -20,6 +20,7 @@ struct GameBoardDebugRenderer {
         tileSize: CGFloat,
         origin: CGPoint,
         context: inout GraphicsContext,
+        showConnectionIndicators: Bool = true,
         colorMapper: (GameBoardLogic.DebugColor) -> Color = GameBoardDebugRenderer.color(for:)
     ) {
         let instructions = GameBoardLogic.debugDrawInstructions(
@@ -30,19 +31,27 @@ struct GameBoardDebugRenderer {
             tileSize: tileSize,
             origin: origin
         )
-        render(instructions: instructions, context: &context, colorMapper: colorMapper)
+        render(
+            instructions: instructions,
+            context: &context,
+            showConnectionIndicators: showConnectionIndicators,
+            colorMapper: colorMapper
+        )
     }
 
     static func render(
         instructions: GameBoardLogic.DebugDrawInstructions,
         context: inout GraphicsContext,
+        showConnectionIndicators: Bool = true,
         colorMapper: (GameBoardLogic.DebugColor) -> Color
     ) {
-        for dot in instructions.dots {
-            var path = Path()
-            path.addEllipse(in: dot.rect)
-            context.fill(path, with: .color(colorMapper(dot.fill).opacity(0.9)))
-            context.stroke(path, with: .color(colorMapper(dot.stroke).opacity(0.8)), lineWidth: dot.strokeWidth)
+        if showConnectionIndicators {
+            for dot in instructions.dots {
+                var path = Path()
+                path.addEllipse(in: dot.rect)
+                context.fill(path, with: .color(colorMapper(dot.fill).opacity(0.9)))
+                context.stroke(path, with: .color(colorMapper(dot.stroke).opacity(0.8)), lineWidth: dot.strokeWidth)
+            }
         }
 
         for badge in instructions.badges {

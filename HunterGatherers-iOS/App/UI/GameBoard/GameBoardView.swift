@@ -50,7 +50,8 @@ extension UI.GameBoard {
                                         coordinate: coordinate,
                                         tileSize: tileSize * zoom,
                                         origin: origin,
-                                        context: &layer
+                                        context: &layer,
+                                        showConnectionIndicators: state.showConnectionIndicators
                                     )
                                 }
                             }
@@ -657,6 +658,11 @@ extension UI.GameBoard {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+
+                Toggle("Connection Indicators", isOn: $state.showConnectionIndicators)
+                    .font(.caption)
+                    .foregroundStyle(.white)
+                    .tint(.blue)
             }
             .padding(12)
             .background(.ultraThinMaterial)

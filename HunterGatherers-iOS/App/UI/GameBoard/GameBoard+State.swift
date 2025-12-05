@@ -159,6 +159,12 @@ extension UI.GameBoard {
             }
         }
 
+        @Published var showConnectionIndicators: Bool = false {
+            didSet {
+                UserDefaults.standard.set(showConnectionIndicators, forKey: "showConnectionIndicators")
+            }
+        }
+
         @Published var renderMode: RenderMode {
             didSet {
                 UserDefaults.standard.set(renderMode.rawValue, forKey: "renderMode")
@@ -222,6 +228,10 @@ extension UI.GameBoard {
                 // Migration path
                 let legacyBool = UserDefaults.standard.bool(forKey: "showDebugIndicators")
                 self.featureOverlayMode = legacyBool ? .alwaysVisible : .hidden
+            }
+
+            if UserDefaults.standard.object(forKey: "showConnectionIndicators") != nil {
+                self.showConnectionIndicators = UserDefaults.standard.bool(forKey: "showConnectionIndicators")
             }
         }
 
