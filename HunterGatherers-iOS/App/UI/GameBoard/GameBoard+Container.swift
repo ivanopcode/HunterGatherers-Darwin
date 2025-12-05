@@ -14,7 +14,7 @@ extension UI.GameBoard {
                     GameSheetView(state: state)
                         .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
                         .presentationDragIndicator(.hidden)
-                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                        .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.75)))
                         .interactiveDismissDisabled(true)
                 }
                 .onChange(of: state.phase) { _, newPhase in
