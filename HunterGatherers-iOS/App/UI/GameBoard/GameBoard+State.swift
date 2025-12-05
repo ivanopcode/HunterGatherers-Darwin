@@ -209,7 +209,7 @@ extension UI.GameBoard {
 
         init(sorter: any GameBoardTileSorting = GameBoardTileSorter()) {
             let savedRenderMode = UserDefaults.standard.string(forKey: "renderMode")
-            self.renderMode = savedRenderMode.flatMap(RenderMode.init) ?? .skeleton
+            self.renderMode = savedRenderMode.flatMap(RenderMode.init) ?? .assets
 
             let savedDbMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
             self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
