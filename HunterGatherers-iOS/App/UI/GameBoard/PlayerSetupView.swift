@@ -31,11 +31,15 @@ extension UI.GameBoard {
         // MARK: - Actions
 
         private func addPlayer() {
-            Task { await actions { UI.GameBoard.Action.addPlayer } }
+            Task {
+                await actions { UI.GameBoard.Action.addPlayer }
+            }
         }
 
         private func removePlayer(id: UUID) {
-            Task { await actions { UI.GameBoard.Action.removePlayer(id: id) } }
+            Task {
+                await actions { UI.GameBoard.Action.removePlayer(id: id) }
+            }
         }
 
         private func updateName(id: UUID, name: String) {
@@ -81,51 +85,34 @@ extension UI.GameBoard {
         let onStartGame: () -> Void
 
         var body: some View {
-            VStack(spacing: 16) {
-                HeaderSection(orientation: orientation)
-
-                PlayerListSection(
-                    players: players,
-                    availableColorsProvider: availableColorsProvider,
-                    canRemovePlayer: canRemovePlayer,
-                    canAddPlayer: canAddPlayer,
-                    onAddPlayer: onAddPlayer,
-                    onRemovePlayer: onRemovePlayer,
-                    onUpdateName: onUpdateName,
-                    onUpdateColor: onUpdateColor,
-                    onUpdateSymbol: onUpdateSymbol
-                )
-
-                FooterSection(
-                    canStartGame: canStartGame,
-                    onStart: onStartGame
-                )
-            }
-            .padding()
-        }
-    }
-}
-
-// MARK: - Header Section
-
-extension UI.GameBoard.PlayerSetupView {
-    struct HeaderSection: View {
-        let orientation: DeviceOrientation
-
-        var body: some View {
-            VStack(spacing: 4) {
-                Text("Game Setup")
-                    .font(.title2.bold())
-                    .foregroundColor(.primary)
-
-                Text("Configure players (2-5)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                // Debug: Show orientation
-                Text("Orientation: \(orientation.rawValue)")
-                    .font(.caption2)
-                    .foregroundColor(.orange)
+            NavigationStack {
+                ScrollView {
+                    VStack(spacing: 20) {
+                        PlayerListSection(
+                            players: players,
+                            availableColorsProvider: availableColorsProvider,
+                            canRemovePlayer: canRemovePlayer,
+                            canAddPlayer: canAddPlayer,
+                            onAddPlayer: onAddPlayer,
+                            onRemovePlayer: onRemovePlayer,
+                            onUpdateName: onUpdateName,
+                            onUpdateColor: onUpdateColor,
+                            onUpdateSymbol: onUpdateSymbol
+                        )
+                    }
+                    .padding()
+                }
+                .navigationTitle("Game Setup")
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .bottomBar) {
+                        StartGameButton(
+                            canStartGame: canStartGame,
+                            playerCount: players.count,
+                            onStart: onStartGame
+                        )
+                    }
+                }
             }
         }
     }
@@ -157,10 +144,15 @@ extension UI.GameBoard.PlayerSetupView {
                         onUpdateColor: { onUpdateColor(config.id, $0) },
                         onUpdateSymbol: { onUpdateSymbol(config.id, $0) }
                     )
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.8).combined(with: .opacity),
+                        removal: .scale(scale: 0.8).combined(with: .opacity)
+                    ))
                 }
 
                 if canAddPlayer {
                     AddPlayerButton(onAdd: onAddPlayer)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
         }
@@ -171,39 +163,50 @@ extension UI.GameBoard.PlayerSetupView {
 
         var body: some View {
             Button(action: onAdd) {
-                Label("Add Player", systemImage: "plus.circle.fill")
-                    .font(.subheadline)
+                HStack {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title2)
+                    Text("Add Player")
+                        .font(.headline)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.green.opacity(0.15))
+                .foregroundColor(.green)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Color.green.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [6]))
+                )
             }
-            .buttonStyle(.bordered)
-            .tint(.green)
+            .buttonStyle(.plain)
         }
     }
 }
 
-// MARK: - Footer Section
+// MARK: - Start Game Button
 
 extension UI.GameBoard.PlayerSetupView {
-    struct FooterSection: View {
+    struct StartGameButton: View {
         let canStartGame: Bool
+        let playerCount: Int
         let onStart: () -> Void
 
         var body: some View {
-            VStack(spacing: 12) {
-                Divider()
-
-                Button(action: onStart) {
-                    HStack {
-                        Image(systemName: "play.fill")
-                        Text("Start Game")
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+            Button(action: onStart) {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.fill")
+                    Text("Start Game")
+                    Text("(\(playerCount) players)")
+                        .foregroundColor(.white.opacity(0.7))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.blue)
-                .disabled(!canStartGame)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(.blue)
+            .disabled(!canStartGame)
         }
     }
 }
@@ -230,6 +233,7 @@ extension UI.GameBoard.PlayerSetupView {
 
                 NameField(
                     name: config.name,
+                    accentColor: config.color.tint,
                     onCommit: onUpdateName
                 )
 
@@ -243,9 +247,13 @@ extension UI.GameBoard.PlayerSetupView {
                     RemoveButton(onRemove: onRemove)
                 }
             }
-            .padding(12)
-            .background(config.color.tint.opacity(0.15))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .padding(14)
+            .background(config.color.tint.opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(config.color.tint.opacity(0.25), lineWidth: 1)
+            )
         }
     }
 }
@@ -262,35 +270,39 @@ extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
             Menu {
                 ForEach(availableColors, id: \.self) { color in
                     Button { onSelect(color) } label: {
-                        HStack {
-                            Circle()
-                                .fill(color.tint)
-                                .frame(width: 16, height: 16)
-                            Text(color.defaultName)
-                        }
+                        Label(color.defaultName, systemImage: "circle.fill")
+                            .foregroundColor(color.tint)
                     }
                 }
             } label: {
                 Circle()
                     .fill(selectedColor.tint)
-                    .frame(width: 32, height: 32)
-                    .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 2))
-                    .shadow(radius: 2)
+                    .frame(width: 40, height: 40)
+                    .overlay(Circle().stroke(Color.white.opacity(0.6), lineWidth: 2))
+                    .shadow(color: selectedColor.tint.opacity(0.4), radius: 4, y: 2)
             }
         }
     }
 
     struct NameField: View {
         let name: String
+        let accentColor: Color
         let onCommit: (String) -> Void
 
         @State private var editingName: String = ""
         @FocusState private var isFocused: Bool
 
         var body: some View {
-            TextField("Name", text: $editingName)
-                .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 100)
+            TextField("Player Name", text: $editingName)
+                .font(.body.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(isFocused ? accentColor : Color.secondary.opacity(0.2), lineWidth: isFocused ? 2 : 1)
+                )
                 .focused($isFocused)
                 .onAppear { editingName = name }
                 .onChange(of: name) { _, newValue in editingName = newValue }
@@ -304,6 +316,7 @@ extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
                         onCommit(editingName)
                     }
                 }
+                .animation(.easeInOut(duration: 0.15), value: isFocused)
         }
     }
 
@@ -321,9 +334,11 @@ extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
                 }
             } label: {
                 Image(systemName: selectedSymbol)
-                    .font(.title3)
+                    .font(.title2)
                     .foregroundColor(tintColor)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 40, height: 40)
+                    .background(Color(.systemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
             }
         }
     }
@@ -333,8 +348,12 @@ extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
 
         var body: some View {
             Button(action: onRemove) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundColor(.red.opacity(0.7))
+                Image(systemName: "trash.fill")
+                    .font(.body)
+                    .foregroundColor(.red.opacity(0.8))
+                    .frame(width: 40, height: 40)
+                    .background(Color.red.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
         }
