@@ -10,75 +10,23 @@ extension UI.GameBoard {
 
         var body: some View {
             VStack(spacing: 16) {
-                headerSection
+                HeaderSection(orientation: orientation)
 
-                playerList
+                PlayerListSection(
+                    players: $state.setupPlayers,
+                    availableColorsProvider: state.availableColors,
+                    canRemovePlayer: state.canRemovePlayer,
+                    canAddPlayer: state.canAddPlayer,
+                    onAdd: addPlayer,
+                    onRemove: removePlayer
+                )
 
-                footerSection
+                FooterSection(
+                    canStartGame: state.canStartGame,
+                    onStart: startGame
+                )
             }
             .padding()
-        }
-
-        private var headerSection: some View {
-            VStack(spacing: 4) {
-                Text("Game Setup")
-                    .font(.title2.bold())
-                    .foregroundColor(.primary)
-
-                Text("Configure players (2-5)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                // Debug: Show orientation
-                Text("Orientation: \(orientation.rawValue)")
-                    .font(.caption2)
-                    .foregroundColor(.orange)
-            }
-        }
-
-        private var playerList: some View {
-            VStack(spacing: 12) {
-                ForEach($state.setupPlayers) { $config in
-                    PlayerConfigRow(
-                        config: $config,
-                        availableColors: state.availableColors(excluding: config.color),
-                        canRemove: state.canRemovePlayer,
-                        onRemove: { removePlayer(id: config.id) }
-                    )
-                }
-
-                if state.canAddPlayer {
-                    addPlayerButton
-                }
-            }
-        }
-
-        private var addPlayerButton: some View {
-            Button(action: addPlayer) {
-                Label("Add Player", systemImage: "plus.circle.fill")
-                    .font(.subheadline)
-            }
-            .buttonStyle(.bordered)
-            .tint(.green)
-        }
-
-        private var footerSection: some View {
-            VStack(spacing: 12) {
-                Divider()
-
-                Button(action: startGame) {
-                    HStack {
-                        Image(systemName: "play.fill")
-                        Text("Start Game")
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.blue)
-                .disabled(!state.canStartGame)
-            }
         }
 
         private func addPlayer() {
@@ -107,6 +55,102 @@ extension UI.GameBoard {
     }
 }
 
+// MARK: - Header Section
+
+extension UI.GameBoard.PlayerSetupView {
+    struct HeaderSection: View {
+        let orientation: DeviceOrientation
+
+        var body: some View {
+            VStack(spacing: 4) {
+                Text("Game Setup")
+                    .font(.title2.bold())
+                    .foregroundColor(.primary)
+
+                Text("Configure players (2-5)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                // Debug: Show orientation
+                Text("Orientation: \(orientation.rawValue)")
+                    .font(.caption2)
+                    .foregroundColor(.orange)
+            }
+        }
+    }
+}
+
+// MARK: - Player List Section
+
+extension UI.GameBoard.PlayerSetupView {
+    struct PlayerListSection: View {
+        @Binding var players: [UI.GameBoard.PlayerConfig]
+        let availableColorsProvider: (PlayerColor) -> [PlayerColor]
+        let canRemovePlayer: Bool
+        let canAddPlayer: Bool
+        let onAdd: () -> Void
+        let onRemove: (UUID) -> Void
+
+        var body: some View {
+            VStack(spacing: 12) {
+                ForEach($players) { $config in
+                    UI.GameBoard.PlayerConfigRow(
+                        config: $config,
+                        availableColors: availableColorsProvider(config.color),
+                        canRemove: canRemovePlayer,
+                        onRemove: { onRemove(config.id) }
+                    )
+                }
+
+                if canAddPlayer {
+                    AddPlayerButton(onAdd: onAdd)
+                }
+            }
+        }
+    }
+
+    struct AddPlayerButton: View {
+        let onAdd: () -> Void
+
+        var body: some View {
+            Button(action: onAdd) {
+                Label("Add Player", systemImage: "plus.circle.fill")
+                    .font(.subheadline)
+            }
+            .buttonStyle(.bordered)
+            .tint(.green)
+        }
+    }
+}
+
+// MARK: - Footer Section
+
+extension UI.GameBoard.PlayerSetupView {
+    struct FooterSection: View {
+        let canStartGame: Bool
+        let onStart: () -> Void
+
+        var body: some View {
+            VStack(spacing: 12) {
+                Divider()
+
+                Button(action: onStart) {
+                    HStack {
+                        Image(systemName: "play.fill")
+                        Text("Start Game")
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
+                .disabled(!canStartGame)
+            }
+        }
+    }
+}
+
 // MARK: - Player Config Row
 
 extension UI.GameBoard {
@@ -118,25 +162,40 @@ extension UI.GameBoard {
 
         var body: some View {
             HStack(spacing: 12) {
-                colorPicker
+                ColorPicker(
+                    selectedColor: $config.color,
+                    availableColors: availableColors
+                )
 
-                nameField
+                NameField(name: $config.name)
 
-                symbolPicker
+                SymbolPicker(
+                    selectedSymbol: $config.symbol,
+                    tintColor: config.color.tint
+                )
 
                 if canRemove {
-                    removeButton
+                    RemoveButton(onRemove: onRemove)
                 }
             }
             .padding(12)
             .background(config.color.tint.opacity(0.15))
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
+    }
+}
 
-        private var colorPicker: some View {
+// MARK: - Player Config Row Components
+
+extension UI.GameBoard.PlayerConfigRow {
+    struct ColorPicker: View {
+        @Binding var selectedColor: PlayerColor
+        let availableColors: [PlayerColor]
+
+        var body: some View {
             Menu {
                 ForEach(availableColors, id: \.self) { color in
-                    Button(action: { config.color = color }) {
+                    Button(action: { selectedColor = color }) {
                         HStack {
                             Circle()
                                 .fill(color.tint)
@@ -147,35 +206,48 @@ extension UI.GameBoard {
                 }
             } label: {
                 Circle()
-                    .fill(config.color.tint)
+                    .fill(selectedColor.tint)
                     .frame(width: 32, height: 32)
                     .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 2))
                     .shadow(radius: 2)
             }
         }
+    }
 
-        private var nameField: some View {
-            TextField("Name", text: $config.name)
+    struct NameField: View {
+        @Binding var name: String
+
+        var body: some View {
+            TextField("Name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 100)
         }
+    }
 
-        private var symbolPicker: some View {
+    struct SymbolPicker: View {
+        @Binding var selectedSymbol: String
+        let tintColor: Color
+
+        var body: some View {
             Menu {
-                ForEach(PlayerConfig.symbols, id: \.self) { symbol in
-                    Button(action: { config.symbol = symbol }) {
+                ForEach(UI.GameBoard.PlayerConfig.symbols, id: \.self) { symbol in
+                    Button(action: { selectedSymbol = symbol }) {
                         Label(symbol, systemImage: symbol)
                     }
                 }
             } label: {
-                Image(systemName: config.symbol)
+                Image(systemName: selectedSymbol)
                     .font(.title3)
-                    .foregroundColor(config.color.tint)
+                    .foregroundColor(tintColor)
                     .frame(width: 32, height: 32)
             }
         }
+    }
 
-        private var removeButton: some View {
+    struct RemoveButton: View {
+        let onRemove: () -> Void
+
+        var body: some View {
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.red.opacity(0.7))
@@ -184,4 +256,3 @@ extension UI.GameBoard {
         }
     }
 }
-
