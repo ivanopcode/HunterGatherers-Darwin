@@ -7,14 +7,14 @@ import SwiftUIRelux
 extension UI.GameBoard {
     struct Container: Relux.UI.Container {
         @EnvironmentObject private var state: GameBoardState
-        @EnvironmentObject private var orientationObserver: OrientationObserver
+        @EnvironmentObject private var orientationRelay: OrientationRelay
         @State private var isSheetPresented: Bool = true
 
         var body: some SwiftUI.View {
             BoardView(state: state)
                 .ignoresSafeArea()
                 .sheet(isPresented: $isSheetPresented) {
-                    GameSheetView(state: state, orientationSnapshot: orientationObserver.value)
+                    GameSheetView(state: state, orientationSnapshot: orientationRelay.value)
                         .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
                         .presentationDragIndicator(.hidden)
                         .presentationBackgroundInteraction(.enabled)

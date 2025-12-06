@@ -1,10 +1,11 @@
 import Foundation
 import SwiftUI
+import Relux
 import SwiftUIRelux
 
 /// Immutable snapshot of the orientation state at a point in time.
 /// This is the public contract for what orientation data is available.
-public struct OrientationSnapshot: Equatable, Sendable {
+public struct OrientationSnapshot: Relux.StateSnapshot {
     /// The current physical device orientation.
     public let orientation: DeviceOrientation
 
@@ -44,6 +45,5 @@ public struct OrientationSnapshot: Equatable, Sendable {
     public static let initial = OrientationSnapshot(orientation: .portrait, isMonitoring: false)
 }
 
-/// Type alias for orientation-specific snapshot observer.
-/// Uses the generic SnapshotObserver from swiftui-relux infrastructure.
-public typealias OrientationObserver = SnapshotObserver<OrientationSnapshot>
+/// Type alias for orientation state relay.
+public typealias OrientationRelay = Relux.UI.StateRelay<OrientationSnapshot>

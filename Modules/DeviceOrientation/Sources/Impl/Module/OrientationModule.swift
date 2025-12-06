@@ -5,13 +5,10 @@ import SwiftUIRelux
 
 /// Relux module for device orientation tracking.
 /// Register the service separately in IoC and resolve when creating this module.
-///
-/// Conforms to ObservableProvidingModule to automatically inject the orientation
-/// observer into the SwiftUI environment.
-public struct OrientationModule: Relux.Module, Relux.ObservableProvidingModule {
+public struct OrientationModule: Relux.Module {
     public let states: [any Relux.AnyState]
     public let sagas: [any Relux.Saga]
-    private let observer: OrientationObserver
+    public let relays: [any Relux.StateRelaying]
 
     @MainActor
     public init(
@@ -20,12 +17,6 @@ public struct OrientationModule: Relux.Module, Relux.ObservableProvidingModule {
     ) {
         self.states = [state]
         self.sagas = [saga]
-        self.observer = OrientationObserver(state)
-    }
-
-    // MARK: - ObservableProvidingModule
-
-    public func makeObservers() -> [AnyObject] {
-        [observer]
+        self.relays = [OrientationRelay(state)]
     }
 }
