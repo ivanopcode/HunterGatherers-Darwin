@@ -132,6 +132,97 @@ The composition root and UI layer.
 - UI dispatches actions to Core; never calculates scores or validates moves directly.
 - Favor value semantics and pure reducers/sagas (Relux UDF).
 
+### SwiftUI View Decomposition
+
+To minimize SwiftUI attribute graph invalidation and maintain clean separation between state management and presentation, we follow these principles:
+
+#### Container/View Separation (ReluxUI)
+
+- **Containers** (`Relux.UI.Container`): Bridge between Relux and UI layer
+  - Access `@EnvironmentObject` for state and relays
+  - Dispatch actions to Relux
+  - Extract and transform data for child views
+- **Views**: Pure presentation components
+  - Know nothing about Relux, environment objects, or state management
+  - Receive only primitive data and callbacks
+  - Fully testable in isolation
+
+#### Atomic Data Dependencies
+
+- Pass only the specific values a view needs, not parent objects or state containers
+- If a view needs `player.name`, pass `name: String`, not `player: Player`
+- This prevents view invalidation when unrelated properties change
+
+#### Struct Views Only
+
+- Define all views as `struct` types, never as computed properties or functions
+- Computed properties (`var headerView: some View`) re-evaluate on every parent invalidation
+- Separate structs create identity boundaries in the attribute graph
+
+#### Hierarchical Namespacing
+
+- Nest child view structs within parent extensions for clear ownership
+- Example: `UI.GameBoard.PlayerSetupView.HeaderSection`
+
+#### Callbacks Over Bindings
+
+- For actions: pass callbacks that dispatch Relux actions
+- For editing: use local `@State` + dispatch on commit/blur
+- Bindings couple child to parent's exact storage shape
+
+**Example Structure:**
+
+```swift
+// Container: Knows about Relux, extracts data, dispatches actions
+extension UI.GameBoard {
+    struct Container: Relux.UI.Container {
+        @EnvironmentObject private var state: GameBoardState
+        @EnvironmentObject private var orientationRelay: OrientationRelay
+
+        var body: some View {
+            GameView(
+                phase: state.phase,
+                orientation: orientationRelay.value.orientation,
+                onStart: startGame
+            )
+        }
+
+        private func startGame() {
+            Task { await actions { GameEffect.start } }
+        }
+    }
+}
+
+// View: Pure presentation, no Relux knowledge
+extension UI.GameBoard {
+    struct GameView: View {
+        let phase: GamePhase
+        let orientation: DeviceOrientation
+        let onStart: () -> Void
+
+        var body: some View {
+            VStack {
+                HeaderSection(orientation: orientation)
+                FooterSection(onStart: onStart)
+            }
+        }
+    }
+}
+
+// Child views: Atomic data only, nested in parent namespace
+extension UI.GameBoard.GameView {
+    struct HeaderSection: View {
+        let orientation: DeviceOrientation
+        var body: some View { Text("Orientation: \(orientation.rawValue)") }
+    }
+
+    struct FooterSection: View {
+        let onStart: () -> Void
+        var body: some View { Button("Start", action: onStart) }
+    }
+}
+```
+
 ---
 
 ## Key Files
