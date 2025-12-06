@@ -4,28 +4,50 @@ import HunterGatherersCore
 import HunterGatherersGameLoop
 import DeviceOrientationAPI
 
+// MARK: - Container (Bridge to Relux)
+
 extension UI.GameBoard {
-    struct PlayerSetupView: View {
+    struct PlayerSetupContainer: View {
         @ObservedObject var state: GameBoardState
         let orientation: DeviceOrientation
 
         var body: some View {
-            VStack(spacing: 16) {
-                HeaderSection(orientation: orientation)
+            PlayerSetupView(
+                players: state.setupPlayers,
+                availableColorsProvider: state.availableColors,
+                canRemovePlayer: state.canRemovePlayer,
+                canAddPlayer: state.canAddPlayer,
+                canStartGame: state.canStartGame,
+                orientation: orientation,
+                onAddPlayer: addPlayer,
+                onRemovePlayer: removePlayer,
+                onUpdateName: updateName,
+                onUpdateColor: updateColor,
+                onUpdateSymbol: updateSymbol,
+                onStartGame: startGame
+            )
+        }
 
-                PlayerListSection(
-                    players: state.setupPlayers,
-                    availableColorsProvider: state.availableColors,
-                    canRemovePlayer: state.canRemovePlayer,
-                    canAddPlayer: state.canAddPlayer
-                )
+        // MARK: - Actions
 
-                FooterSection(
-                    canStartGame: state.canStartGame,
-                    onStart: startGame
-                )
-            }
-            .padding()
+        private func addPlayer() {
+            Task { await actions { UI.GameBoard.Action.addPlayer } }
+        }
+
+        private func removePlayer(id: UUID) {
+            Task { await actions { UI.GameBoard.Action.removePlayer(id: id) } }
+        }
+
+        private func updateName(id: UUID, name: String) {
+            Task { await actions { UI.GameBoard.Action.updatePlayerName(id: id, name: name) } }
+        }
+
+        private func updateColor(id: UUID, color: PlayerColor) {
+            Task { await actions { UI.GameBoard.Action.updatePlayerColor(id: id, color: color) } }
+        }
+
+        private func updateSymbol(id: UUID, symbol: String) {
+            Task { await actions { UI.GameBoard.Action.updatePlayerSymbol(id: id, symbol: symbol) } }
         }
 
         private func startGame() {
@@ -37,6 +59,49 @@ extension UI.GameBoard {
             Task {
                 await EntryPoint.startGame(with: configs)
             }
+        }
+    }
+}
+
+// MARK: - View (Pure Presentation)
+
+extension UI.GameBoard {
+    struct PlayerSetupView: View {
+        let players: [PlayerConfig]
+        let availableColorsProvider: (PlayerColor) -> [PlayerColor]
+        let canRemovePlayer: Bool
+        let canAddPlayer: Bool
+        let canStartGame: Bool
+        let orientation: DeviceOrientation
+        let onAddPlayer: () -> Void
+        let onRemovePlayer: (UUID) -> Void
+        let onUpdateName: (UUID, String) -> Void
+        let onUpdateColor: (UUID, PlayerColor) -> Void
+        let onUpdateSymbol: (UUID, String) -> Void
+        let onStartGame: () -> Void
+
+        var body: some View {
+            VStack(spacing: 16) {
+                HeaderSection(orientation: orientation)
+
+                PlayerListSection(
+                    players: players,
+                    availableColorsProvider: availableColorsProvider,
+                    canRemovePlayer: canRemovePlayer,
+                    canAddPlayer: canAddPlayer,
+                    onAddPlayer: onAddPlayer,
+                    onRemovePlayer: onRemovePlayer,
+                    onUpdateName: onUpdateName,
+                    onUpdateColor: onUpdateColor,
+                    onUpdateSymbol: onUpdateSymbol
+                )
+
+                FooterSection(
+                    canStartGame: canStartGame,
+                    onStart: onStartGame
+                )
+            }
+            .padding()
         }
     }
 }
@@ -74,29 +139,38 @@ extension UI.GameBoard.PlayerSetupView {
         let availableColorsProvider: (PlayerColor) -> [PlayerColor]
         let canRemovePlayer: Bool
         let canAddPlayer: Bool
+        let onAddPlayer: () -> Void
+        let onRemovePlayer: (UUID) -> Void
+        let onUpdateName: (UUID, String) -> Void
+        let onUpdateColor: (UUID, PlayerColor) -> Void
+        let onUpdateSymbol: (UUID, String) -> Void
 
         var body: some View {
             VStack(spacing: 12) {
                 ForEach(players) { config in
-                    UI.GameBoard.PlayerConfigRow(
+                    PlayerConfigRow(
                         config: config,
                         availableColors: availableColorsProvider(config.color),
-                        canRemove: canRemovePlayer
+                        canRemove: canRemovePlayer,
+                        onRemove: { onRemovePlayer(config.id) },
+                        onUpdateName: { onUpdateName(config.id, $0) },
+                        onUpdateColor: { onUpdateColor(config.id, $0) },
+                        onUpdateSymbol: { onUpdateSymbol(config.id, $0) }
                     )
                 }
 
                 if canAddPlayer {
-                    AddPlayerButton()
+                    AddPlayerButton(onAdd: onAddPlayer)
                 }
             }
         }
     }
 
     struct AddPlayerButton: View {
+        let onAdd: () -> Void
+
         var body: some View {
-            Button {
-                Task { await actions { UI.GameBoard.Action.addPlayer } }
-            } label: {
+            Button(action: onAdd) {
                 Label("Add Player", systemImage: "plus.circle.fill")
                     .font(.subheadline)
             }
@@ -136,33 +210,37 @@ extension UI.GameBoard.PlayerSetupView {
 
 // MARK: - Player Config Row
 
-extension UI.GameBoard {
+extension UI.GameBoard.PlayerSetupView {
     struct PlayerConfigRow: View {
-        let config: PlayerConfig
+        let config: UI.GameBoard.PlayerConfig
         let availableColors: [PlayerColor]
         let canRemove: Bool
+        let onRemove: () -> Void
+        let onUpdateName: (String) -> Void
+        let onUpdateColor: (PlayerColor) -> Void
+        let onUpdateSymbol: (String) -> Void
 
         var body: some View {
             HStack(spacing: 12) {
                 ColorPicker(
-                    playerId: config.id,
                     selectedColor: config.color,
-                    availableColors: availableColors
+                    availableColors: availableColors,
+                    onSelect: onUpdateColor
                 )
 
                 NameField(
-                    playerId: config.id,
-                    name: config.name
+                    name: config.name,
+                    onCommit: onUpdateName
                 )
 
                 SymbolPicker(
-                    playerId: config.id,
                     selectedSymbol: config.symbol,
-                    tintColor: config.color.tint
+                    tintColor: config.color.tint,
+                    onSelect: onUpdateSymbol
                 )
 
                 if canRemove {
-                    RemoveButton(playerId: config.id)
+                    RemoveButton(onRemove: onRemove)
                 }
             }
             .padding(12)
@@ -174,18 +252,16 @@ extension UI.GameBoard {
 
 // MARK: - Player Config Row Components
 
-extension UI.GameBoard.PlayerConfigRow {
+extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
     struct ColorPicker: View {
-        let playerId: UUID
         let selectedColor: PlayerColor
         let availableColors: [PlayerColor]
+        let onSelect: (PlayerColor) -> Void
 
         var body: some View {
             Menu {
                 ForEach(availableColors, id: \.self) { color in
-                    Button {
-                        Task { await actions { UI.GameBoard.Action.updatePlayerColor(id: playerId, color: color) } }
-                    } label: {
+                    Button { onSelect(color) } label: {
                         HStack {
                             Circle()
                                 .fill(color.tint)
@@ -205,8 +281,8 @@ extension UI.GameBoard.PlayerConfigRow {
     }
 
     struct NameField: View {
-        let playerId: UUID
         let name: String
+        let onCommit: (String) -> Void
 
         @State private var editingName: String = ""
         @FocusState private var isFocused: Bool
@@ -220,30 +296,26 @@ extension UI.GameBoard.PlayerConfigRow {
                 .onChange(of: name) { _, newValue in editingName = newValue }
                 .onChange(of: isFocused) { _, focused in
                     if !focused && editingName != name {
-                        let newName = editingName
-                        Task { await actions { UI.GameBoard.Action.updatePlayerName(id: playerId, name: newName) } }
+                        onCommit(editingName)
                     }
                 }
                 .onSubmit {
                     if editingName != name {
-                        let newName = editingName
-                        Task { await actions { UI.GameBoard.Action.updatePlayerName(id: playerId, name: newName) } }
+                        onCommit(editingName)
                     }
                 }
         }
     }
 
     struct SymbolPicker: View {
-        let playerId: UUID
         let selectedSymbol: String
         let tintColor: Color
+        let onSelect: (String) -> Void
 
         var body: some View {
             Menu {
                 ForEach(UI.GameBoard.PlayerConfig.symbols, id: \.self) { symbol in
-                    Button {
-                        Task { await actions { UI.GameBoard.Action.updatePlayerSymbol(id: playerId, symbol: symbol) } }
-                    } label: {
+                    Button { onSelect(symbol) } label: {
                         Label(symbol, systemImage: symbol)
                     }
                 }
@@ -257,12 +329,10 @@ extension UI.GameBoard.PlayerConfigRow {
     }
 
     struct RemoveButton: View {
-        let playerId: UUID
+        let onRemove: () -> Void
 
         var body: some View {
-            Button {
-                Task { await actions { UI.GameBoard.Action.removePlayer(id: playerId) } }
-            } label: {
+            Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.red.opacity(0.7))
             }

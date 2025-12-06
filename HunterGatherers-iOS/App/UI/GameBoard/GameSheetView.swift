@@ -15,7 +15,7 @@ extension UI.GameBoard {
                     .padding(.bottom, 4)
 
                 if state.isSetupPhase {
-                    PlayerSetupView(state: state, orientation: orientation)
+                    PlayerSetupContainer(state: state, orientation: orientation)
                 } else {
                     GameHUDView(state: state)
                 }
