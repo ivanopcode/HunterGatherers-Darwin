@@ -140,12 +140,14 @@ To minimize SwiftUI attribute graph invalidation and maintain clean separation b
 
 - **Containers** (`Relux.UI.Container`): Bridge between Relux and UI layer
   - Access `@EnvironmentObject` for state and relays
-  - Dispatch actions to Relux
+  - **All Relux action dispatching MUST be defined here** - never in views
   - Extract and transform data for child views
+  - Pass actions as callbacks to views
 - **Views**: Pure presentation components
   - Know nothing about Relux, environment objects, or state management
+  - **NEVER dispatch Relux actions directly** - only call callbacks
   - Receive only primitive data and callbacks
-  - Fully testable in isolation
+  - Fully testable in isolation without mocking Relux
 
 #### Atomic Data Dependencies
 
