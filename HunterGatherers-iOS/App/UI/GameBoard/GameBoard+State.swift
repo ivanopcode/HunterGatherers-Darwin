@@ -6,6 +6,18 @@ import OrderedIDSet
 import ActionLog
 import SwiftUI
 
+// MARK: - GameBoard Actions
+
+extension UI.GameBoard {
+    enum Action: Relux.Action {
+        case addPlayer
+        case removePlayer(id: UUID)
+        case updatePlayerName(id: UUID, name: String)
+        case updatePlayerColor(id: UUID, color: PlayerColor)
+        case updatePlayerSymbol(id: UUID, symbol: String)
+    }
+}
+
 // MARK: - Player Configuration (Setup Phase)
 
 extension UI.GameBoard {
@@ -236,6 +248,13 @@ extension UI.GameBoard {
         }
 
         func reduce(with action: any Relux.Action) async {
+            // Handle GameBoard UI actions
+            if let boardAction = action as? UI.GameBoard.Action {
+                reduceBoardAction(boardAction)
+                return
+            }
+
+            // Handle GameLoop actions
             switch action as? GameAction {
             case let .setPhase(newPhase):
                 phase = newPhase
@@ -288,6 +307,32 @@ extension UI.GameBoard {
                 logs.append(entry)
             default:
                 break
+            }
+        }
+
+        private func reduceBoardAction(_ action: UI.GameBoard.Action) {
+            switch action {
+            case .addPlayer:
+                guard canAddPlayer else { return }
+                guard let nextColor = PlayerColor.availableForSetup.first(where: { !usedColors.contains($0) }) else { return }
+                setupPlayers.append(PlayerConfig(color: nextColor))
+
+            case let .removePlayer(id):
+                guard canRemovePlayer else { return }
+                guard let index = setupPlayers.firstIndex(where: { $0.id == id }) else { return }
+                setupPlayers.remove(at: index)
+
+            case let .updatePlayerName(id, name):
+                guard let index = setupPlayers.firstIndex(where: { $0.id == id }) else { return }
+                setupPlayers[index].name = name
+
+            case let .updatePlayerColor(id, color):
+                guard let index = setupPlayers.firstIndex(where: { $0.id == id }) else { return }
+                setupPlayers[index].color = color
+
+            case let .updatePlayerSymbol(id, symbol):
+                guard let index = setupPlayers.firstIndex(where: { $0.id == id }) else { return }
+                setupPlayers[index].symbol = symbol
             }
         }
 
