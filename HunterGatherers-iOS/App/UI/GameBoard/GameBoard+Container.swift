@@ -1,17 +1,20 @@
 import SwiftUI
 import Relux
 import HunterGatherersGameLoop
+import DeviceOrientationAPI
+import SwiftUIRelux
 
 extension UI.GameBoard {
     struct Container: Relux.UI.Container {
         @EnvironmentObject private var state: GameBoardState
+        @EnvironmentObject private var orientationObserver: OrientationObserver
         @State private var isSheetPresented: Bool = true
 
         var body: some SwiftUI.View {
             BoardView(state: state)
                 .ignoresSafeArea()
                 .sheet(isPresented: $isSheetPresented) {
-                    GameSheetView(state: state)
+                    GameSheetView(state: state, orientationSnapshot: orientationObserver.value)
                         .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
                         .presentationDragIndicator(.hidden)
                         .presentationBackgroundInteraction(.enabled)

@@ -7,6 +7,7 @@ import SwiftUI
 import FoundationPlus
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import DeviceOrientation
 
 
 extension HunterGatherers {
@@ -21,10 +22,11 @@ extension HunterGatherers {
             registerReluxStore()
             registerReluxRootSaga()
             registerLogger()
-            
+
             registerNavigationModule()
             registerGameBoardModule()
             registerGameLoopModule()
+            registerOrientationModule()
             registerRelux()
         }
         
@@ -75,6 +77,7 @@ internal extension HunterGatherers.Registry {
                 resolve(HunterGatherers.Navigation.Module.self)
                 resolve(UI.GameBoard.Module.self)
                 resolve(GameLoopModule.self)
+                resolve(OrientationModule.self)
         }
     }
 }
@@ -125,6 +128,37 @@ private extension HunterGatherers.Registry {
     static func registerGameBoardModule() {
         ioc.register(UI.GameBoard.Module.self, lifecycle: .container) {
             UI.GameBoard.Module()
+        }
+    }
+
+    @MainActor
+    static func registerOrientationModule() {
+        // Service - concrete implementation
+        ioc.register((any OrientationServiceProtocol).self, lifecycle: .container) {
+            CMMotionOrientationService()
+        }
+
+        // State - concrete implementation
+        ioc.register(OrientationState.self, lifecycle: .container) {
+            OrientationState()
+        }
+
+        // State - protocol type for feature modules (resolves to same instance)
+        ioc.register((any OrientationStateProtocol).self, lifecycle: .container) {
+            resolve(OrientationState.self)
+        }
+
+        // Saga
+        ioc.register(OrientationSaga.self, lifecycle: .container) {
+            OrientationSaga(service: resolve((any OrientationServiceProtocol).self))
+        }
+
+        // Module
+        ioc.register(OrientationModule.self, lifecycle: .container) {
+            OrientationModule(
+                state: resolve(OrientationState.self),
+                saga: resolve(OrientationSaga.self)
+            )
         }
     }
 }

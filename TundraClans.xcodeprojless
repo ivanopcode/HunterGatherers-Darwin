@@ -42,6 +42,9 @@
     "local-huntergatherers-core": {
       "path": "Modules/HunterGatherersCore"
     },
+    "local-device-orientation": {
+      "path": "Modules/DeviceOrientation"
+    },
     "local-swift-algorithms": {
       "path": ".packages/swift-algorithms/"
     },
@@ -383,6 +386,10 @@
           "product": "HunterGatherersGameLoop"
         },
         {
+          "package": "local-device-orientation",
+          "product": "DeviceOrientation"
+        },
+        {
           "package": "local-swift-collections",
           "product": "Collections"
         }
@@ -422,10 +429,7 @@
             "UIImageName": "logo"
           },
           "UISupportedInterfaceOrientations": [
-            "UIInterfaceOrientationPortrait",
-            "UIInterfaceOrientationPortraitUpsideDown",
-            "UIInterfaceOrientationLandscapeLeft",
-            "UIInterfaceOrientationLandscapeRight"
+            "UIInterfaceOrientationPortrait"
           ]
         }
       },

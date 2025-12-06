@@ -1,10 +1,12 @@
 import SwiftUI
 import HunterGatherersCore
 import HunterGatherersGameLoop
+import DeviceOrientationAPI
 
 extension UI.GameBoard {
     struct GameSheetView: View {
         @ObservedObject var state: GameBoardState
+        let orientationSnapshot: OrientationSnapshot
 
         var body: some View {
             VStack(spacing: 0) {
@@ -13,7 +15,7 @@ extension UI.GameBoard {
                     .padding(.bottom, 4)
 
                 if state.isSetupPhase {
-                    PlayerSetupView(state: state)
+                    PlayerSetupView(state: state, orientationSnapshot: orientationSnapshot)
                 } else {
                     GameHUDView(state: state)
                 }
@@ -34,6 +36,7 @@ extension UI.GameBoard {
 extension UI.GameBoard {
     struct PlayerSetupView: View {
         @ObservedObject var state: GameBoardState
+        let orientationSnapshot: OrientationSnapshot
 
         var body: some View {
             VStack(spacing: 16) {
@@ -55,6 +58,11 @@ extension UI.GameBoard {
                 Text("Configure players (2-5)")
                     .font(.caption)
                     .foregroundColor(.secondary)
+
+                // Debug: Show orientation
+                Text("Orientation: \(orientationSnapshot.orientation.rawValue)")
+                    .font(.caption2)
+                    .foregroundColor(.orange)
             }
         }
 

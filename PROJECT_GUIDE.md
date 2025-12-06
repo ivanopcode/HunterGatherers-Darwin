@@ -258,17 +258,26 @@ All tests from the test plan run together.
 **CLI:**
 
 ```bash
-# Run all tests via test plan; check for available simulators prior to that.
+# Build only (quiet mode - shows only warnings/errors)
+xcodebuild build \
+  -project TundraClans.xcodeproj \
+  -scheme app-ios \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  2>&1 | xcbeautify --quiet
+
+# Run all tests via test plan
 xcodebuild test \
   -project TundraClans.xcodeproj \
   -scheme app-ios \
   -testPlan TundraClans \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
-| xcbeautify
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  2>&1 | xcbeautify
 
 # Run package tests directly (faster, no simulator)
 cd Modules/HunterGatherersCore && swift test
 ```
+
+**Note:** Use `xcbeautify --quiet` for builds to minimize output (only warnings/errors). For tests, use regular `xcbeautify` to see test names and results.
 
 ### Adding a New Swift Package Module
 
@@ -486,24 +495,28 @@ The agent must **never** execute the `git commit` command automatically. Commits
 
 Run the full `xcodebuild` command; include the simulator/device target used.
 
-### 5. Trim `xcodebuild` output in transcripts
+### 5. Minimize `xcodebuild` output
 
-Capture the full log to disk and only surface the banner plus nearby errors to avoid flooding the agent:
+Use `xcbeautify --quiet` for builds to reduce token usage. This shows only warnings, errors, and the final status:
+
 ```bash
-log=/tmp/xcb.log
-set -o pipefail
-xcodebuild -scheme app-ios -destination 'platform=iOS Simulator,name=iPhone 17' test \
-  2>&1 | tee "$log" | xcbeautify
-status=$?
+# Build (quiet - minimal output)
+xcodebuild build \
+  -project TundraClans.xcodeproj \
+  -scheme app-ios \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  2>&1 | xcbeautify --quiet
 
-if [ $status -ne 0 ]; then
-  # Show errors and the BUILD FAILED banner with 3 lines of context, clipped to last 120 lines
-  rg -n "(error:|fatal error:|\\*\\* BUILD FAILED \\*\\*)" -C3 "$log" | tail -n 120
-else
-  rg "\\*\\* BUILD (SUCCEEDED|FAILED) \\*\\*" "$log"
-fi
+# Tests (regular - shows test names/results)
+xcodebuild test \
+  -project TundraClans.xcodeproj \
+  -scheme app-ios \
+  -testPlan TundraClans \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  2>&1 | xcbeautify
 ```
-If `rg` is unavailable, swap in `grep -n -C3`.
+
+**Important:** Always include `2>&1` before the pipe to capture stderr. Avoid complex shell variable assignments (e.g., `log=/tmp/x.log; cmd | tee "$log"`) as they behave inconsistently across shells.
 
 ### 6. Task Status Management
 
