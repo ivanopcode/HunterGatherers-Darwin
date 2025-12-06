@@ -686,7 +686,7 @@ extension UI.GameBoard {
     }
 }
 
-private extension PlayerColor {
+extension PlayerColor {
     var tint: SwiftUI.Color {
         switch self {
             case .yellow: return .yellow

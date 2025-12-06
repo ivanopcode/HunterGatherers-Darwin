@@ -415,16 +415,3 @@ extension UI.GameBoard {
     }
 }
 
-// MARK: - Color Extension
-
-private extension PlayerColor {
-    var tint: Color {
-        switch self {
-        case .yellow: return .yellow
-        case .red: return .red
-        case .green: return .green
-        case .blue: return .blue
-        case .violet: return .purple
-        }
-    }
-}

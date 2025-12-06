@@ -14,7 +14,7 @@ extension UI.GameBoard {
             BoardView(state: state)
                 .ignoresSafeArea()
                 .sheet(isPresented: $isSheetPresented) {
-                    GameSheetView(state: state, orientationSnapshot: orientationRelay.value)
+                    GameSheetView(state: state, orientation: orientationRelay.value.orientation)
                         .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
                         .presentationDragIndicator(.hidden)
                         .presentationBackgroundInteraction(.enabled)
