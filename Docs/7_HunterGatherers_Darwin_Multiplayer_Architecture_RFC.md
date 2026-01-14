@@ -69,6 +69,7 @@ Multiplayer must integrate without violating:
 
 - Real-time spectators, replays as a product feature (command log enables it later).
 - Host migration (can be added later; see Open Questions).
+- Host-driven seat reassignment (substituting a disconnected player mid-match) is v2.
 - Anti-cheat beyond host/server authority validation (server-authoritative is optional later).
 
 ---
@@ -225,7 +226,7 @@ At minimum:
 - `rulesVersion` (app build semantic version + a multiplayer rules schema version)
 - `tileDatabaseIdentity` (mode + hash)
 - `players` mapping:
-  - list of `PlayerColor` and controlling `PeerID`
+  - list of `PlayerColor` “seats” and controlling identity (v1: `PeerID`; v2: stable `ClientID`)
   - local vs remote players (`PlayerType.remoteNetwork` already exists)
 - `startTileID`, `startCoordinate`
 - `deckOrder` (explicit list of tile IDs in draw order)
@@ -245,6 +246,29 @@ Handshake must reject sessions when:
 - `protocolVersion` is incompatible.
 - `tileDatabaseIdentity.hash` mismatches (peers have different tile DB content).
 - `rulesVersion` is incompatible (if the rule set changed in a gameplay-impacting way).
+
+### 7.3 Identity, seats, and v2 “seat reassignment”
+
+**Terminology**
+
+- `PeerID`: transport-level identity (SharePlay participant, Multipeer peer, server connection). **Ephemeral**; do not assume it survives reconnects.
+- `Seat`: a game-level slot (in v1 this is effectively `PlayerColor`) used to decide whose turn it is and which inputs are allowed.
+- `ClientID` (v2): app-level stable identity, persisted locally (e.g. Keychain). Used to reclaim seats after reconnect and to support controlled substitution.
+
+**Why this matters**
+
+To keep the architecture SOLID and transport-agnostic, the game should reason about **seats**, not transport identities.
+The multiplayer layer maps `PeerID` → `ClientID` (v2) → `Seat`.
+
+**v2 capability: host reassignment**
+
+When a player leaves mid-match, the host can assign that seat to a different participant:
+
+- Host commits a session-level command like `seatReassigned(seat: PlayerColor, to: ClientID?)`.
+- All peers update their “who controls what seat” mapping.
+- Game commands continue to be committed in order; only “who may propose commands for a seat” changes.
+
+This keeps deterministic game state replay intact while allowing a better UX for disconnects and “swap-in” players.
 
 ---
 
@@ -532,6 +556,7 @@ At minimum:
 3. **Dedicated server mode:** relay (simpler) vs server-authoritative (secure) vs both?
 4. **Canonical snapshot format:** what fields are authoritative, and which are local-only (logs, debug)?
 5. **Drift detection:** what “stable hash” should we use, and how often do we check it?
+6. **Seat reassignment (v2):** can host reassign a disconnected seat to a new participant, and what happens if the original player returns?
 
 ---
 
