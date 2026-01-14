@@ -14,6 +14,7 @@ extension UI.GameBoard {
 
         var body: some SwiftUI.View {
             let isInputEnabled = isGameInputEnabled
+            let multiplayerHUD = multiplayerHUDInfo
 
             BoardView(
                 state: state,
@@ -27,6 +28,7 @@ extension UI.GameBoard {
                         state: state,
                         orientation: orientationRelay.value.orientation,
                         isInputEnabled: isInputEnabled,
+                        multiplayerHUD: multiplayerHUD,
                         onPlaceMeeple: placeMeeple,
                         onPlaceHut: placeHut,
                         onPassMeepleAction: passMeepleAction,
@@ -51,6 +53,41 @@ extension UI.GameBoard {
 
         private var isMultiplayerMatchActive: Bool {
             multiplayerState.snapshot.manifest != nil
+        }
+
+        private var multiplayerHUDInfo: MultiplayerHUDInfo? {
+            guard let manifest = multiplayerState.snapshot.manifest else { return nil }
+
+            let names = Dictionary(uniqueKeysWithValues: manifest.players.map { assignment in
+                (assignment.playerColor, assignment.displayName ?? assignment.playerColor.defaultName)
+            })
+
+            let hostPeerID = multiplayerState.snapshot.hostPeerID
+            let hostColor: PlayerColor? = {
+                guard let hostPeerID else { return nil }
+                return manifest.players.first(where: { $0.peerID == hostPeerID })?.playerColor
+            }()
+
+            let hostName: String? = {
+                guard let hostPeerID else { return nil }
+                guard let assignment = manifest.players.first(where: { $0.peerID == hostPeerID }) else { return nil }
+                return assignment.displayName ?? assignment.playerColor.defaultName
+            }()
+
+            let isLocalHost: Bool = {
+                switch multiplayerState.snapshot.role {
+                case .host: return true
+                case .client: return false
+                }
+            }()
+
+            return MultiplayerHUDInfo(
+                hostPlayerColor: hostColor,
+                hostDisplayName: hostName,
+                isLocalHost: isLocalHost,
+                localPlayerColor: multiplayerState.localPlayerColor,
+                playerDisplayNames: names
+            )
         }
 
         private var isGameInputEnabled: Bool {

@@ -14,6 +14,7 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
         lobby: nil,
         peers: [],
         localPeerID: nil,
+        hostPeerID: nil,
         lastCommittedSeq: 0,
         lastAppliedSeq: 0
     )
@@ -59,6 +60,7 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
             lobby: nil,
             peers: [],
             localPeerID: nil,
+            hostPeerID: nil,
             lastCommittedSeq: 0,
             lastAppliedSeq: 0
         )

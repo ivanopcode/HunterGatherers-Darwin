@@ -32,6 +32,7 @@ public struct MultiplayerSnapshot: Sendable, Equatable {
     public let lobby: MultiplayerLobbySnapshot?
     public let peers: Set<PeerID>
     public let localPeerID: PeerID?
+    public let hostPeerID: PeerID?
 
     public let lastCommittedSeq: Int
     public let lastAppliedSeq: Int
@@ -44,6 +45,7 @@ public struct MultiplayerSnapshot: Sendable, Equatable {
         lobby: MultiplayerLobbySnapshot?,
         peers: Set<PeerID>,
         localPeerID: PeerID?,
+        hostPeerID: PeerID?,
         lastCommittedSeq: Int,
         lastAppliedSeq: Int
     ) {
@@ -54,6 +56,7 @@ public struct MultiplayerSnapshot: Sendable, Equatable {
         self.lobby = lobby
         self.peers = peers
         self.localPeerID = localPeerID
+        self.hostPeerID = hostPeerID
         self.lastCommittedSeq = lastCommittedSeq
         self.lastAppliedSeq = lastAppliedSeq
     }

@@ -36,6 +36,19 @@ extension UI.GameBoard {
 
             let isMatchStarted = mpSnapshot.manifest != nil
             let lobbyPlayers = mpSnapshot.lobby?.players ?? []
+            let hostPeerID = mpSnapshot.hostPeerID
+
+            let hostDisplayName: String? = {
+                if let manifest = mpSnapshot.manifest, let hostPeerID {
+                    return manifest.players.first(where: { $0.peerID == hostPeerID })?.displayName
+                }
+                if let hostPeerID {
+                    return lobbyPlayers.first(where: { $0.peerID == hostPeerID })?.displayName
+                }
+                return nil
+            }()
+
+            let isLocalHost = (hostPeerID != nil && hostPeerID == mpSnapshot.localPeerID)
 
             let localLobby = mpSnapshot.localPeerID.flatMap { localPeerID in
                 lobbyPlayers.first(where: { $0.peerID == localPeerID })
@@ -83,8 +96,11 @@ extension UI.GameBoard {
                 isSharePlayMatchStarted: isMatchStarted,
                 canStartSharePlayMatch: canStartSharePlayMatch,
                 sharePlayErrorText: multiplayerState.lastError,
+                sharePlayHostDisplayName: hostDisplayName,
+                isLocalSharePlayHost: isLocalHost,
                 sharePlayActivity: TundraClansSharePlayActivity(sessionID: sharePlaySessionID),
                 multiplayerLobbyPlayers: lobbyPlayers,
+                multiplayerLobbyHostPeerID: hostPeerID,
                 localLobbyPeerID: mpSnapshot.localPeerID,
                 localLobbyDisplayName: localLobbyName,
                 localLobbyPreferredColor: localLobbyColor,
@@ -252,8 +268,11 @@ extension UI.GameBoard {
         let isSharePlayMatchStarted: Bool
         let canStartSharePlayMatch: Bool
         let sharePlayErrorText: String?
+        let sharePlayHostDisplayName: String?
+        let isLocalSharePlayHost: Bool
         let sharePlayActivity: TundraClansSharePlayActivity
         let multiplayerLobbyPlayers: [LobbyPlayerInfo]
+        let multiplayerLobbyHostPeerID: PeerID?
         let localLobbyPeerID: PeerID?
         let localLobbyDisplayName: String
         let localLobbyPreferredColor: PlayerColor?
@@ -279,6 +298,7 @@ extension UI.GameBoard {
                         if isSharePlayConnected && !isSharePlayMatchStarted {
                             SharePlayLobbySection(
                                 players: multiplayerLobbyPlayers,
+                                hostPeerID: multiplayerLobbyHostPeerID,
                                 localPeerID: localLobbyPeerID,
                                 localDisplayName: localLobbyDisplayName,
                                 localPreferredColor: localLobbyPreferredColor,
@@ -310,6 +330,8 @@ extension UI.GameBoard {
                             isMatchStarted: isSharePlayMatchStarted,
                             canStartMatch: canStartSharePlayMatch,
                             errorText: sharePlayErrorText,
+                            hostDisplayName: sharePlayHostDisplayName,
+                            isLocalHost: isLocalSharePlayHost,
                             activity: sharePlayActivity,
                             onStartSharePlay: onStartSharePlay,
                             onStartMatch: onStartSharePlayMatch,
@@ -341,6 +363,7 @@ extension UI.GameBoard {
 extension UI.GameBoard.PlayerSetupView {
     struct SharePlayLobbySection: View {
         let players: [LobbyPlayerInfo]
+        let hostPeerID: PeerID?
         let localPeerID: PeerID?
         let localDisplayName: String
         let localPreferredColor: PlayerColor?
@@ -361,24 +384,35 @@ extension UI.GameBoard.PlayerSetupView {
                         .foregroundColor(.secondary)
                 }
 
+                if let hostPeerID, let hostName = players.first(where: { $0.peerID == hostPeerID })?.displayName {
+                    Label(
+                        localPeerID == hostPeerID ? "You are the host" : "Host: \(hostName)",
+                        systemImage: "crown.fill"
+                    )
+                    .font(.caption)
+                    .foregroundColor(.yellow)
+                }
+
                 Text("Pick a color and mark Ready. The host starts the match once everyone is ready.")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
                 VStack(spacing: 12) {
                     ForEach(players) { player in
+                        let isHost = (player.peerID == hostPeerID)
                         if player.peerID == localPeerID {
                             EditableLobbyPlayerRow(
                                 displayName: localDisplayName,
                                 preferredColor: localPreferredColor,
                                 isReady: localIsReady,
+                                isHost: isHost,
                                 availableColors: availableColors,
                                 onUpdateName: onUpdateName,
                                 onUpdateColor: onUpdateColor,
                                 onUpdateReady: onUpdateReady
                             )
                         } else {
-                            ReadOnlyLobbyPlayerRow(player: player)
+                            ReadOnlyLobbyPlayerRow(player: player, isHost: isHost)
                         }
                     }
                 }
@@ -399,6 +433,7 @@ extension UI.GameBoard.PlayerSetupView.SharePlayLobbySection {
         let displayName: String
         let preferredColor: PlayerColor?
         let isReady: Bool
+        let isHost: Bool
         let availableColors: [PlayerColor]
         let onUpdateName: (String) -> Void
         let onUpdateColor: (PlayerColor) -> Void
@@ -418,6 +453,12 @@ extension UI.GameBoard.PlayerSetupView.SharePlayLobbySection {
                     onCommit: onUpdateName
                 )
 
+                if isHost {
+                    Image(systemName: "crown.fill")
+                        .font(.title3)
+                        .foregroundColor(.yellow)
+                }
+
                 ReadyToggleButton(
                     isReady: isReady,
                     onToggle: { onUpdateReady(!isReady) }
@@ -435,6 +476,7 @@ extension UI.GameBoard.PlayerSetupView.SharePlayLobbySection {
 
     struct ReadOnlyLobbyPlayerRow: View {
         let player: LobbyPlayerInfo
+        let isHost: Bool
 
         var body: some View {
             HStack(spacing: 12) {
@@ -449,6 +491,12 @@ extension UI.GameBoard.PlayerSetupView.SharePlayLobbySection {
                 }
 
                 Spacer()
+
+                if isHost {
+                    Image(systemName: "crown.fill")
+                        .font(.title3)
+                        .foregroundColor(.yellow)
+                }
 
                 Image(systemName: player.isReady ? "checkmark.circle.fill" : "hourglass")
                     .font(.title3)
@@ -533,6 +581,8 @@ extension UI.GameBoard.PlayerSetupView {
         let isMatchStarted: Bool
         let canStartMatch: Bool
         let errorText: String?
+        let hostDisplayName: String?
+        let isLocalHost: Bool
         let activity: TundraClansSharePlayActivity
         let onStartSharePlay: () -> Void
         let onStartMatch: () -> Void
@@ -555,6 +605,12 @@ extension UI.GameBoard.PlayerSetupView {
                     Text("\(participantCount) participants")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+
+                    if let hostDisplayName {
+                        Label(isLocalHost ? "Host: You" : "Host: \(hostDisplayName)", systemImage: "crown.fill")
+                            .font(.caption)
+                            .foregroundColor(.yellow)
+                    }
                 } else {
                     Text("Play online with friends using FaceTime SharePlay.")
                         .font(.subheadline)

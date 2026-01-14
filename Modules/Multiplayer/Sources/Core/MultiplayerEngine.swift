@@ -15,6 +15,7 @@ public actor MultiplayerEngine {
     private var role: MultiplayerRole = .client
     private var manifest: SessionManifest?
     private var lobby: [PeerID: LobbyPlayerInfo] = [:]
+    private var hostPeerID: PeerID?
 
     private var localPeerID: PeerID?
     private var peers: Set<PeerID> = []
@@ -52,6 +53,7 @@ public actor MultiplayerEngine {
         role = .host
         self.manifest = manifest
         sync = .synced
+        hostPeerID = nil
         try await startTransport()
         emitSnapshot()
     }
@@ -61,6 +63,7 @@ public actor MultiplayerEngine {
         role = .client
         manifest = nil
         sync = .awaitingManifest
+        hostPeerID = nil
         try await startTransport()
         emitSnapshot()
     }
@@ -77,6 +80,7 @@ public actor MultiplayerEngine {
         role = .host
         self.manifest = manifest
         sync = .synced
+        hostPeerID = localPeerID
 
         lastCommittedSeq = 0
         lastAppliedSeq = 0
@@ -93,6 +97,7 @@ public actor MultiplayerEngine {
         connection = .disconnected(reason: nil)
         peers.removeAll()
         localPeerID = nil
+        hostPeerID = nil
         emitSnapshot()
     }
 
@@ -160,6 +165,7 @@ public actor MultiplayerEngine {
         connection = .idle
         sync = .awaitingManifest
         lobby.removeAll()
+        hostPeerID = nil
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
@@ -199,6 +205,9 @@ public actor MultiplayerEngine {
             if lobby[localPeer] == nil {
                 lobby[localPeer] = LobbyPlayerInfo(peerID: localPeer, displayName: "Player", preferredColor: nil, isReady: false)
             }
+            if role == .host {
+                hostPeerID = localPeer
+            }
         case let .peerJoined(peerID):
             peers.insert(peerID)
             if let localPeerID, case .connected = connection {
@@ -236,7 +245,7 @@ public actor MultiplayerEngine {
         case let .commandProposed(proposed):
             await handleCommandProposed(proposed, from: envelope.sender)
         case let .commandCommitted(committed):
-            await handleCommandCommitted(committed)
+            await handleCommandCommitted(committed, from: envelope.sender)
         case let .rejectCommand(rejection):
             eventContinuation?.yield(.rejected(commandID: rejection.commandID, reason: rejection.reason))
         case let .syncRequest(request):
@@ -286,6 +295,7 @@ public actor MultiplayerEngine {
     private func handleSyncResponse(_ response: SyncResponsePayload, from sender: PeerID) async {
         // Client: accept manifest + log.
         guard role == .client else { return }
+        hostPeerID = sender
         manifest = response.manifest
         sync = .synced
 
@@ -320,7 +330,10 @@ public actor MultiplayerEngine {
         }
     }
 
-    private func handleCommandCommitted(_ committed: CommandCommittedPayload) async {
+    private func handleCommandCommitted(_ committed: CommandCommittedPayload, from sender: PeerID) async {
+        if role == .client, hostPeerID == nil {
+            hostPeerID = sender
+        }
         let cmd = CommittedCommand(seq: committed.seq, commandID: committed.commandID, command: committed.command)
         committedBySeq[cmd.seq] = cmd
         lastCommittedSeq = max(lastCommittedSeq, cmd.seq)
@@ -456,6 +469,11 @@ public actor MultiplayerEngine {
     }
 
     private func buildSnapshot() -> MultiplayerSnapshot {
+        let hostPeer: PeerID? = {
+            if manifest == nil { return lobbyHostPeerID() }
+            return hostPeerID
+        }()
+
         let lobbySnapshot: MultiplayerLobbySnapshot? = {
             guard manifest == nil else { return nil }
             guard let host = lobbyHostPeerID() else { return nil }
@@ -471,6 +489,7 @@ public actor MultiplayerEngine {
             lobby: lobbySnapshot,
             peers: peers,
             localPeerID: localPeerID,
+            hostPeerID: hostPeer,
             lastCommittedSeq: lastCommittedSeq,
             lastAppliedSeq: lastAppliedSeq
         )

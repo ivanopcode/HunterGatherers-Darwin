@@ -8,6 +8,7 @@ extension UI.GameBoard {
         @ObservedObject var state: GameBoardState
         let orientation: DeviceOrientation
         let isInputEnabled: Bool
+        let multiplayerHUD: MultiplayerHUDInfo?
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -25,6 +26,7 @@ extension UI.GameBoard {
                     GameHUDView(
                         state: state,
                         isInputEnabled: isInputEnabled,
+                        multiplayerHUD: multiplayerHUD,
                         onPlaceMeeple: onPlaceMeeple,
                         onPlaceHut: onPlaceHut,
                         onPassMeepleAction: onPassMeepleAction,

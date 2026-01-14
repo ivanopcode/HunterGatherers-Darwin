@@ -3,9 +3,18 @@ import HunterGatherersCore
 import HunterGatherersGameLoop
 
 extension UI.GameBoard {
+    struct MultiplayerHUDInfo: Equatable {
+        let hostPlayerColor: PlayerColor?
+        let hostDisplayName: String?
+        let isLocalHost: Bool
+        let localPlayerColor: PlayerColor?
+        let playerDisplayNames: [PlayerColor: String]
+    }
+
     struct GameHUDView: View {
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
+        let multiplayerHUD: MultiplayerHUDInfo?
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -244,9 +253,18 @@ extension UI.GameBoard {
 
         private var scoreboardSection: some View {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Scores")
-                    .font(.headline)
-                    .foregroundColor(.white)
+                HStack {
+                    Text("Scores")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                    Spacer()
+
+                    if let multiplayerHUD, let hostName = multiplayerHUD.hostDisplayName {
+                        Label(multiplayerHUD.isLocalHost ? "Host: You" : "Host: \(hostName)", systemImage: "crown.fill")
+                            .font(.caption)
+                            .foregroundColor(.yellow)
+                    }
+                }
 
                 ForEach(Array(state.players.enumerated()), id: \.offset) { entry in
                     scoreboardRow(for: entry.element, index: entry.offset)
@@ -258,16 +276,39 @@ extension UI.GameBoard {
             let vm = GameBoardLogic.scoreRows(
                 players: state.players,
                 activeIndex: state.activePlayerIndex,
-                scoreDeltas: state.scoreDeltas
+                scoreDeltas: state.scoreDeltas,
+                displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:]
             )[index]
+
+            let isHost = (multiplayerHUD?.hostPlayerColor == vm.color)
+            let isLocalPlayer = (multiplayerHUD?.localPlayerColor == vm.color)
+
             return VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(vm.color.tint)
                         .frame(width: 10, height: 10)
-                    Text(vm.displayName)
-                        .foregroundColor(.white)
-                        .fontWeight(vm.isActive ? .bold : .regular)
+                    HStack(spacing: 6) {
+                        Text(vm.displayName)
+                            .foregroundColor(.white)
+                            .fontWeight(vm.isActive ? .bold : .regular)
+
+                        if isHost {
+                            Image(systemName: "crown.fill")
+                                .font(.caption)
+                                .foregroundColor(.yellow)
+                        }
+
+                        if isLocalPlayer {
+                            Text("You")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundColor(.white.opacity(0.9))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.18))
+                                .clipShape(Capsule())
+                        }
+                    }
                     Spacer()
                     Text("\(vm.score)")
                         .foregroundColor(.white)

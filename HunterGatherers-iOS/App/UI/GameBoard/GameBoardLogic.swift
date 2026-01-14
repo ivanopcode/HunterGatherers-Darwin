@@ -362,14 +362,16 @@ enum GameBoardLogic {
     static func scoreRows(
         players: [Player],
         activeIndex: Int,
-        scoreDeltas: [PlayerColor: Int]
+        scoreDeltas: [PlayerColor: Int],
+        displayNameOverrides: [PlayerColor: String] = [:]
     ) -> [ScoreRow] {
         let maxScore = max(1, players.map(\.score).max() ?? 1)
         return players.enumerated().map { index, player in
             let delta = scoreDeltas[player.id]
+            let name = displayNameOverrides[player.id] ?? playerName(player.id)
             return ScoreRow(
                 color: player.id,
-                displayName: playerName(player.id),
+                displayName: name,
                 score: player.score,
                 delta: delta,
                 isActive: index == activeIndex,
