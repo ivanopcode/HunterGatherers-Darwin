@@ -254,6 +254,52 @@ struct MultiplayerEngineTests {
     }
 
     @Test
+    func clientRetriesSyncRequestWhenFirstRequestIsDropped() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        await hub.dropNextCommandCommitted(seq: 1, forPeer: "bPeer")
+        await hub.dropNextSyncRequest(from: "bPeer", to: "aPeer")
+
+        try await client.submit(.passMeepleAction)
+        try await client.submit(.passMeepleAction)
+        try await client.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 3 && clientSnapshot.lastAppliedSeq == 3
+        }
+    }
+
+    @Test
     func hostCanEndMatchForAllPeers() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()

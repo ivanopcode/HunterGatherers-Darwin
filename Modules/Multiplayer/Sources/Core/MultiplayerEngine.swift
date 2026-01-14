@@ -16,6 +16,10 @@ public actor MultiplayerEngine {
         static let initialGraceSeconds: TimeInterval = 3.0
     }
 
+    private enum SyncRequestConfig {
+        static let minRetryIntervalSeconds: TimeInterval = 1.0
+    }
+
     private let localClientID: ClientID
     private let transport: any MultiplayerTransport
     private let validator: any CommandValidating
@@ -48,6 +52,7 @@ public actor MultiplayerEngine {
     private var lastHostHeartbeatAt: Date?
     private var lastHostReportedAppliedSeq: Int?
     private var lastSyncRequestFromSeq: Int?
+    private var lastSyncRequestAt: Date?
 
     private var eventContinuation: AsyncStream<MultiplayerEngineEvent>.Continuation?
     public private(set) lazy var events: AsyncStream<MultiplayerEngineEvent> = {
@@ -233,6 +238,7 @@ public actor MultiplayerEngine {
         lastHostHeartbeatAt = nil
         lastHostReportedAppliedSeq = nil
         lastSyncRequestFromSeq = nil
+        lastSyncRequestAt = nil
     }
 
     private func startTransport() async throws {
@@ -345,6 +351,7 @@ public actor MultiplayerEngine {
             lastHostHeartbeatAt = nil
             lastHostReportedAppliedSeq = nil
             lastSyncRequestFromSeq = nil
+            lastSyncRequestAt = nil
             for clientID in Array(lobby.keys) {
                 guard var entry = lobby[clientID] else { continue }
                 entry.isConnected = false
@@ -548,6 +555,7 @@ public actor MultiplayerEngine {
         sync = .synced
         await sendHelloBroadcast()
         lastSyncRequestFromSeq = nil
+        lastSyncRequestAt = nil
 
         for cmd in response.committed {
             committedBySeq[cmd.seq] = cmd
@@ -587,7 +595,7 @@ public actor MultiplayerEngine {
 
         // If we detect a gap, request a sync from the host.
         if role == .client, cmd.seq > lastAppliedSeq + 1 {
-            await requestSync(fromSeq: lastAppliedSeq + 1)
+            await requestSync(fromSeq: lastAppliedSeq + 1, force: true)
         }
 
         await applyCommittedInOrder()
@@ -785,6 +793,9 @@ public actor MultiplayerEngine {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(HeartbeatConfig.intervalSeconds * 1_000_000_000))
                 await self.sendHeartbeatTick()
+                // Emit a periodic snapshot so heartbeat-based pause detection can update UI even if
+                // the transport doesn't deliver participant events promptly (SharePlay reality).
+                self.emitSnapshot()
             }
         }
     }
@@ -875,14 +886,20 @@ public actor MultiplayerEngine {
         }
     }
 
-    private func requestSync(fromSeq: Int) async {
+    private func requestSync(fromSeq: Int, force: Bool = false) async {
         guard role == .client else { return }
         guard let manifest else { return }
         guard let localPeerID else { return }
         guard fromSeq >= 1 else { return }
 
-        if lastSyncRequestFromSeq == fromSeq { return }
+        let now = Date()
+        if !force, lastSyncRequestFromSeq == fromSeq, let lastAt = lastSyncRequestAt {
+            if now.timeIntervalSince(lastAt) < SyncRequestConfig.minRetryIntervalSeconds {
+                return
+            }
+        }
         lastSyncRequestFromSeq = fromSeq
+        lastSyncRequestAt = now
 
         let payload = SyncRequestPayload(fromSeq: fromSeq)
         let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: localPeerID, payload: .syncRequest(payload))
@@ -980,6 +997,11 @@ public actor MultiplayerEngine {
             if let color = manifest.players.first(where: { $0.clientID == pausedClientID })?.playerColor {
                 return .playerDisconnected(color)
             }
+            return .hostDisconnected
+        }
+
+        // Clients pause if the host heartbeat goes stale (silent disconnects).
+        if manifest.hostClientID != localClientID, isHostHeartbeatStale(for: manifest, now: now) {
             return .hostDisconnected
         }
 

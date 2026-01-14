@@ -3,6 +3,8 @@ import MultiplayerAPI
 
 actor InMemoryTransportHub {
     private var transports: [PeerID: InMemoryTransport] = [:]
+    private var dropNextCommandCommittedSeqByPeer: [PeerID: Int] = [:]
+    private var dropNextSyncRequest: (from: PeerID, to: PeerID)?
 
     func connect(_ transport: InMemoryTransport, peerID: PeerID) async -> Set<PeerID> {
         let existingPeers = Set(transports.keys)
@@ -20,16 +22,45 @@ actor InMemoryTransportHub {
         }
     }
 
+    func dropNextCommandCommitted(seq: Int, forPeer peerID: PeerID) {
+        dropNextCommandCommittedSeqByPeer[peerID] = seq
+    }
+
+    func dropNextSyncRequest(from sender: PeerID, to receiver: PeerID) {
+        dropNextSyncRequest = (from: sender, to: receiver)
+    }
+
     func deliver(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>?) async {
-        let targets: [InMemoryTransport]
         if let peers {
-            targets = peers.compactMap { transports[$0] }
+            for peerID in peers {
+                guard let transport = transports[peerID] else { continue }
+                if shouldDrop(envelope, target: peerID) { continue }
+                await transport.receiveFromHub(envelope)
+            }
         } else {
-            targets = Array(transports.values)
+            for (peerID, transport) in transports {
+                if shouldDrop(envelope, target: peerID) { continue }
+                await transport.receiveFromHub(envelope)
+            }
         }
-        for transport in targets {
-            await transport.receiveFromHub(envelope)
+    }
+
+    private func shouldDrop(_ envelope: MultiplayerEnvelope, target peerID: PeerID) -> Bool {
+        if let seq = dropNextCommandCommittedSeqByPeer[peerID], case let .commandCommitted(payload) = envelope.payload {
+            if payload.seq == seq {
+                dropNextCommandCommittedSeqByPeer.removeValue(forKey: peerID)
+                return true
+            }
         }
+
+        if let drop = dropNextSyncRequest, drop.to == peerID, envelope.sender == drop.from {
+            if case .syncRequest = envelope.payload {
+                dropNextSyncRequest = nil
+                return true
+            }
+        }
+
+        return false
     }
 }
 
