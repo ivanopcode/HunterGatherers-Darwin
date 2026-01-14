@@ -215,12 +215,14 @@ public actor MultiplayerEngine {
             }
             await maybeSendSyncToNewPeer(peerID)
             await maybeSendLobbySnapshotToNewPeer(peerID)
+            await maybeSendLocalLobbyUpdateToHost()
         case let .peerLeft(peerID):
             peers.remove(peerID)
             lobby.removeValue(forKey: peerID)
             if let localPeerID, case .connected = connection {
                 connection = .connected(localPeer: localPeerID, peers: peers)
             }
+            await maybeSendLocalLobbyUpdateToHost()
         case let .disconnected(reason):
             connection = .disconnected(reason: reason)
         }
@@ -402,6 +404,23 @@ public actor MultiplayerEngine {
             // Ignore.
         }
         emitSnapshot()
+    }
+
+    private func maybeSendLocalLobbyUpdateToHost() async {
+        guard manifest == nil else { return }
+        guard let local = localPeerID else { return }
+        guard let host = lobbyHostPeerID(), host != local else { return }
+        guard let entry = lobby[local] else { return }
+
+        let payload = LobbyUpdatePayload(displayName: entry.displayName, preferredColor: entry.preferredColor, isReady: entry.isReady)
+        let envelope = MultiplayerEnvelope(sessionID: currentSessionIDForPreMatch(), sender: local, payload: .lobbyUpdate(payload))
+
+        do {
+            try await transport.send(envelope, to: [host])
+        } catch {
+            // Best-effort; fallback to broadcast for transports without targeted send.
+            try? await transport.broadcast(envelope)
+        }
     }
 
     private func lobbySnapshotEnvelope(hostPeerID: PeerID) -> MultiplayerEnvelope {

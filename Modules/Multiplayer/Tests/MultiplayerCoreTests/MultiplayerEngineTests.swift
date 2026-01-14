@@ -122,6 +122,38 @@ struct MultiplayerEngineTests {
         }
     }
 
+    @Test
+    func lobbyUpdateIsDeliveredWhenHostJoinsLate() async throws {
+        let hub = InMemoryTransportHub()
+
+        // "b" connects first and sends lobby update before "a" is connected.
+        // When "a" joins, it becomes the lobby host (lexicographically smallest peerID),
+        // and "b" should re-send its lobby info so the host can broadcast a snapshot.
+        let firstTransport = InMemoryTransport(peerID: "b", hub: hub)
+        let lateHostTransport = InMemoryTransport(peerID: "a", hub: hub)
+
+        let first = MultiplayerEngine(transport: firstTransport)
+        let lateHost = MultiplayerEngine(transport: lateHostTransport)
+
+        try await first.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await first.currentSnapshot()
+            return snapshot.connection.isConnected
+        }
+
+        try await first.updateLobby(displayName: "Bee", preferredColor: .red, isReady: false)
+
+        try await lateHost.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await lateHost.currentSnapshot()
+            guard let lobby = hostSnapshot.lobby else { return false }
+            let b = lobby.players.first(where: { $0.peerID == "b" })
+            return lobby.hostPeerID == "a" && b?.preferredColor == .red && b?.displayName == "Bee"
+        }
+    }
+
     private func makeManifest(sessionID: UUID, hostPeer: PeerID, clientPeer: PeerID) -> SessionManifest {
         let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
         let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])
