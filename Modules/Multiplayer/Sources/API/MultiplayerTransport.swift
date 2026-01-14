@@ -25,11 +25,11 @@ public enum MultiplayerTransportError: Error, Sendable, Equatable {
 }
 
 public protocol MultiplayerTransport: Actor {
-    var id: String { get }
-    var capabilities: TransportCapabilities { get }
+    nonisolated var id: String { get }
+    nonisolated var capabilities: TransportCapabilities { get }
 
-    var events: AsyncStream<MultiplayerTransportEvent> { get }
-    var incomingEnvelopes: AsyncStream<MultiplayerEnvelope> { get }
+    nonisolated var events: AsyncStream<MultiplayerTransportEvent> { get }
+    nonisolated var incomingEnvelopes: AsyncStream<MultiplayerEnvelope> { get }
 
     func connect() async throws
     func disconnect() async
@@ -37,4 +37,3 @@ public protocol MultiplayerTransport: Actor {
     func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws
     func broadcast(_ envelope: MultiplayerEnvelope) async throws
 }
-

@@ -41,6 +41,7 @@ struct MultiplayerGameSetupBuilder {
 
     func makeManifest(
         sessionID: UUID,
+        hostClientID: ClientID,
         assignments: [PlayerAssignment],
         tileDatabaseResourceName: String
     ) async throws -> SessionManifest {
@@ -57,6 +58,7 @@ struct MultiplayerGameSetupBuilder {
 
         return SessionManifest(
             sessionID: sessionID,
+            hostClientID: hostClientID,
             rulesVersion: rulesVersion(),
             tileDatabase: identity,
             startCoordinate: .init(x: 0, y: 0),
@@ -69,7 +71,7 @@ struct MultiplayerGameSetupBuilder {
         )
     }
 
-    func makeSetup(from manifest: SessionManifest, localPeerID: PeerID?) async throws -> GameSetup {
+    func makeSetup(from manifest: SessionManifest, localClientID: ClientID) async throws -> GameSetup {
         let identity = try tileDatabaseIdentity(resourceName: manifest.tileDatabase.resourceName)
         guard identity.sha256 == manifest.tileDatabase.sha256 else {
             throw BuilderError.tileDatabaseHashMismatch(expected: manifest.tileDatabase.sha256, actual: identity.sha256)
@@ -82,10 +84,7 @@ struct MultiplayerGameSetupBuilder {
             menhirDeck: manifest.decks.menhirDeck
         )
 
-        let localColor: PlayerColor? = {
-            guard let localPeerID else { return nil }
-            return manifest.players.first(where: { $0.peerID == localPeerID })?.playerColor
-        }()
+        let localColor: PlayerColor? = manifest.players.first(where: { $0.clientID == localClientID })?.playerColor
 
         let players = manifest.players.map { assignment -> Player in
             let controller: PlayerType = (assignment.playerColor == localColor) ? .localHuman : .remoteNetwork

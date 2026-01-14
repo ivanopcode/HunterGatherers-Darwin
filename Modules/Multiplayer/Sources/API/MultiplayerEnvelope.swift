@@ -4,10 +4,19 @@ import HunterGatherersCore
 public struct HelloPayload: Codable, Sendable, Equatable {
     public let protocolVersion: Int
     public let appVersion: String?
+    public let clientID: ClientID
+    public let displayName: String
 
-    public init(protocolVersion: Int = MultiplayerProtocolVersion.current, appVersion: String? = nil) {
+    public init(
+        protocolVersion: Int = MultiplayerProtocolVersion.current,
+        appVersion: String? = nil,
+        clientID: ClientID,
+        displayName: String
+    ) {
         self.protocolVersion = protocolVersion
         self.appVersion = appVersion
+        self.clientID = clientID
+        self.displayName = displayName
     }
 }
 
@@ -83,28 +92,48 @@ public struct PongPayload: Codable, Sendable, Equatable {
     public init(nonce: UUID) { self.nonce = nonce }
 }
 
+public struct MatchEndedPayload: Codable, Sendable, Equatable {
+    public let endedByClientID: ClientID
+    public let message: String?
+
+    public init(endedByClientID: ClientID, message: String? = nil) {
+        self.endedByClientID = endedByClientID
+        self.message = message
+    }
+}
+
 public struct LobbyPlayerInfo: Codable, Sendable, Equatable, Identifiable {
-    public let peerID: PeerID
+    public let clientID: ClientID
     public var displayName: String
     public var preferredColor: PlayerColor?
     public var isReady: Bool
+    public var isConnected: Bool
 
-    public init(peerID: PeerID, displayName: String, preferredColor: PlayerColor? = nil, isReady: Bool = false) {
-        self.peerID = peerID
+    public init(
+        clientID: ClientID,
+        displayName: String,
+        preferredColor: PlayerColor? = nil,
+        isReady: Bool = false,
+        isConnected: Bool = true
+    ) {
+        self.clientID = clientID
         self.displayName = displayName
         self.preferredColor = preferredColor
         self.isReady = isReady
+        self.isConnected = isConnected
     }
 
-    public var id: PeerID { peerID }
+    public var id: ClientID { clientID }
 }
 
 public struct LobbyUpdatePayload: Codable, Sendable, Equatable {
+    public let clientID: ClientID
     public let displayName: String
     public let preferredColor: PlayerColor?
     public let isReady: Bool
 
-    public init(displayName: String, preferredColor: PlayerColor?, isReady: Bool) {
+    public init(clientID: ClientID, displayName: String, preferredColor: PlayerColor?, isReady: Bool) {
+        self.clientID = clientID
         self.displayName = displayName
         self.preferredColor = preferredColor
         self.isReady = isReady
@@ -112,11 +141,11 @@ public struct LobbyUpdatePayload: Codable, Sendable, Equatable {
 }
 
 public struct LobbySnapshotPayload: Codable, Sendable, Equatable {
-    public let hostPeerID: PeerID
+    public let hostClientID: ClientID
     public let players: [LobbyPlayerInfo]
 
-    public init(hostPeerID: PeerID, players: [LobbyPlayerInfo]) {
-        self.hostPeerID = hostPeerID
+    public init(hostClientID: ClientID, players: [LobbyPlayerInfo]) {
+        self.hostClientID = hostClientID
         self.players = players
     }
 }
@@ -131,6 +160,7 @@ public enum MultiplayerPayload: Codable, Sendable, Equatable {
     case rejectCommand(RejectCommandPayload)
     case syncRequest(SyncRequestPayload)
     case syncResponse(SyncResponsePayload)
+    case matchEnded(MatchEndedPayload)
     case ping(PingPayload)
     case pong(PongPayload)
 }

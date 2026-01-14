@@ -15,6 +15,7 @@ extension UI.GameBoard {
         case updatePlayerName(id: UUID, name: String)
         case updatePlayerColor(id: UUID, color: PlayerColor)
         case updatePlayerSymbol(id: UUID, symbol: String)
+        case resetToSetup
     }
 }
 
@@ -333,6 +334,30 @@ extension UI.GameBoard {
             case let .updatePlayerSymbol(id, symbol):
                 guard let index = setupPlayers.firstIndex(where: { $0.id == id }) else { return }
                 setupPlayers[index].symbol = symbol
+
+            case .resetToSetup:
+                tiles = []
+                boardSnapshot = .init()
+                phase = .setup
+                deckState = .init()
+                currentTile = nil
+                draftRotation = .degrees0
+                placementMessage = nil
+                meepleOptions = nil
+                meepleHighlights = .empty
+                topology = nil
+                lastScoreEvent = nil
+                scoreDeltas = [:]
+                deltaTasks.values.forEach { $0.cancel() }
+                deltaTasks.removeAll()
+                players = []
+                activePlayerIndex = 0
+                bonusStatus = nil
+                logs = []
+                setupPlayers = PlayerConfig.defaultSetup
+                sheetDetent = .large
+                focusCoordinate = nil
+                isHUDVisible = false
             }
         }
 

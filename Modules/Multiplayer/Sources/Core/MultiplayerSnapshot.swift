@@ -1,12 +1,13 @@
 import Foundation
 import MultiplayerAPI
+import HunterGatherersCore
 
 public struct MultiplayerLobbySnapshot: Sendable, Equatable {
-    public let hostPeerID: PeerID
+    public let hostClientID: ClientID
     public let players: [LobbyPlayerInfo]
 
-    public init(hostPeerID: PeerID, players: [LobbyPlayerInfo]) {
-        self.hostPeerID = hostPeerID
+    public init(hostClientID: ClientID, players: [LobbyPlayerInfo]) {
+        self.hostClientID = hostClientID
         self.players = players
     }
 }
@@ -23,16 +24,29 @@ public enum MultiplayerSyncState: Sendable, Equatable {
     case synced
 }
 
+public enum MultiplayerMatchState: Sendable, Equatable {
+    case lobby
+    case inMatchRunning
+    case paused(reason: MultiplayerPauseReason)
+}
+
+public enum MultiplayerPauseReason: Sendable, Equatable {
+    case hostDisconnected
+    case playerDisconnected(PlayerColor)
+}
+
 public struct MultiplayerSnapshot: Sendable, Equatable {
     public let role: MultiplayerRole
     public let connection: MultiplayerConnectionState
     public let sync: MultiplayerSyncState
+    public let matchState: MultiplayerMatchState
 
     public let manifest: SessionManifest?
     public let lobby: MultiplayerLobbySnapshot?
     public let peers: Set<PeerID>
     public let localPeerID: PeerID?
-    public let hostPeerID: PeerID?
+    public let localClientID: ClientID
+    public let hostClientID: ClientID?
 
     public let lastCommittedSeq: Int
     public let lastAppliedSeq: Int
@@ -41,22 +55,26 @@ public struct MultiplayerSnapshot: Sendable, Equatable {
         role: MultiplayerRole,
         connection: MultiplayerConnectionState,
         sync: MultiplayerSyncState,
+        matchState: MultiplayerMatchState,
         manifest: SessionManifest?,
         lobby: MultiplayerLobbySnapshot?,
         peers: Set<PeerID>,
         localPeerID: PeerID?,
-        hostPeerID: PeerID?,
+        localClientID: ClientID,
+        hostClientID: ClientID?,
         lastCommittedSeq: Int,
         lastAppliedSeq: Int
     ) {
         self.role = role
         self.connection = connection
         self.sync = sync
+        self.matchState = matchState
         self.manifest = manifest
         self.lobby = lobby
         self.peers = peers
         self.localPeerID = localPeerID
-        self.hostPeerID = hostPeerID
+        self.localClientID = localClientID
+        self.hostClientID = hostClientID
         self.lastCommittedSeq = lastCommittedSeq
         self.lastAppliedSeq = lastAppliedSeq
     }

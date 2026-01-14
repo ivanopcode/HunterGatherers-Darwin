@@ -29,6 +29,7 @@ extension UI.GameBoard {
                         orientation: orientationRelay.value.orientation,
                         isInputEnabled: isInputEnabled,
                         multiplayerHUD: multiplayerHUD,
+                        onEndMatch: endMatch,
                         onPlaceMeeple: placeMeeple,
                         onPlaceHut: placeHut,
                         onPassMeepleAction: passMeepleAction,
@@ -62,23 +63,55 @@ extension UI.GameBoard {
                 (assignment.playerColor, assignment.displayName ?? assignment.playerColor.defaultName)
             })
 
-            let hostPeerID = multiplayerState.snapshot.hostPeerID
+            let hostClientID = multiplayerState.snapshot.hostClientID
             let hostColor: PlayerColor? = {
-                guard let hostPeerID else { return nil }
-                return manifest.players.first(where: { $0.peerID == hostPeerID })?.playerColor
+                guard let hostClientID else { return nil }
+                return manifest.players.first(where: { $0.clientID == hostClientID })?.playerColor
             }()
 
             let hostName: String? = {
-                guard let hostPeerID else { return nil }
-                guard let assignment = manifest.players.first(where: { $0.peerID == hostPeerID }) else { return nil }
+                guard let hostClientID else { return nil }
+                guard let assignment = manifest.players.first(where: { $0.clientID == hostClientID }) else { return nil }
                 return assignment.displayName ?? assignment.playerColor.defaultName
             }()
 
             let isLocalHost: Bool = {
-                switch multiplayerState.snapshot.role {
-                case .host: return true
-                case .client: return false
+                multiplayerState.snapshot.hostClientID == multiplayerState.snapshot.localClientID
+            }()
+
+            let pauseOverlay: MultiplayerPauseOverlayInfo? = {
+                let snapshot = multiplayerState.snapshot
+
+                if case .connected = snapshot.connection {
+                    if case let .paused(reason) = snapshot.matchState {
+                        switch reason {
+                        case .hostDisconnected:
+                            let hostName = manifest.players.first(where: { $0.clientID == manifest.hostClientID })?.displayName
+                                ?? "Host"
+                            return MultiplayerPauseOverlayInfo(
+                                title: "Host disconnected",
+                                detail: "Match paused — waiting for \(hostName) to reconnect.",
+                                isHostDisconnected: true
+                            )
+                        case let .playerDisconnected(color):
+                            let name = manifest.players.first(where: { $0.playerColor == color })?.displayName
+                                ?? color.rawValue.capitalized
+                            return MultiplayerPauseOverlayInfo(
+                                title: "Player disconnected",
+                                detail: "Match paused — waiting for \(name) to reconnect.",
+                                isHostDisconnected: false
+                            )
+                        }
+                    }
+                    return nil
                 }
+
+                // Local device is not connected (reconnect-in-progress UX).
+                return MultiplayerPauseOverlayInfo(
+                    title: "Connection lost",
+                    detail: "Reconnecting…",
+                    isHostDisconnected: false
+                )
             }()
 
             return MultiplayerHUDInfo(
@@ -86,12 +119,14 @@ extension UI.GameBoard {
                 hostDisplayName: hostName,
                 isLocalHost: isLocalHost,
                 localPlayerColor: multiplayerState.localPlayerColor,
-                playerDisplayNames: names
+                playerDisplayNames: names,
+                pauseOverlay: pauseOverlay
             )
         }
 
         private var isGameInputEnabled: Bool {
             guard isMultiplayerMatchActive else { return true }
+            guard multiplayerState.snapshot.matchState == .inMatchRunning else { return false }
             guard let localColor = multiplayerState.localPlayerColor else { return false }
             guard state.players.indices.contains(state.activePlayerIndex) else { return false }
             return state.players[state.activePlayerIndex].id == localColor
@@ -176,6 +211,12 @@ extension UI.GameBoard {
                 } else {
                     await actions { GameEffect.returnMeeple(target) }
                 }
+            }
+        }
+
+        private func endMatch() {
+            Task { @MainActor in
+                await actions { MultiplayerEffect.endMatch }
             }
         }
     }

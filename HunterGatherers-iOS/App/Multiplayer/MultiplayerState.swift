@@ -2,19 +2,24 @@ import Foundation
 import Relux
 import SwiftUI
 import MultiplayerCore
+import MultiplayerAPI
 import HunterGatherersCore
 
 @MainActor
 final class MultiplayerState: Relux.HybridState, ObservableObject {
+    private let localClientID: ClientID
+
     @Published private(set) var snapshot: MultiplayerSnapshot = .init(
         role: .client,
         connection: .idle,
         sync: .awaitingManifest,
+        matchState: .lobby,
         manifest: nil,
         lobby: nil,
         peers: [],
         localPeerID: nil,
-        hostPeerID: nil,
+        localClientID: "unknown",
+        hostClientID: nil,
         lastCommittedSeq: 0,
         lastAppliedSeq: 0
     )
@@ -36,8 +41,26 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
     }
 
     var localPlayerColor: PlayerColor? {
-        guard let manifest = snapshot.manifest, let localPeerID = snapshot.localPeerID else { return nil }
-        return manifest.players.first(where: { $0.peerID == localPeerID })?.playerColor
+        guard let manifest = snapshot.manifest else { return nil }
+        return manifest.players.first(where: { $0.clientID == snapshot.localClientID })?.playerColor
+    }
+
+    init(localClientID: ClientID) {
+        self.localClientID = localClientID
+        snapshot = .init(
+            role: .client,
+            connection: .idle,
+            sync: .awaitingManifest,
+            matchState: .lobby,
+            manifest: nil,
+            lobby: nil,
+            peers: [],
+            localPeerID: nil,
+            localClientID: localClientID,
+            hostClientID: nil,
+            lastCommittedSeq: 0,
+            lastAppliedSeq: 0
+        )
     }
 
     func reduce(with action: any Relux.Action) async {
@@ -56,11 +79,13 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
             role: .client,
             connection: .idle,
             sync: .awaitingManifest,
+            matchState: .lobby,
             manifest: nil,
             lobby: nil,
             peers: [],
             localPeerID: nil,
-            hostPeerID: nil,
+            localClientID: localClientID,
+            hostClientID: nil,
             lastCommittedSeq: 0,
             lastAppliedSeq: 0
         )

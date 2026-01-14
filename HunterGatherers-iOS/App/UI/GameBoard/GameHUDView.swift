@@ -3,18 +3,26 @@ import HunterGatherersCore
 import HunterGatherersGameLoop
 
 extension UI.GameBoard {
+    struct MultiplayerPauseOverlayInfo: Equatable {
+        let title: String
+        let detail: String
+        let isHostDisconnected: Bool
+    }
+
     struct MultiplayerHUDInfo: Equatable {
         let hostPlayerColor: PlayerColor?
         let hostDisplayName: String?
         let isLocalHost: Bool
         let localPlayerColor: PlayerColor?
         let playerDisplayNames: [PlayerColor: String]
+        let pauseOverlay: MultiplayerPauseOverlayInfo?
     }
 
     struct GameHUDView: View {
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
         let multiplayerHUD: MultiplayerHUDInfo?
+        let onEndMatch: () -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -23,6 +31,10 @@ extension UI.GameBoard {
         var body: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if let overlay = multiplayerHUD?.pauseOverlay {
+                        MultiplayerPauseBanner(overlay: overlay, onEndMatch: onEndMatch)
+                    }
+
                     if state.phase == .meepleAction, let options = state.meepleOptions {
                         meepleActionSection(options: options)
                     }
@@ -46,6 +58,47 @@ extension UI.GameBoard {
                     }
                 }
                 .padding()
+            }
+        }
+
+        private struct MultiplayerPauseBanner: View {
+            let overlay: MultiplayerPauseOverlayInfo
+            let onEndMatch: () -> Void
+
+            var body: some View {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: overlay.isHostDisconnected ? "crown.fill" : "person.crop.circle.badge.xmark")
+                            .foregroundColor(.yellow)
+                        Text(overlay.title)
+                            .font(.headline)
+                            .foregroundColor(.white)
+                        Spacer()
+                    }
+
+                    Text(overlay.detail)
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.85))
+
+                    HStack(spacing: 12) {
+                        Button("Wait") {}
+                            .buttonStyle(.bordered)
+                            .tint(.gray)
+
+                        Button("End Match", action: onEndMatch)
+                            .buttonStyle(.borderedProminent)
+                            .tint(.red)
+                    }
+                }
+                .padding(12)
+                .background(
+                    LinearGradient(
+                        colors: [Color.orange.opacity(0.35), Color.red.opacity(0.25)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         }
 

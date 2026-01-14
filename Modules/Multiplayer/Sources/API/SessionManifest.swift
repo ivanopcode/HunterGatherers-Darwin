@@ -12,12 +12,12 @@ public struct TileDatabaseIdentity: Codable, Sendable, Equatable {
 }
 
 public struct PlayerAssignment: Codable, Sendable, Equatable {
-    public let peerID: PeerID
+    public let clientID: ClientID
     public let playerColor: PlayerColor
     public let displayName: String?
 
-    public init(peerID: PeerID, playerColor: PlayerColor, displayName: String? = nil) {
-        self.peerID = peerID
+    public init(clientID: ClientID, playerColor: PlayerColor, displayName: String? = nil) {
+        self.clientID = clientID
         self.playerColor = playerColor
         self.displayName = displayName
     }
@@ -40,6 +40,8 @@ public struct SessionManifest: Codable, Sendable, Equatable {
     public let sessionID: UUID
     public let createdAt: Date
 
+    public let hostClientID: ClientID
+
     public let rulesVersion: String
     public let tileDatabase: TileDatabaseIdentity
 
@@ -52,6 +54,7 @@ public struct SessionManifest: Codable, Sendable, Equatable {
         protocolVersion: Int = MultiplayerProtocolVersion.current,
         sessionID: UUID,
         createdAt: Date = Date(),
+        hostClientID: ClientID,
         rulesVersion: String,
         tileDatabase: TileDatabaseIdentity,
         startCoordinate: Coordinate,
@@ -61,6 +64,7 @@ public struct SessionManifest: Codable, Sendable, Equatable {
         self.protocolVersion = protocolVersion
         self.sessionID = sessionID
         self.createdAt = createdAt
+        self.hostClientID = hostClientID
         self.rulesVersion = rulesVersion
         self.tileDatabase = tileDatabase
         self.startCoordinate = startCoordinate
@@ -68,4 +72,3 @@ public struct SessionManifest: Codable, Sendable, Equatable {
         self.players = players
     }
 }
-

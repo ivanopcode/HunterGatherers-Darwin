@@ -9,13 +9,13 @@ struct MultiplayerEngineTests {
     func hostSendsSyncOnPeerJoin() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()
-        let manifest = makeManifest(sessionID: sessionID, hostPeer: "host", clientPeer: "client")
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
         let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
         let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
 
-        let host = MultiplayerEngine(transport: hostTransport)
-        let client = MultiplayerEngine(transport: clientTransport)
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
 
         try await host.startHosting(manifest: manifest)
         try await client.startClient()
@@ -30,13 +30,13 @@ struct MultiplayerEngineTests {
     func clientProposesHostCommitsInOrder() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()
-        let manifest = makeManifest(sessionID: sessionID, hostPeer: "host", clientPeer: "client")
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
         let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
         let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
 
-        let host = MultiplayerEngine(transport: hostTransport)
-        let client = MultiplayerEngine(transport: clientTransport)
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
 
         try await host.startHosting(manifest: manifest)
         try await client.startClient()
@@ -59,13 +59,13 @@ struct MultiplayerEngineTests {
     func sharePlayConnectThenBecomeHostSyncsAndAppliesCommands() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()
-        let manifest = makeManifest(sessionID: sessionID, hostPeer: "a", clientPeer: "b")
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
         let hostTransport = InMemoryTransport(peerID: "a", hub: hub)
         let clientTransport = InMemoryTransport(peerID: "b", hub: hub)
 
-        let host = MultiplayerEngine(transport: hostTransport)
-        let client = MultiplayerEngine(transport: clientTransport)
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
 
         try await host.startClient()
         try await client.startClient()
@@ -96,13 +96,13 @@ struct MultiplayerEngineTests {
     func onlyLobbyHostCanBecomeHost() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()
-        let manifest = makeManifest(sessionID: sessionID, hostPeer: "b", clientPeer: "a")
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "bClient", clientClient: "aClient")
 
         let notHostTransport = InMemoryTransport(peerID: "b", hub: hub)
         let hostTransport = InMemoryTransport(peerID: "a", hub: hub)
 
-        let notHost = MultiplayerEngine(transport: notHostTransport)
-        let host = MultiplayerEngine(transport: hostTransport)
+        let notHost = MultiplayerEngine(transport: notHostTransport, localClientID: "bClient")
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
 
         try await host.startClient()
         try await notHost.startClient()
@@ -132,8 +132,8 @@ struct MultiplayerEngineTests {
         let firstTransport = InMemoryTransport(peerID: "b", hub: hub)
         let lateHostTransport = InMemoryTransport(peerID: "a", hub: hub)
 
-        let first = MultiplayerEngine(transport: firstTransport)
-        let lateHost = MultiplayerEngine(transport: lateHostTransport)
+        let first = MultiplayerEngine(transport: firstTransport, localClientID: "bClient")
+        let lateHost = MultiplayerEngine(transport: lateHostTransport, localClientID: "aClient")
 
         try await first.startClient()
 
@@ -149,23 +149,133 @@ struct MultiplayerEngineTests {
         try await waitUntil(timeout: 2.0) {
             let hostSnapshot = await lateHost.currentSnapshot()
             guard let lobby = hostSnapshot.lobby else { return false }
-            let b = lobby.players.first(where: { $0.peerID == "b" })
-            return lobby.hostPeerID == "a" && b?.preferredColor == .red && b?.displayName == "Bee"
+            let b = lobby.players.first(where: { $0.clientID == "bClient" })
+            return lobby.hostClientID == "aClient" && b?.preferredColor == .red && b?.displayName == "Bee"
         }
     }
 
-    private func makeManifest(sessionID: UUID, hostPeer: PeerID, clientPeer: PeerID) -> SessionManifest {
+    @Test
+    func matchPausesOnDisconnectAndResumesOnReconnect() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer1", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.matchState == .inMatchRunning && clientSnapshot.matchState == .inMatchRunning
+        }
+
+        await clientTransport.disconnect()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.matchState == .paused(reason: .playerDisconnected(.red))
+        }
+
+        do {
+            try await host.submit(.passMeepleAction)
+            Issue.record("Expected matchPaused error")
+        } catch let error as MultiplayerEngineError {
+            switch error {
+            case .matchPaused:
+                break
+            default:
+                Issue.record("Unexpected error: \(error)")
+            }
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+
+        let clientTransport2 = InMemoryTransport(peerID: "bPeer2", hub: hub)
+        let client2 = MultiplayerEngine(transport: clientTransport2, localClientID: "bClient")
+
+        try await client2.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client2.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client2.currentSnapshot()
+            return hostSnapshot.matchState == .inMatchRunning && clientSnapshot.matchState == .inMatchRunning
+        }
+    }
+
+    @Test
+    func hostCanEndMatchForAllPeers() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        try await host.endMatch()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.manifest == nil && clientSnapshot.manifest == nil
+        }
+    }
+
+    private func makeManifest(sessionID: UUID, hostClient: ClientID, clientClient: ClientID) -> SessionManifest {
         let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
         let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])
         return SessionManifest(
             sessionID: sessionID,
+            hostClientID: hostClient,
             rulesVersion: "TEST_RULES",
             tileDatabase: tileDB,
             startCoordinate: .init(x: 0, y: 0),
             decks: decks,
             players: [
-                PlayerAssignment(peerID: hostPeer, playerColor: .yellow),
-                PlayerAssignment(peerID: clientPeer, playerColor: .red)
+                PlayerAssignment(clientID: hostClient, playerColor: .yellow),
+                PlayerAssignment(clientID: clientClient, playerColor: .red)
             ]
         )
     }

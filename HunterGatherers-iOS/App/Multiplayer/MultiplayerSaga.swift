@@ -41,6 +41,8 @@ public actor MultiplayerSaga: Relux.Saga {
             await startListening()
         case .stop, .leaveSession:
             await stop()
+        case .endMatch:
+            await endMatch()
         case let .submit(command):
             await submit(command)
         case let .updateLobby(displayName, preferredColor, isReady):
@@ -73,6 +75,8 @@ public actor MultiplayerSaga: Relux.Saga {
                     await dispatcher.actions { MultiplayerAction.setLastError(reason) }
                 case let .readyToApply(committed):
                     await self.handleCommittedCommand(committed)
+                case let .matchEnded(payload):
+                    await self.handleMatchEnded(payload)
                 }
             }
         }
@@ -88,6 +92,21 @@ public actor MultiplayerSaga: Relux.Saga {
 
         let dispatcher = await self.dispatcher
         await dispatcher.actions { MultiplayerAction.setLastError(nil) }
+    }
+
+    private func endMatch() async {
+        let snapshot = await engine.currentSnapshot()
+        if snapshot.manifest != nil, snapshot.hostClientID == snapshot.localClientID {
+            do {
+                try await engine.endMatch()
+            } catch {
+                await reportError("Failed to end match: \(error.localizedDescription)")
+            }
+        } else {
+            await stop()
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+        }
     }
 
     private func submit(_ command: GameCommand) async {
@@ -110,7 +129,7 @@ public actor MultiplayerSaga: Relux.Saga {
     private func hostSharePlayMatch(sessionID: UUID) async {
         let snapshot = await engine.currentSnapshot()
 
-        guard case let .connected(localPeer, peers) = snapshot.connection else {
+        guard case let .connected(_, peers) = snapshot.connection else {
             await reportError("SharePlay session is not connected yet.")
             return
         }
@@ -123,29 +142,30 @@ public actor MultiplayerSaga: Relux.Saga {
             return
         }
 
-        let orderedLobbyPlayers = lobby.players.sorted(by: { $0.peerID.rawValue < $1.peerID.rawValue })
+        let orderedLobbyPlayers = lobby.players.sorted(by: { $0.clientID.rawValue < $1.clientID.rawValue })
         let expectedLobbyCount = 1 + peers.count
-        guard orderedLobbyPlayers.count == expectedLobbyCount else {
+        let connectedLobbyPlayers = orderedLobbyPlayers.filter(\.isConnected)
+        guard connectedLobbyPlayers.count == expectedLobbyCount else {
             await reportError("Waiting for all participants to join the lobby.")
             return
         }
 
-        guard lobby.hostPeerID == localPeer else {
+        guard lobby.hostClientID == snapshot.localClientID else {
             await reportError("Only the lobby host can start the match.")
             return
         }
 
-        guard orderedLobbyPlayers.allSatisfy(\.isReady) else {
+        guard connectedLobbyPlayers.allSatisfy(\.isReady) else {
             await reportError("All players must be Ready before starting.")
             return
         }
 
-        let assignments: [PlayerAssignment] = orderedLobbyPlayers.compactMap { player in
+        let assignments: [PlayerAssignment] = connectedLobbyPlayers.compactMap { player in
             guard let color = player.preferredColor else { return nil }
-            return PlayerAssignment(peerID: player.peerID, playerColor: color, displayName: player.displayName)
+            return PlayerAssignment(clientID: player.clientID, playerColor: color, displayName: player.displayName)
         }
 
-        guard assignments.count == orderedLobbyPlayers.count else {
+        guard assignments.count == connectedLobbyPlayers.count else {
             await reportError("All players must pick a color before starting.")
             return
         }
@@ -159,6 +179,7 @@ public actor MultiplayerSaga: Relux.Saga {
         do {
             let manifest = try await builder.makeManifest(
                 sessionID: sessionID,
+                hostClientID: snapshot.localClientID,
                 assignments: assignments,
                 tileDatabaseResourceName: resourceName
             )
@@ -169,7 +190,7 @@ public actor MultiplayerSaga: Relux.Saga {
             await dispatcher.actions { MultiplayerAction.setSnapshot(updatedSnapshot) }
 
             // Start local engine from the same manifest.
-            let setup = try await builder.makeSetup(from: manifest, localPeerID: localPeer)
+            let setup = try await builder.makeSetup(from: manifest, localClientID: snapshot.localClientID)
             await dispatcher.actions { GameEffect.startGame(setup) }
             didStartGameSessionID = manifest.sessionID
 
@@ -186,7 +207,7 @@ public actor MultiplayerSaga: Relux.Saga {
 
         do {
             let builder = MultiplayerGameSetupBuilder()
-            let setup = try await builder.makeSetup(from: manifest, localPeerID: snapshot.localPeerID)
+            let setup = try await builder.makeSetup(from: manifest, localClientID: snapshot.localClientID)
             let dispatcher = await self.dispatcher
             await dispatcher.actions { GameEffect.startGame(setup) }
             didStartGameSessionID = manifest.sessionID
@@ -230,6 +251,15 @@ public actor MultiplayerSaga: Relux.Saga {
         }
 
         await apply(command: committed.command)
+    }
+
+    private func handleMatchEnded(_ payload: MatchEndedPayload) async {
+        didStartGameSessionID = nil
+        bufferedCommittedCommands.removeAll()
+
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+        await dispatcher.actions { MultiplayerAction.setLastError(payload.message ?? "Match ended.") }
     }
 
     private func flushBufferedCommands() async {

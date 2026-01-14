@@ -226,7 +226,7 @@ At minimum:
 - `rulesVersion` (app build semantic version + a multiplayer rules schema version)
 - `tileDatabaseIdentity` (mode + hash)
 - `players` mapping:
-  - list of `PlayerColor` “seats” and controlling identity (v1: `PeerID`; v2: stable `ClientID`)
+  - list of `PlayerColor` “seats” and controlling identity (v1: stable `ClientID`)
   - local vs remote players (`PlayerType.remoteNetwork` already exists)
 - `startTileID`, `startCoordinate`
 - `deckOrder` (explicit list of tile IDs in draw order)
@@ -253,12 +253,14 @@ Handshake must reject sessions when:
 
 - `PeerID`: transport-level identity (SharePlay participant, Multipeer peer, server connection). **Ephemeral**; do not assume it survives reconnects.
 - `Seat`: a game-level slot (in v1 this is effectively `PlayerColor`) used to decide whose turn it is and which inputs are allowed.
-- `ClientID` (v2): app-level stable identity, persisted locally (e.g. Keychain). Used to reclaim seats after reconnect and to support controlled substitution.
+- `ClientID` (v1): app-level stable identity, persisted locally (e.g. Keychain). Used to reclaim seats after reconnect.
 
 **Why this matters**
 
 To keep the architecture SOLID and transport-agnostic, the game should reason about **seats**, not transport identities.
 The multiplayer layer maps `PeerID` → `ClientID` (v2) → `Seat`.
+
+**v2 capability: host reassignment**
 
 **v2 capability: host reassignment**
 

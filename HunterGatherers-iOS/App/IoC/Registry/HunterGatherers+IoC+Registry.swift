@@ -170,16 +170,23 @@ private extension HunterGatherers.Registry {
 private extension HunterGatherers.Registry {
     @MainActor
     static func registerMultiplayerModule() {
+        ioc.register(ClientIDProvider.self, lifecycle: .container) {
+            ClientIDProvider()
+        }
+
         ioc.register(SharePlayTransport.self, lifecycle: .container) {
             SharePlayTransport()
         }
 
         ioc.register(MultiplayerEngine.self, lifecycle: .container) {
-            MultiplayerEngine(transport: resolve(SharePlayTransport.self))
+            MultiplayerEngine(
+                transport: resolve(SharePlayTransport.self),
+                localClientID: resolve(ClientIDProvider.self).clientID
+            )
         }
 
         ioc.register(MultiplayerState.self, lifecycle: .container) {
-            MultiplayerState()
+            MultiplayerState(localClientID: resolve(ClientIDProvider.self).clientID)
         }
 
         ioc.register(MultiplayerSaga.self, lifecycle: .container) {

@@ -6,16 +6,20 @@ public enum MultiplayerEngineEvent: Sendable, Equatable {
     case snapshot(MultiplayerSnapshot)
     case readyToApply(CommittedCommand)
     case rejected(commandID: UUID, reason: String)
+    case matchEnded(MatchEndedPayload)
 }
 
 public actor MultiplayerEngine {
+    private let localClientID: ClientID
     private let transport: any MultiplayerTransport
     private let validator: any CommandValidating
 
     private var role: MultiplayerRole = .client
     private var manifest: SessionManifest?
-    private var lobby: [PeerID: LobbyPlayerInfo] = [:]
-    private var hostPeerID: PeerID?
+    private var lobby: [ClientID: LobbyPlayerInfo] = [:]
+
+    private var clientIDByPeerID: [PeerID: ClientID] = [:]
+    private var peerIDByClientID: [ClientID: PeerID] = [:]
 
     private var localPeerID: PeerID?
     private var peers: Set<PeerID> = []
@@ -38,8 +42,10 @@ public actor MultiplayerEngine {
 
     public init(
         transport: any MultiplayerTransport,
+        localClientID: ClientID,
         validator: any CommandValidating = AcceptAllCommandValidator()
     ) {
+        self.localClientID = localClientID
         self.transport = transport
         self.validator = validator
     }
@@ -53,7 +59,6 @@ public actor MultiplayerEngine {
         role = .host
         self.manifest = manifest
         sync = .synced
-        hostPeerID = nil
         try await startTransport()
         emitSnapshot()
     }
@@ -63,7 +68,6 @@ public actor MultiplayerEngine {
         role = .client
         manifest = nil
         sync = .awaitingManifest
-        hostPeerID = nil
         try await startTransport()
         emitSnapshot()
     }
@@ -72,15 +76,17 @@ public actor MultiplayerEngine {
     ///
     /// This is used for SharePlay where participants typically connect first, then the host starts the match.
     public func becomeHost(manifest: SessionManifest) async throws {
-        guard let localPeerID else { throw MultiplayerTransportError.notConnected }
+        guard localPeerID != nil else { throw MultiplayerTransportError.notConnected }
         if let host = lobbyHostPeerID(), host != localPeerID {
+            throw MultiplayerEngineError.notLobbyHost
+        }
+        guard manifest.hostClientID == localClientID else {
             throw MultiplayerEngineError.notLobbyHost
         }
 
         role = .host
         self.manifest = manifest
         sync = .synced
-        hostPeerID = localPeerID
 
         lastCommittedSeq = 0
         lastAppliedSeq = 0
@@ -97,7 +103,6 @@ public actor MultiplayerEngine {
         connection = .disconnected(reason: nil)
         peers.removeAll()
         localPeerID = nil
-        hostPeerID = nil
         emitSnapshot()
     }
 
@@ -107,6 +112,9 @@ public actor MultiplayerEngine {
         }
         guard let manifest else {
             throw CommandValidationError("Client is not synced yet.")
+        }
+        if let pause = matchPauseReason(for: manifest) {
+            throw MultiplayerEngineError.matchPaused(pause)
         }
         switch role {
         case .host:
@@ -122,27 +130,49 @@ public actor MultiplayerEngine {
         }
     }
 
+    public func endMatch(message: String? = nil) async throws {
+        guard let localPeerID else { throw MultiplayerTransportError.notConnected }
+        guard let manifest else { throw MultiplayerEngineError.noActiveMatch }
+        guard manifest.hostClientID == localClientID else { throw MultiplayerEngineError.notMatchHost }
+
+        let payload = MatchEndedPayload(endedByClientID: localClientID, message: message)
+        let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: localPeerID, payload: .matchEnded(payload))
+        try await transport.broadcast(envelope)
+        await handleMatchEnded(payload)
+    }
+
     public func updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool) async throws {
-        guard let local = localPeerID else {
+        guard let localPeer = localPeerID else {
             throw MultiplayerTransportError.notConnected
         }
         guard manifest == nil else { return }
 
         // Keep a local copy so UI updates immediately even before host snapshot arrives.
-        lobby[local] = LobbyPlayerInfo(peerID: local, displayName: displayName, preferredColor: preferredColor, isReady: isReady)
+        lobby[localClientID] = LobbyPlayerInfo(
+            clientID: localClientID,
+            displayName: displayName,
+            preferredColor: preferredColor,
+            isReady: isReady,
+            isConnected: true
+        )
         emitSnapshot()
 
-        let payload = LobbyUpdatePayload(displayName: displayName, preferredColor: preferredColor, isReady: isReady)
+        let payload = LobbyUpdatePayload(clientID: localClientID, displayName: displayName, preferredColor: preferredColor, isReady: isReady)
         let envelope = MultiplayerEnvelope(
-            sessionID: currentSessionIDForPreMatch(),
-            sender: local,
+            sessionID: currentSessionID(),
+            sender: localPeer,
             payload: .lobbyUpdate(payload)
         )
 
+        if let hostPeer = lobbyHostPeerID(), hostPeer == localPeerID {
+            await handleLobbyUpdate(payload, from: localPeer, isAuthoritativeHost: true)
+            return
+        }
+
         // Send to lobby host if possible; otherwise broadcast.
-        if let host = lobbyHostPeerID(), host != local {
+        if let hostPeer = lobbyHostPeerID(), hostPeer != localPeerID {
             do {
-                try await transport.send(envelope, to: [host])
+                try await transport.send(envelope, to: [hostPeer])
                 return
             } catch {
                 // fall back to broadcast
@@ -165,7 +195,8 @@ public actor MultiplayerEngine {
         connection = .idle
         sync = .awaitingManifest
         lobby.removeAll()
-        hostPeerID = nil
+        clientIDByPeerID.removeAll()
+        peerIDByClientID.removeAll()
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
@@ -181,13 +212,13 @@ public actor MultiplayerEngine {
         try await transport.connect()
 
         tasks.append(Task { [transport] in
-            for await event in await transport.events {
+            for await event in transport.events {
                 await self.handleTransportEvent(event)
             }
         })
 
         tasks.append(Task { [transport] in
-            for await envelope in await transport.incomingEnvelopes {
+            for await envelope in transport.incomingEnvelopes {
                 await self.handleEnvelope(envelope)
             }
         })
@@ -202,29 +233,59 @@ public actor MultiplayerEngine {
             self.peers = peers
             connection = .connected(localPeer: localPeer, peers: peers)
 
-            if lobby[localPeer] == nil {
-                lobby[localPeer] = LobbyPlayerInfo(peerID: localPeer, displayName: "Player", preferredColor: nil, isReady: false)
+            peerIDByClientID[localClientID] = localPeer
+
+            if lobby[localClientID] == nil {
+                lobby[localClientID] = LobbyPlayerInfo(
+                    clientID: localClientID,
+                    displayName: "Player",
+                    preferredColor: nil,
+                    isReady: false,
+                    isConnected: true
+                )
+            } else {
+                var entry = lobby[localClientID] ?? LobbyPlayerInfo(clientID: localClientID, displayName: "Player")
+                entry.isConnected = true
+                lobby[localClientID] = entry
             }
-            if role == .host {
-                hostPeerID = localPeer
-            }
+
+            await sendHelloBroadcast()
         case let .peerJoined(peerID):
             peers.insert(peerID)
             if let localPeerID, case .connected = connection {
                 connection = .connected(localPeer: localPeerID, peers: peers)
             }
+            await sendHello(to: [peerID])
             await maybeSendSyncToNewPeer(peerID)
             await maybeSendLobbySnapshotToNewPeer(peerID)
             await maybeSendLocalLobbyUpdateToHost()
         case let .peerLeft(peerID):
             peers.remove(peerID)
-            lobby.removeValue(forKey: peerID)
+            if let clientID = clientIDByPeerID.removeValue(forKey: peerID) {
+                peerIDByClientID.removeValue(forKey: clientID)
+                if var entry = lobby[clientID] {
+                    entry.isConnected = false
+                    lobby[clientID] = entry
+                }
+            }
             if let localPeerID, case .connected = connection {
                 connection = .connected(localPeer: localPeerID, peers: peers)
             }
             await maybeSendLocalLobbyUpdateToHost()
+            if manifest == nil, isLocalLobbyHost() {
+                await broadcastLobbySnapshot(hostClientID: localClientID)
+            }
         case let .disconnected(reason):
             connection = .disconnected(reason: reason)
+            localPeerID = nil
+            peers.removeAll()
+            clientIDByPeerID.removeAll()
+            peerIDByClientID.removeAll()
+            for clientID in Array(lobby.keys) {
+                guard var entry = lobby[clientID] else { continue }
+                entry.isConnected = false
+                lobby[clientID] = entry
+            }
         }
         emitSnapshot()
     }
@@ -236,12 +297,14 @@ public actor MultiplayerEngine {
         }
 
         switch envelope.payload {
+        case let .hello(hello):
+            await handleHello(hello, from: envelope.sender)
         case let .manifest(incomingManifest):
             await handleIncomingManifest(incomingManifest)
         case let .lobbyUpdate(update):
             await handleLobbyUpdate(update, from: envelope.sender)
         case let .lobbySnapshot(snapshot):
-            await handleLobbySnapshot(snapshot)
+            await handleLobbySnapshot(snapshot, from: envelope.sender)
         case let .syncResponse(syncResponse):
             await handleSyncResponse(syncResponse, from: envelope.sender)
         case let .commandProposed(proposed):
@@ -252,8 +315,77 @@ public actor MultiplayerEngine {
             eventContinuation?.yield(.rejected(commandID: rejection.commandID, reason: rejection.reason))
         case let .syncRequest(request):
             await handleSyncRequest(request, from: envelope.sender)
-        case .hello, .ping, .pong:
+        case let .matchEnded(payload):
+            await handleMatchEnded(payload)
+        case .ping, .pong:
             break
+        }
+    }
+
+    private func handleHello(_ hello: HelloPayload, from peer: PeerID) async {
+        clientIDByPeerID[peer] = hello.clientID
+
+        if let previousPeer = peerIDByClientID[hello.clientID], previousPeer != peer {
+            clientIDByPeerID.removeValue(forKey: previousPeer)
+        }
+        peerIDByClientID[hello.clientID] = peer
+
+        if var entry = lobby[hello.clientID] {
+            entry.isConnected = true
+            if entry.displayName.isEmpty || entry.displayName == "Player" {
+                entry.displayName = hello.displayName
+            }
+            lobby[hello.clientID] = entry
+        } else {
+            lobby[hello.clientID] = LobbyPlayerInfo(
+                clientID: hello.clientID,
+                displayName: hello.displayName,
+                preferredColor: nil,
+                isReady: false,
+                isConnected: true
+            )
+        }
+
+        // If we are the current lobby host, broadcast the updated lobby snapshot so everyone converges.
+        if manifest == nil, isLocalLobbyHost() {
+            await broadcastLobbySnapshot(hostClientID: localClientID)
+        }
+
+        // If the lobby host changed (or joined late), re-send the local lobby update to the host.
+        await maybeSendLocalLobbyUpdateToHost()
+        emitSnapshot()
+    }
+
+    private func handleMatchEnded(_ payload: MatchEndedPayload) async {
+        eventContinuation?.yield(.matchEnded(payload))
+        await resetMatchState()
+        emitSnapshot()
+    }
+
+    private func sendHelloBroadcast() async {
+        guard let localPeerID else { return }
+        let displayName = lobby[localClientID]?.displayName ?? "Player"
+        let payload = HelloPayload(clientID: localClientID, displayName: displayName)
+        let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeerID, payload: .hello(payload))
+
+        do {
+            try await transport.broadcast(envelope)
+        } catch {
+            // Best-effort.
+        }
+    }
+
+    private func sendHello(to peers: Set<PeerID>) async {
+        guard let localPeerID else { return }
+        guard !peers.isEmpty else { return }
+        let displayName = lobby[localClientID]?.displayName ?? "Player"
+        let payload = HelloPayload(clientID: localClientID, displayName: displayName)
+        let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeerID, payload: .hello(payload))
+
+        if transport.capabilities.supportsTargetedSend {
+            try? await transport.send(envelope, to: peers)
+        } else {
+            try? await transport.broadcast(envelope)
         }
     }
 
@@ -262,44 +394,74 @@ public actor MultiplayerEngine {
         guard role == .client else { return }
         manifest = incoming
         sync = .synced
+        await sendHelloBroadcast()
         emitSnapshot()
     }
 
-    private func handleLobbyUpdate(_ update: LobbyUpdatePayload, from peer: PeerID) async {
+    private func handleLobbyUpdate(_ update: LobbyUpdatePayload, from peer: PeerID, isAuthoritativeHost: Bool = false) async {
         guard manifest == nil else { return }
-        guard let local = localPeerID else { return }
-        guard let host = lobbyHostPeerID() else { return }
+        guard localPeerID != nil else { return }
+        guard let hostPeer = lobbyHostPeerID() else { return }
 
         // Only the lobby host applies updates and broadcasts a snapshot.
-        guard local == host else { return }
+        if !isAuthoritativeHost {
+            guard hostPeer == localPeerID else { return }
+        }
+        let hostClientID = localClientID
 
-        var entry = lobby[peer] ?? LobbyPlayerInfo(peerID: peer, displayName: update.displayName)
+        if let mapped = clientIDByPeerID[peer] {
+            if mapped != update.clientID {
+                // Ignore if peer attempts to update a different client ID.
+                return
+            }
+        } else {
+            // If we haven't seen a hello yet, treat this update as a weak identity signal so the lobby
+            // doesn't lose updates due to message ordering when a peer joins late.
+            if peerIDByClientID[update.clientID] == nil {
+                clientIDByPeerID[peer] = update.clientID
+                peerIDByClientID[update.clientID] = peer
+            }
+        }
+
+        var entry = lobby[update.clientID] ?? LobbyPlayerInfo(clientID: update.clientID, displayName: update.displayName)
         entry.displayName = update.displayName
         entry.isReady = update.isReady
+        entry.isConnected = true
 
         if let requested = update.preferredColor {
-            let isTakenByOther = lobby.values.contains(where: { $0.peerID != peer && $0.preferredColor == requested })
+            let isTakenByOther = lobby.values.contains(where: { $0.clientID != update.clientID && $0.isConnected && $0.preferredColor == requested })
             entry.preferredColor = isTakenByOther ? nil : requested
         } else {
             entry.preferredColor = nil
         }
 
-        lobby[peer] = entry
-        await broadcastLobbySnapshot(hostPeerID: host)
+        lobby[update.clientID] = entry
+        await broadcastLobbySnapshot(hostClientID: hostClientID)
     }
 
-    private func handleLobbySnapshot(_ snapshot: LobbySnapshotPayload) async {
+    private func handleLobbySnapshot(_ snapshot: LobbySnapshotPayload, from sender: PeerID) async {
         guard manifest == nil else { return }
-        lobby = Dictionary(uniqueKeysWithValues: snapshot.players.map { ($0.peerID, $0) })
+        if let hostPeer = lobbyHostPeerID(), hostPeer != sender {
+            // Ignore non-host lobby snapshots to avoid split-brain overwrites.
+            return
+        }
+
+        let previousLocal = lobby[localClientID]
+        lobby = Dictionary(uniqueKeysWithValues: snapshot.players.map { ($0.clientID, $0) })
+
+        // Ensure we never drop the local row due to timing (e.g. remote host snapshot arriving before our hello/update).
+        if lobby[localClientID] == nil, let previousLocal {
+            lobby[localClientID] = previousLocal
+        }
         emitSnapshot()
     }
 
     private func handleSyncResponse(_ response: SyncResponsePayload, from sender: PeerID) async {
         // Client: accept manifest + log.
         guard role == .client else { return }
-        hostPeerID = sender
         manifest = response.manifest
         sync = .synced
+        await sendHelloBroadcast()
 
         for cmd in response.committed {
             committedBySeq[cmd.seq] = cmd
@@ -313,6 +475,11 @@ public actor MultiplayerEngine {
         guard role == .host else { return }
         guard let manifest else { return }
 
+        if let pause = matchPauseReason(for: manifest) {
+            await reject(proposed.commandID, to: proposer, in: manifest, reason: pauseReasonMessage(pause))
+            return
+        }
+
         do {
             try await validator.validate(proposed.command, from: proposer)
             try await commit(command: proposed.command, commandID: proposed.commandID, proposer: proposer, manifest: manifest)
@@ -323,19 +490,11 @@ public actor MultiplayerEngine {
             } else {
                 reason = String(describing: error)
             }
-            let payload = RejectCommandPayload(commandID: proposed.commandID, reason: reason)
-            if let local = localPeerID {
-                let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: local, payload: .rejectCommand(payload))
-                try? await transport.send(envelope, to: [proposer])
-            }
-            eventContinuation?.yield(.rejected(commandID: proposed.commandID, reason: reason))
+            await reject(proposed.commandID, to: proposer, in: manifest, reason: reason)
         }
     }
 
     private func handleCommandCommitted(_ committed: CommandCommittedPayload, from sender: PeerID) async {
-        if role == .client, hostPeerID == nil {
-            hostPeerID = sender
-        }
         let cmd = CommittedCommand(seq: committed.seq, commandID: committed.commandID, command: committed.command)
         committedBySeq[cmd.seq] = cmd
         lastCommittedSeq = max(lastCommittedSeq, cmd.seq)
@@ -386,20 +545,21 @@ public actor MultiplayerEngine {
 
     private func maybeSendLobbySnapshotToNewPeer(_ peer: PeerID) async {
         guard manifest == nil else { return }
-        guard let local = localPeerID else { return }
-        guard let host = lobbyHostPeerID(), host == local else { return }
+        guard localPeerID != nil else { return }
+        guard isLocalLobbyHost() else { return }
+        let host = localClientID
 
         do {
-            try await transport.send(lobbySnapshotEnvelope(hostPeerID: host), to: [peer])
+            try await transport.send(lobbySnapshotEnvelope(hostClientID: host), to: [peer])
         } catch {
             // Best-effort.
         }
     }
 
-    private func broadcastLobbySnapshot(hostPeerID: PeerID) async {
+    private func broadcastLobbySnapshot(hostClientID: ClientID) async {
         guard manifest == nil else { return }
         do {
-            try await transport.broadcast(lobbySnapshotEnvelope(hostPeerID: hostPeerID))
+            try await transport.broadcast(lobbySnapshotEnvelope(hostClientID: hostClientID))
         } catch {
             // Ignore.
         }
@@ -408,39 +568,52 @@ public actor MultiplayerEngine {
 
     private func maybeSendLocalLobbyUpdateToHost() async {
         guard manifest == nil else { return }
-        guard let local = localPeerID else { return }
-        guard let host = lobbyHostPeerID(), host != local else { return }
-        guard let entry = lobby[local] else { return }
+        guard let localPeer = localPeerID else { return }
+        guard let hostPeer = lobbyHostPeerID(), hostPeer != localPeer else { return }
+        guard let entry = lobby[localClientID] else { return }
 
-        let payload = LobbyUpdatePayload(displayName: entry.displayName, preferredColor: entry.preferredColor, isReady: entry.isReady)
-        let envelope = MultiplayerEnvelope(sessionID: currentSessionIDForPreMatch(), sender: local, payload: .lobbyUpdate(payload))
+        let payload = LobbyUpdatePayload(
+            clientID: localClientID,
+            displayName: entry.displayName,
+            preferredColor: entry.preferredColor,
+            isReady: entry.isReady
+        )
+        let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeer, payload: .lobbyUpdate(payload))
 
         do {
-            try await transport.send(envelope, to: [host])
+            try await transport.send(envelope, to: [hostPeer])
+            return
         } catch {
-            // Best-effort; fallback to broadcast for transports without targeted send.
-            try? await transport.broadcast(envelope)
+            // fall back to broadcast
         }
+
+        // Best-effort; broadcast for transports without targeted send or if host peer is unknown.
+        try? await transport.broadcast(envelope)
     }
 
-    private func lobbySnapshotEnvelope(hostPeerID: PeerID) -> MultiplayerEnvelope {
-        let players = lobby.values.sorted(by: { $0.peerID.rawValue < $1.peerID.rawValue })
-        let payload = LobbySnapshotPayload(hostPeerID: hostPeerID, players: players)
-        let sender = localPeerID ?? hostPeerID
+    private func lobbySnapshotEnvelope(hostClientID: ClientID) -> MultiplayerEnvelope {
+        let players = lobby.values.sorted(by: { $0.clientID.rawValue < $1.clientID.rawValue })
+        let payload = LobbySnapshotPayload(hostClientID: hostClientID, players: players)
+        let sender = localPeerID ?? peerIDByClientID[hostClientID] ?? "unknown"
         return MultiplayerEnvelope(
-            sessionID: currentSessionIDForPreMatch(),
+            sessionID: currentSessionID(),
             sender: sender,
             payload: .lobbySnapshot(payload)
         )
     }
 
     private func lobbyHostPeerID() -> PeerID? {
-        guard let local = localPeerID else { return nil }
-        return ([local] + peers.sorted(by: { $0.rawValue < $1.rawValue }))
-            .min(by: { $0.rawValue < $1.rawValue })
+        guard let localPeerID else { return nil }
+        let allPeers = peers.union([localPeerID])
+        return allPeers.min(by: { $0.rawValue < $1.rawValue })
     }
 
-    private func currentSessionIDForPreMatch() -> UUID {
+    private func isLocalLobbyHost() -> Bool {
+        guard let localPeerID else { return false }
+        return lobbyHostPeerID() == localPeerID
+    }
+
+    private func currentSessionID() -> UUID {
         manifest?.sessionID ?? UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     }
 
@@ -462,6 +635,9 @@ public actor MultiplayerEngine {
         guard let local = localPeerID else {
             throw MultiplayerTransportError.notConnected
         }
+        if let pause = matchPauseReason(for: manifest) {
+            throw MultiplayerEngineError.matchPaused(pause)
+        }
         let seq = lastCommittedSeq + 1
         let committed = CommittedCommand(seq: seq, commandID: commandID, command: command)
         committedBySeq[seq] = committed
@@ -472,6 +648,47 @@ public actor MultiplayerEngine {
 
         try await transport.broadcast(envelope)
         await applyCommittedInOrder()
+    }
+
+    private func reject(_ commandID: UUID, to peer: PeerID, in manifest: SessionManifest, reason: String) async {
+        let payload = RejectCommandPayload(commandID: commandID, reason: reason)
+        if let local = localPeerID {
+            let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: local, payload: .rejectCommand(payload))
+            try? await transport.send(envelope, to: [peer])
+        }
+        eventContinuation?.yield(.rejected(commandID: commandID, reason: reason))
+    }
+
+    private func pauseReasonMessage(_ reason: MultiplayerPauseReason) -> String {
+        switch reason {
+        case .hostDisconnected:
+            return "Match paused: host disconnected."
+        case let .playerDisconnected(color):
+            return "Match paused: waiting for \(color.rawValue.capitalized) to reconnect."
+        }
+    }
+
+    private func matchPauseReason(for manifest: SessionManifest) -> MultiplayerPauseReason? {
+        let connectedClientIDs = Set(peerIDByClientID.keys)
+        if !connectedClientIDs.contains(manifest.hostClientID) {
+            return .hostDisconnected
+        }
+
+        for player in manifest.players {
+            if !connectedClientIDs.contains(player.clientID) {
+                return .playerDisconnected(player.playerColor)
+            }
+        }
+        return nil
+    }
+
+    private func resetMatchState() async {
+        role = .client
+        manifest = nil
+        sync = .awaitingManifest
+        lastCommittedSeq = 0
+        lastAppliedSeq = 0
+        committedBySeq.removeAll()
     }
 
     private func applyCommittedInOrder() async {
@@ -488,27 +705,39 @@ public actor MultiplayerEngine {
     }
 
     private func buildSnapshot() -> MultiplayerSnapshot {
-        let hostPeer: PeerID? = {
-            if manifest == nil { return lobbyHostPeerID() }
-            return hostPeerID
+        let hostClient: ClientID? = {
+            if let manifest { return manifest.hostClientID }
+            guard let hostPeer = lobbyHostPeerID() else { return nil }
+            if hostPeer == localPeerID { return localClientID }
+            return clientIDByPeerID[hostPeer]
+        }()
+
+        let matchState: MultiplayerMatchState = {
+            guard let manifest else { return .lobby }
+            if let pause = matchPauseReason(for: manifest) {
+                return .paused(reason: pause)
+            }
+            return .inMatchRunning
         }()
 
         let lobbySnapshot: MultiplayerLobbySnapshot? = {
             guard manifest == nil else { return nil }
-            guard let host = lobbyHostPeerID() else { return nil }
-            let players = lobby.values.sorted(by: { $0.peerID.rawValue < $1.peerID.rawValue })
-            return MultiplayerLobbySnapshot(hostPeerID: host, players: players)
+            guard let host = hostClient else { return nil }
+            let players = lobby.values.sorted(by: { $0.clientID.rawValue < $1.clientID.rawValue })
+            return MultiplayerLobbySnapshot(hostClientID: host, players: players)
         }()
 
         return MultiplayerSnapshot(
             role: role,
             connection: connection,
             sync: sync,
+            matchState: matchState,
             manifest: manifest,
             lobby: lobbySnapshot,
             peers: peers,
             localPeerID: localPeerID,
-            hostPeerID: hostPeer,
+            localClientID: localClientID,
+            hostClientID: hostClient,
             lastCommittedSeq: lastCommittedSeq,
             lastAppliedSeq: lastAppliedSeq
         )
