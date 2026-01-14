@@ -25,7 +25,8 @@ public actor SharePlayTransport: MultiplayerTransport {
     private var participantByPeerID: [PeerID: Participant] = [:]
     private var localPeerID: PeerID?
 
-    private var tasks: [Task<Void, Never>] = []
+    private var sessionListenerTask: Task<Void, Never>?
+    private var sessionTasks: [Task<Void, Never>] = []
 
     public init() {
         let (events, eventContinuation) = AsyncStream<MultiplayerTransportEvent>.makeStream()
@@ -40,34 +41,25 @@ public actor SharePlayTransport: MultiplayerTransport {
     deinit {
         eventContinuation.finish()
         incomingContinuation.finish()
-        tasks.forEach { $0.cancel() }
+        sessionListenerTask?.cancel()
+        sessionTasks.forEach { $0.cancel() }
     }
 
     public func connect() async throws {
-        guard tasks.isEmpty else { return }
+        guard sessionListenerTask == nil else { return }
         eventContinuation.yield(.connecting)
 
-        tasks.append(Task {
+        sessionListenerTask = Task {
             for await session in TundraClansSharePlayActivity.sessions() {
                 await self.configure(session: session)
             }
-        })
+        }
     }
 
     public func disconnect() async {
-        tasks.forEach { $0.cancel() }
-        tasks.removeAll()
-
-        messenger = nil
-        participantByPeerID.removeAll()
-        localPeerID = nil
-
-        if let session {
-            session.leave()
-        }
-        session = nil
-
-        eventContinuation.yield(.disconnected(reason: nil))
+        sessionListenerTask?.cancel()
+        sessionListenerTask = nil
+        await endCurrentSession(emitDisconnected: true)
     }
 
     public func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws {
@@ -92,9 +84,8 @@ public actor SharePlayTransport: MultiplayerTransport {
     // MARK: - Session handling
 
     private func configure(session: GroupSession<TundraClansSharePlayActivity>) async {
-        if self.session != nil {
-            await disconnect()
-        }
+        let hadSession = self.session != nil || messenger != nil || localPeerID != nil
+        await endCurrentSession(emitDisconnected: hadSession)
 
         self.session = session
         session.join()
@@ -105,25 +96,43 @@ public actor SharePlayTransport: MultiplayerTransport {
         await rebuildParticipants(from: session.activeParticipants, local: session.localParticipant)
         emitConnected(peers: session.activeParticipants, local: session.localParticipant)
 
-        tasks.append(Task {
+        sessionTasks.append(Task {
             for await (message, _) in messenger.messages(of: MultiplayerEnvelope.self) {
                 await self.handleIncoming(message)
             }
         })
 
-        tasks.append(Task {
+        sessionTasks.append(Task {
             for await active in session.$activeParticipants.values {
                 await self.handleParticipantsUpdate(active)
             }
         })
 
-        tasks.append(Task {
+        sessionTasks.append(Task {
             for await state in session.$state.values {
                 if case .invalidated = state {
-                    await self.disconnect()
+                    await self.endCurrentSession(emitDisconnected: true)
                 }
             }
         })
+    }
+
+    private func endCurrentSession(emitDisconnected: Bool) async {
+        sessionTasks.forEach { $0.cancel() }
+        sessionTasks.removeAll()
+
+        messenger = nil
+        participantByPeerID.removeAll()
+        localPeerID = nil
+
+        if let session {
+            session.leave()
+        }
+        session = nil
+
+        if emitDisconnected {
+            eventContinuation.yield(.disconnected(reason: nil))
+        }
     }
 
     private func handleIncoming(_ envelope: MultiplayerEnvelope) async {

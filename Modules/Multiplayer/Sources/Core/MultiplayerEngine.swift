@@ -10,6 +10,12 @@ public enum MultiplayerEngineEvent: Sendable, Equatable {
 }
 
 public actor MultiplayerEngine {
+    private enum HeartbeatConfig {
+        static let intervalSeconds: TimeInterval = 1.5
+        static let timeoutSeconds: TimeInterval = 5.0
+        static let initialGraceSeconds: TimeInterval = 3.0
+    }
+
     private let localClientID: ClientID
     private let transport: any MultiplayerTransport
     private let validator: any CommandValidating
@@ -17,6 +23,7 @@ public actor MultiplayerEngine {
     private var role: MultiplayerRole = .client
     private var manifest: SessionManifest?
     private var lobby: [ClientID: LobbyPlayerInfo] = [:]
+    private var pendingLobbyUpdates: [(LobbyUpdatePayload, PeerID)] = []
 
     private var clientIDByPeerID: [PeerID: ClientID] = [:]
     private var peerIDByClientID: [ClientID: PeerID] = [:]
@@ -30,6 +37,17 @@ public actor MultiplayerEngine {
     private var lastAppliedSeq: Int = 0
 
     private var committedBySeq: [Int: CommittedCommand] = [:]
+
+    private var connectionEstablishedAt: Date?
+
+    private var heartbeatTask: Task<Void, Never>?
+    private var firstSeenAtByClientID: [ClientID: Date] = [:]
+    private var lastPongAtByClientID: [ClientID: Date] = [:]
+    private var lastKnownAppliedSeqByClientID: [ClientID: Int] = [:]
+    private var hostReportedPauseClientID: ClientID?
+    private var lastHostHeartbeatAt: Date?
+    private var lastHostReportedAppliedSeq: Int?
+    private var lastSyncRequestFromSeq: Int?
 
     private var eventContinuation: AsyncStream<MultiplayerEngineEvent>.Continuation?
     public private(set) lazy var events: AsyncStream<MultiplayerEngineEvent> = {
@@ -99,10 +117,13 @@ public actor MultiplayerEngine {
     public func stop() async {
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
         await transport.disconnect()
         connection = .disconnected(reason: nil)
         peers.removeAll()
         localPeerID = nil
+        connectionEstablishedAt = nil
         emitSnapshot()
     }
 
@@ -195,11 +216,23 @@ public actor MultiplayerEngine {
         connection = .idle
         sync = .awaitingManifest
         lobby.removeAll()
+        pendingLobbyUpdates.removeAll()
         clientIDByPeerID.removeAll()
         peerIDByClientID.removeAll()
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
+
+        connectionEstablishedAt = nil
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
+        lastPongAtByClientID.removeAll()
+        firstSeenAtByClientID.removeAll()
+        lastKnownAppliedSeqByClientID.removeAll()
+        hostReportedPauseClientID = nil
+        lastHostHeartbeatAt = nil
+        lastHostReportedAppliedSeq = nil
+        lastSyncRequestFromSeq = nil
     }
 
     private func startTransport() async throws {
@@ -208,8 +241,6 @@ public actor MultiplayerEngine {
 
         connection = .connecting
         emitSnapshot()
-
-        try await transport.connect()
 
         tasks.append(Task { [transport] in
             for await event in transport.events {
@@ -222,6 +253,8 @@ public actor MultiplayerEngine {
                 await self.handleEnvelope(envelope)
             }
         })
+
+        try await transport.connect()
     }
 
     private func handleTransportEvent(_ event: MultiplayerTransportEvent) async {
@@ -232,8 +265,12 @@ public actor MultiplayerEngine {
             localPeerID = localPeer
             self.peers = peers
             connection = .connected(localPeer: localPeer, peers: peers)
+            connectionEstablishedAt = Date()
 
             peerIDByClientID[localClientID] = localPeer
+            lastPongAtByClientID[localClientID] = Date()
+            firstSeenAtByClientID[localClientID] = Date()
+            lastKnownAppliedSeqByClientID[localClientID] = lastAppliedSeq
 
             if lobby[localClientID] == nil {
                 lobby[localClientID] = LobbyPlayerInfo(
@@ -250,6 +287,23 @@ public actor MultiplayerEngine {
             }
 
             await sendHelloBroadcast()
+
+            // SharePlay may connect with peers already present; send initial sync/lobby snapshot to them.
+            for peerID in peers {
+                await sendHello(to: [peerID])
+                await maybeSendSyncToNewPeer(peerID)
+                await maybeSendLobbySnapshotToNewPeer(peerID)
+            }
+
+            if !pendingLobbyUpdates.isEmpty {
+                let buffered = pendingLobbyUpdates
+                pendingLobbyUpdates.removeAll()
+                for (update, sender) in buffered {
+                    await handleLobbyUpdate(update, from: sender)
+                }
+            }
+
+            startHeartbeatLoopIfNeeded()
         case let .peerJoined(peerID):
             peers.insert(peerID)
             if let localPeerID, case .connected = connection {
@@ -281,6 +335,16 @@ public actor MultiplayerEngine {
             peers.removeAll()
             clientIDByPeerID.removeAll()
             peerIDByClientID.removeAll()
+            connectionEstablishedAt = nil
+            heartbeatTask?.cancel()
+            heartbeatTask = nil
+            lastPongAtByClientID.removeAll()
+            firstSeenAtByClientID.removeAll()
+            lastKnownAppliedSeqByClientID.removeAll()
+            hostReportedPauseClientID = nil
+            lastHostHeartbeatAt = nil
+            lastHostReportedAppliedSeq = nil
+            lastSyncRequestFromSeq = nil
             for clientID in Array(lobby.keys) {
                 guard var entry = lobby[clientID] else { continue }
                 entry.isConnected = false
@@ -317,12 +381,15 @@ public actor MultiplayerEngine {
             await handleSyncRequest(request, from: envelope.sender)
         case let .matchEnded(payload):
             await handleMatchEnded(payload)
-        case .ping, .pong:
-            break
+        case let .ping(ping):
+            await handlePing(ping, from: envelope.sender)
+        case let .pong(pong):
+            await handlePong(pong, from: envelope.sender)
         }
     }
 
     private func handleHello(_ hello: HelloPayload, from peer: PeerID) async {
+        firstSeenAtByClientID[hello.clientID] = firstSeenAtByClientID[hello.clientID] ?? Date()
         clientIDByPeerID[peer] = hello.clientID
 
         if let previousPeer = peerIDByClientID[hello.clientID], previousPeer != peer {
@@ -400,7 +467,10 @@ public actor MultiplayerEngine {
 
     private func handleLobbyUpdate(_ update: LobbyUpdatePayload, from peer: PeerID, isAuthoritativeHost: Bool = false) async {
         guard manifest == nil else { return }
-        guard localPeerID != nil else { return }
+        guard localPeerID != nil else {
+            pendingLobbyUpdates.append((update, peer))
+            return
+        }
         guard let hostPeer = lobbyHostPeerID() else { return }
 
         // Only the lobby host applies updates and broadcasts a snapshot.
@@ -422,6 +492,8 @@ public actor MultiplayerEngine {
                 peerIDByClientID[update.clientID] = peer
             }
         }
+
+        firstSeenAtByClientID[update.clientID] = firstSeenAtByClientID[update.clientID] ?? Date()
 
         var entry = lobby[update.clientID] ?? LobbyPlayerInfo(clientID: update.clientID, displayName: update.displayName)
         entry.displayName = update.displayName
@@ -449,9 +521,22 @@ public actor MultiplayerEngine {
         let previousLocal = lobby[localClientID]
         lobby = Dictionary(uniqueKeysWithValues: snapshot.players.map { ($0.clientID, $0) })
 
-        // Ensure we never drop the local row due to timing (e.g. remote host snapshot arriving before our hello/update).
-        if lobby[localClientID] == nil, let previousLocal {
-            lobby[localClientID] = previousLocal
+        // Ensure we never regress local lobby choices due to timing (e.g. host snapshot arriving before our lobby update).
+        if let previousLocal {
+            if var localEntry = lobby[localClientID] {
+                if localEntry.displayName.isEmpty || localEntry.displayName == "Player" {
+                    localEntry.displayName = previousLocal.displayName
+                }
+                if localEntry.preferredColor == nil, let preferred = previousLocal.preferredColor {
+                    localEntry.preferredColor = preferred
+                }
+                if !localEntry.isReady, previousLocal.isReady {
+                    localEntry.isReady = true
+                }
+                lobby[localClientID] = localEntry
+            } else {
+                lobby[localClientID] = previousLocal
+            }
         }
         emitSnapshot()
     }
@@ -462,6 +547,7 @@ public actor MultiplayerEngine {
         manifest = response.manifest
         sync = .synced
         await sendHelloBroadcast()
+        lastSyncRequestFromSeq = nil
 
         for cmd in response.committed {
             committedBySeq[cmd.seq] = cmd
@@ -498,6 +584,12 @@ public actor MultiplayerEngine {
         let cmd = CommittedCommand(seq: committed.seq, commandID: committed.commandID, command: committed.command)
         committedBySeq[cmd.seq] = cmd
         lastCommittedSeq = max(lastCommittedSeq, cmd.seq)
+
+        // If we detect a gap, request a sync from the host.
+        if role == .client, cmd.seq > lastAppliedSeq + 1 {
+            await requestSync(fromSeq: lastAppliedSeq + 1)
+        }
+
         await applyCommittedInOrder()
         emitSnapshot()
     }
@@ -668,20 +760,6 @@ public actor MultiplayerEngine {
         }
     }
 
-    private func matchPauseReason(for manifest: SessionManifest) -> MultiplayerPauseReason? {
-        let connectedClientIDs = Set(peerIDByClientID.keys)
-        if !connectedClientIDs.contains(manifest.hostClientID) {
-            return .hostDisconnected
-        }
-
-        for player in manifest.players {
-            if !connectedClientIDs.contains(player.clientID) {
-                return .playerDisconnected(player.playerColor)
-            }
-        }
-        return nil
-    }
-
     private func resetMatchState() async {
         role = .client
         manifest = nil
@@ -696,8 +774,128 @@ public actor MultiplayerEngine {
             let expected = lastAppliedSeq + 1
             guard let next = committedBySeq[expected] else { return }
             lastAppliedSeq = next.seq
+            lastKnownAppliedSeqByClientID[localClientID] = lastAppliedSeq
             eventContinuation?.yield(.readyToApply(next))
         }
+    }
+
+    private func startHeartbeatLoopIfNeeded() {
+        heartbeatTask?.cancel()
+        heartbeatTask = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(HeartbeatConfig.intervalSeconds * 1_000_000_000))
+                await self.sendHeartbeatTick()
+            }
+        }
+    }
+
+    private func sendHeartbeatTick() async {
+        guard let localPeerID else { return }
+
+        // Only the current lobby host / match host sends heartbeats.
+        let shouldSend: Bool = {
+            if let manifest {
+                return manifest.hostClientID == localClientID
+            }
+            return isLocalLobbyHost()
+        }()
+        guard shouldSend else { return }
+
+        let pausedClientID = pauseClientIDForHeartbeat()
+        let payload = PingPayload(
+            clientID: localClientID,
+            lastAppliedSeq: lastAppliedSeq,
+            pausedClientID: pausedClientID
+        )
+        let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeerID, payload: .ping(payload))
+        try? await transport.broadcast(envelope)
+    }
+
+    private func pauseClientIDForHeartbeat(now: Date = Date()) -> ClientID? {
+        guard let manifest else { return nil }
+        guard manifest.hostClientID == localClientID else { return nil }
+
+        // If any seated client hasn't responded recently, pause the match.
+        for player in manifest.players where player.clientID != localClientID {
+            let firstSeenAt = firstSeenAtByClientID[player.clientID] ?? manifest.createdAt
+            if now.timeIntervalSince(firstSeenAt) < HeartbeatConfig.timeoutSeconds {
+                continue
+            }
+
+            guard let lastPong = lastPongAtByClientID[player.clientID] else { return player.clientID }
+            if now.timeIntervalSince(lastPong) > HeartbeatConfig.timeoutSeconds { return player.clientID }
+        }
+        return nil
+    }
+
+    private func handlePing(_ ping: PingPayload, from peer: PeerID) async {
+        guard peer != localPeerID else { return }
+
+        firstSeenAtByClientID[ping.clientID] = firstSeenAtByClientID[ping.clientID] ?? Date()
+        clientIDByPeerID[peer] = ping.clientID
+        peerIDByClientID[ping.clientID] = peer
+        lastKnownAppliedSeqByClientID[ping.clientID] = ping.lastAppliedSeq
+
+        if let manifest, peer == peerIDByClientID[manifest.hostClientID] || peer == lobbyHostPeerID() {
+            lastHostHeartbeatAt = Date()
+            lastHostReportedAppliedSeq = ping.lastAppliedSeq
+            hostReportedPauseClientID = ping.pausedClientID
+
+            // If we are behind the host, request a sync.
+            if role == .client, ping.lastAppliedSeq > lastAppliedSeq {
+                await requestSync(fromSeq: lastAppliedSeq + 1)
+            }
+        }
+
+        await sendPong(nonce: ping.nonce, to: peer)
+        emitSnapshot()
+    }
+
+    private func handlePong(_ pong: PongPayload, from peer: PeerID) async {
+        guard peer != localPeerID else { return }
+
+        firstSeenAtByClientID[pong.clientID] = firstSeenAtByClientID[pong.clientID] ?? Date()
+        clientIDByPeerID[peer] = pong.clientID
+        peerIDByClientID[pong.clientID] = peer
+        lastPongAtByClientID[pong.clientID] = Date()
+        lastKnownAppliedSeqByClientID[pong.clientID] = pong.lastAppliedSeq
+        emitSnapshot()
+    }
+
+    private func sendPong(nonce: UUID, to peer: PeerID) async {
+        guard let localPeerID else { return }
+
+        let payload = PongPayload(nonce: nonce, clientID: localClientID, lastAppliedSeq: lastAppliedSeq)
+        let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeerID, payload: .pong(payload))
+
+        if transport.capabilities.supportsTargetedSend {
+            try? await transport.send(envelope, to: [peer])
+        } else {
+            try? await transport.broadcast(envelope)
+        }
+    }
+
+    private func requestSync(fromSeq: Int) async {
+        guard role == .client else { return }
+        guard let manifest else { return }
+        guard let localPeerID else { return }
+        guard fromSeq >= 1 else { return }
+
+        if lastSyncRequestFromSeq == fromSeq { return }
+        lastSyncRequestFromSeq = fromSeq
+
+        let payload = SyncRequestPayload(fromSeq: fromSeq)
+        let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: localPeerID, payload: .syncRequest(payload))
+
+        if let hostPeer = peerIDByClientID[manifest.hostClientID] {
+            do {
+                try await transport.send(envelope, to: [hostPeer])
+                return
+            } catch {
+                // fall back to broadcast
+            }
+        }
+        try? await transport.broadcast(envelope)
     }
 
     private func emitSnapshot() {
@@ -714,9 +912,18 @@ public actor MultiplayerEngine {
 
         let matchState: MultiplayerMatchState = {
             guard let manifest else { return .lobby }
+
             if let pause = matchPauseReason(for: manifest) {
                 return .paused(reason: pause)
             }
+
+            // Clients also self-pause if the host heartbeat goes stale.
+            if manifest.hostClientID != localClientID {
+                if isHostHeartbeatStale(for: manifest) {
+                    return .paused(reason: .hostDisconnected)
+                }
+            }
+
             return .inMatchRunning
         }()
 
@@ -741,5 +948,50 @@ public actor MultiplayerEngine {
             lastCommittedSeq: lastCommittedSeq,
             lastAppliedSeq: lastAppliedSeq
         )
+    }
+
+    private func isHostHeartbeatStale(for manifest: SessionManifest, now: Date = Date()) -> Bool {
+        if manifest.hostClientID == localClientID { return false }
+
+        // Avoid immediate pause right after reconnect before the first heartbeat arrives.
+        if let connectedAt = connectionEstablishedAt, now.timeIntervalSince(connectedAt) < HeartbeatConfig.initialGraceSeconds {
+            return false
+        }
+
+        guard let lastHostHeartbeatAt else { return true }
+        return now.timeIntervalSince(lastHostHeartbeatAt) > HeartbeatConfig.timeoutSeconds
+    }
+
+    private func matchPauseReason(for manifest: SessionManifest, now: Date = Date()) -> MultiplayerPauseReason? {
+        let connectedClientIDs = Set(peerIDByClientID.keys)
+        if !connectedClientIDs.contains(manifest.hostClientID) {
+            return .hostDisconnected
+        }
+
+        for player in manifest.players {
+            if !connectedClientIDs.contains(player.clientID) {
+                return .playerDisconnected(player.playerColor)
+            }
+        }
+
+        // Host pauses when a seated player becomes unresponsive.
+        if manifest.hostClientID == localClientID, let pausedClientID = pauseClientIDForHeartbeat(now: now) {
+            if pausedClientID == manifest.hostClientID { return .hostDisconnected }
+            if let color = manifest.players.first(where: { $0.clientID == pausedClientID })?.playerColor {
+                return .playerDisconnected(color)
+            }
+            return .hostDisconnected
+        }
+
+        // Clients respect host-reported pause reason.
+        if manifest.hostClientID != localClientID, let pausedClientID = hostReportedPauseClientID {
+            if pausedClientID == manifest.hostClientID { return .hostDisconnected }
+            if let color = manifest.players.first(where: { $0.clientID == pausedClientID })?.playerColor {
+                return .playerDisconnected(color)
+            }
+            return .hostDisconnected
+        }
+
+        return nil
     }
 }

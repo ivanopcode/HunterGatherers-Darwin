@@ -16,6 +16,10 @@ struct MultiplayerEngineTests {
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
 
         try await host.startHosting(manifest: manifest)
         try await client.startClient()
@@ -37,6 +41,10 @@ struct MultiplayerEngineTests {
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
 
         try await host.startHosting(manifest: manifest)
         try await client.startClient()
@@ -66,6 +74,10 @@ struct MultiplayerEngineTests {
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
 
         try await host.startClient()
         try await client.startClient()
@@ -103,6 +115,10 @@ struct MultiplayerEngineTests {
 
         let notHost = MultiplayerEngine(transport: notHostTransport, localClientID: "bClient")
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        defer {
+            Task { await notHost.stop() }
+            Task { await host.stop() }
+        }
 
         try await host.startClient()
         try await notHost.startClient()
@@ -134,6 +150,10 @@ struct MultiplayerEngineTests {
 
         let first = MultiplayerEngine(transport: firstTransport, localClientID: "bClient")
         let lateHost = MultiplayerEngine(transport: lateHostTransport, localClientID: "aClient")
+        defer {
+            Task { await first.stop() }
+            Task { await lateHost.stop() }
+        }
 
         try await first.startClient()
 
@@ -165,6 +185,10 @@ struct MultiplayerEngineTests {
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
 
         try await host.startClient()
         try await client.startClient()
@@ -211,6 +235,9 @@ struct MultiplayerEngineTests {
 
         let clientTransport2 = InMemoryTransport(peerID: "bPeer2", hub: hub)
         let client2 = MultiplayerEngine(transport: clientTransport2, localClientID: "bClient")
+        defer {
+            Task { await client2.stop() }
+        }
 
         try await client2.startClient()
 
@@ -237,6 +264,10 @@ struct MultiplayerEngineTests {
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
 
         try await host.startClient()
         try await client.startClient()

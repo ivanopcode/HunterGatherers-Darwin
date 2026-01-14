@@ -84,12 +84,33 @@ public struct SyncResponsePayload: Codable, Sendable, Equatable {
 
 public struct PingPayload: Codable, Sendable, Equatable {
     public let nonce: UUID
-    public init(nonce: UUID = UUID()) { self.nonce = nonce }
+    public let clientID: ClientID
+    public let lastAppliedSeq: Int
+    public let pausedClientID: ClientID?
+
+    public init(
+        nonce: UUID = UUID(),
+        clientID: ClientID,
+        lastAppliedSeq: Int,
+        pausedClientID: ClientID? = nil
+    ) {
+        self.nonce = nonce
+        self.clientID = clientID
+        self.lastAppliedSeq = lastAppliedSeq
+        self.pausedClientID = pausedClientID
+    }
 }
 
 public struct PongPayload: Codable, Sendable, Equatable {
     public let nonce: UUID
-    public init(nonce: UUID) { self.nonce = nonce }
+    public let clientID: ClientID
+    public let lastAppliedSeq: Int
+
+    public init(nonce: UUID, clientID: ClientID, lastAppliedSeq: Int) {
+        self.nonce = nonce
+        self.clientID = clientID
+        self.lastAppliedSeq = lastAppliedSeq
+    }
 }
 
 public struct MatchEndedPayload: Codable, Sendable, Equatable {
