@@ -1,5 +1,4 @@
 import SwiftUI
-import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
 import ActionLog
@@ -7,6 +6,9 @@ import ActionLog
 extension UI.GameBoard {
     struct BoardView: View {
         @ObservedObject var state: GameBoardState
+        let isInputEnabled: Bool
+        let onPlaceTile: (TilePlacementRequest) -> Void
+        let onSetDraftRotation: (Rotation) -> Void
         @State private var boardOffset: CGSize = .zero
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
@@ -234,9 +236,11 @@ extension UI.GameBoard {
         private var tileDragGesture: some Gesture {
             DragGesture(coordinateSpace: .global)
                 .updating($isDraggingTile) { _, state, _ in
+                    guard isInputEnabled else { return }
                     state = true
                 }
                 .onChanged { value in
+                    guard isInputEnabled else { return }
                     guard state.currentTile != nil,
                           boardSize != .zero,
                           let point = convertToBoardSpace(value.location)
@@ -245,6 +249,7 @@ extension UI.GameBoard {
                 }
                 .onEnded { value in
                     defer { resetDrag() }
+                    guard isInputEnabled else { return }
                     guard let point = convertToBoardSpace(value.location) else { return }
                     updateGhost(for: point)
                     guard let coordinate = dragCoordinate, 
@@ -256,9 +261,7 @@ extension UI.GameBoard {
                     // Optimistic placement: Keep the tile visible until the engine confirms it
                     pendingPlacement = (tile: tile, coordinate: coordinate, rotation: rotation)
                     
-                    performAsync {
-                        GameEffect.placeTile(.init(coordinate: coordinate, rotation: rotation))
-                    }
+                    onPlaceTile(.init(coordinate: coordinate, rotation: rotation))
                 }
         }
         
@@ -274,7 +277,7 @@ extension UI.GameBoard {
                                 .shadow(radius: 2)
                         }
                         
-                        Text("Drag the tile onto the board")
+                        Text(isInputEnabled ? "Drag the tile onto the board" : "Waiting for the active player…")
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.8))
                     }
@@ -292,6 +295,7 @@ extension UI.GameBoard {
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.bordered)
+                    .disabled(!isInputEnabled)
                 } else {
                     Text("Waiting for next tile...")
                         .foregroundColor(.white.opacity(0.6))
@@ -610,16 +614,12 @@ extension UI.GameBoard {
         
         private func rotateClockwise() {
             let next = draftRotation.rotatedClockwise
-            performAsync {
-                GameEffect.setDraftRotation(next)
-            }
+            onSetDraftRotation(next)
         }
         
         private func rotateCounterClockwise() {
             let next = draftRotation.rotatedCounterClockwise
-            performAsync {
-                GameEffect.setDraftRotation(next)
-            }
+            onSetDraftRotation(next)
         }
         
         private var debugPanel: some View {

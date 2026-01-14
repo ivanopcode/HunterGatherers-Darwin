@@ -3,28 +3,105 @@ import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
 import DeviceOrientationAPI
+import MultiplayerCore
+import MultiplayerAPI
+import MultiplayerSharePlay
+import GroupActivities
+#if canImport(_GroupActivities_UIKit)
+import _GroupActivities_UIKit
+#endif
 
 // MARK: - Container (Bridge to Relux)
 
 extension UI.GameBoard {
     struct PlayerSetupContainer: View {
+        private struct SharePlayConnectionInfo {
+            let isConnected: Bool
+            let participantCount: Int
+            let isHostCandidate: Bool
+        }
+
         @ObservedObject var state: GameBoardState
         let orientation: DeviceOrientation
+        @EnvironmentObject private var multiplayerState: MultiplayerState
+        @StateObject private var groupStateObserver = GroupStateObserver()
+        @State private var sharePlaySessionID: UUID = UUID()
 
         var body: some View {
+            let mpSnapshot = multiplayerState.snapshot
+            let sharePlayInfo = sharePlayConnectionInfo
+            let isSharePlayConnected = sharePlayInfo.isConnected
+            let participantCount = sharePlayInfo.participantCount
+            let isHostCandidate = sharePlayInfo.isHostCandidate
+
+            let isMatchStarted = mpSnapshot.manifest != nil
+            let lobbyPlayers = mpSnapshot.lobby?.players ?? []
+
+            let localLobby = mpSnapshot.localPeerID.flatMap { localPeerID in
+                lobbyPlayers.first(where: { $0.peerID == localPeerID })
+            }
+
+            let localLobbyName = localLobby?.displayName ?? "Player"
+            let localLobbyColor = localLobby?.preferredColor
+            let localLobbyReady = localLobby?.isReady ?? false
+
+            let usedColors: Set<PlayerColor> = Set(lobbyPlayers.compactMap(\.preferredColor))
+            let availableLobbyColors: [PlayerColor] = PlayerColor.allCases.filter { color in
+                if color == localLobbyColor { return true }
+                return !usedColors.contains(color)
+            }
+
+            let lobbyIsComplete = lobbyPlayers.count == participantCount && participantCount >= 2
+            let lobbyHasColors = lobbyPlayers.allSatisfy { $0.preferredColor != nil }
+            let lobbyColorsUnique: Bool = {
+                let colors = lobbyPlayers.compactMap(\.preferredColor)
+                return Set(colors).count == colors.count
+            }()
+            let lobbyAllReady = lobbyPlayers.allSatisfy(\.isReady)
+
+            let canStartSharePlayMatch =
+                isSharePlayConnected &&
+                !isMatchStarted &&
+                isHostCandidate &&
+                participantCount <= PlayerColor.allCases.count &&
+                lobbyIsComplete &&
+                lobbyHasColors &&
+                lobbyColorsUnique &&
+                lobbyAllReady
+
             PlayerSetupView(
                 players: state.setupPlayers,
                 availableColorsProvider: state.availableColors,
                 canRemovePlayer: state.canRemovePlayer,
                 canAddPlayer: state.canAddPlayer,
-                canStartGame: state.canStartGame,
+                canStartGame: state.canStartGame && !isSharePlayConnected,
                 orientation: orientation,
+                sharePlayStatusText: sharePlayStatusText(from: mpSnapshot),
+                sharePlayParticipantCount: participantCount,
+                isSharePlayEligible: groupStateObserver.isEligibleForGroupSession,
+                isSharePlayConnected: isSharePlayConnected,
+                isSharePlayMatchStarted: isMatchStarted,
+                canStartSharePlayMatch: canStartSharePlayMatch,
+                sharePlayErrorText: multiplayerState.lastError,
+                sharePlayActivity: TundraClansSharePlayActivity(sessionID: sharePlaySessionID),
+                multiplayerLobbyPlayers: lobbyPlayers,
+                localLobbyPeerID: mpSnapshot.localPeerID,
+                localLobbyDisplayName: localLobbyName,
+                localLobbyPreferredColor: localLobbyColor,
+                localLobbyIsReady: localLobbyReady,
+                availableLobbyColors: availableLobbyColors,
                 onAddPlayer: addPlayer,
                 onRemovePlayer: removePlayer,
                 onUpdateName: updateName,
                 onUpdateColor: updateColor,
                 onUpdateSymbol: updateSymbol,
-                onStartGame: startGame
+                onStartGame: startGame,
+                onStartSharePlay: startSharePlay,
+                onStartSharePlayMatch: startSharePlayMatch,
+                onLeaveSharePlay: leaveSharePlay,
+                onUpdateLobbyName: { submitLobbyUpdate(displayName: $0) },
+                onUpdateLobbyColor: { submitLobbyUpdate(preferredColor: $0) },
+                onUpdateLobbyReady: { submitLobbyUpdate(isReady: $0) }
             )
         }
 
@@ -64,6 +141,97 @@ extension UI.GameBoard {
                 await EntryPoint.startGame(with: configs)
             }
         }
+
+        private func startSharePlay() {
+            let activity = TundraClansSharePlayActivity(sessionID: sharePlaySessionID)
+            Task { @MainActor in
+                let result = await activity.prepareForActivation()
+                switch result {
+                case .activationPreferred:
+                    do {
+                        _ = try await activity.activate()
+                    } catch {
+                        await actions { MultiplayerAction.setLastError("SharePlay activation failed: \(error)") }
+                    }
+                case .activationDisabled:
+                    await actions { MultiplayerAction.setLastError("SharePlay isn’t available yet. Invite others to start a session.") }
+                case .cancelled:
+                    break
+                @unknown default:
+                    break
+                }
+            }
+        }
+
+        private func startSharePlayMatch() {
+            guard multiplayerState.isInSession else { return }
+            let sessionID = sharePlaySessionID
+            withAnimation(.easeInOut(duration: 0.3)) {
+                state.sheetDetent = .fraction(SheetDetent.peekFraction)
+            }
+            Task {
+                await actions { MultiplayerEffect.hostSharePlayMatch(sessionID: sessionID) }
+            }
+        }
+
+        private func leaveSharePlay() {
+            Task { await actions { MultiplayerEffect.leaveSession } }
+        }
+
+        private func submitLobbyUpdate(displayName: String? = nil, preferredColor: PlayerColor? = nil, isReady: Bool? = nil) {
+            guard multiplayerState.isInSession else { return }
+            let snapshot = multiplayerState.snapshot
+            let localPeerID = snapshot.localPeerID
+            let localPlayer = snapshot.lobby?.players.first(where: { $0.peerID == localPeerID })
+
+            #if canImport(UIKit)
+            let defaultName = UIDevice.current.name
+            #else
+            let defaultName = "Player"
+            #endif
+
+            let mergedName = (displayName?.isEmpty == false ? displayName : nil) ?? localPlayer?.displayName ?? defaultName
+            let mergedColor = preferredColor ?? localPlayer?.preferredColor
+            let mergedReady = isReady ?? localPlayer?.isReady ?? false
+
+            Task { @MainActor in
+                await actions {
+                    MultiplayerEffect.updateLobby(displayName: mergedName, preferredColor: mergedColor, isReady: mergedReady)
+                }
+            }
+        }
+
+        private func sharePlayStatusText(from snapshot: MultiplayerSnapshot) -> String {
+            if snapshot.manifest != nil {
+                return "Match started"
+            }
+
+            switch snapshot.connection {
+            case .idle:
+                return "Not connected"
+            case .connecting:
+                return "Waiting for SharePlay session…"
+            case let .connected(_, peers):
+                return peers.isEmpty ? "Connected (waiting for players…)" : "Connected"
+            case .disconnected:
+                return "Disconnected"
+            }
+        }
+
+        private var sharePlayConnectionInfo: SharePlayConnectionInfo {
+            switch multiplayerState.snapshot.connection {
+            case let .connected(localPeer, peerSet):
+                let ordered = ([localPeer] + Array(peerSet)).sorted(by: { $0.rawValue < $1.rawValue })
+                let isHostCandidate = ordered.first == localPeer
+                return SharePlayConnectionInfo(
+                    isConnected: true,
+                    participantCount: ordered.count,
+                    isHostCandidate: isHostCandidate
+                )
+            case .idle, .connecting, .disconnected:
+                return SharePlayConnectionInfo(isConnected: false, participantCount: 0, isHostCandidate: false)
+            }
+        }
     }
 }
 
@@ -77,27 +245,75 @@ extension UI.GameBoard {
         let canAddPlayer: Bool
         let canStartGame: Bool
         let orientation: DeviceOrientation
+        let sharePlayStatusText: String
+        let sharePlayParticipantCount: Int
+        let isSharePlayEligible: Bool
+        let isSharePlayConnected: Bool
+        let isSharePlayMatchStarted: Bool
+        let canStartSharePlayMatch: Bool
+        let sharePlayErrorText: String?
+        let sharePlayActivity: TundraClansSharePlayActivity
+        let multiplayerLobbyPlayers: [LobbyPlayerInfo]
+        let localLobbyPeerID: PeerID?
+        let localLobbyDisplayName: String
+        let localLobbyPreferredColor: PlayerColor?
+        let localLobbyIsReady: Bool
+        let availableLobbyColors: [PlayerColor]
         let onAddPlayer: () -> Void
         let onRemovePlayer: (UUID) -> Void
         let onUpdateName: (UUID, String) -> Void
         let onUpdateColor: (UUID, PlayerColor) -> Void
         let onUpdateSymbol: (UUID, String) -> Void
         let onStartGame: () -> Void
+        let onStartSharePlay: () -> Void
+        let onStartSharePlayMatch: () -> Void
+        let onLeaveSharePlay: () -> Void
+        let onUpdateLobbyName: (String) -> Void
+        let onUpdateLobbyColor: (PlayerColor) -> Void
+        let onUpdateLobbyReady: (Bool) -> Void
 
         var body: some View {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 20) {
-                        PlayerListSection(
-                            players: players,
-                            availableColorsProvider: availableColorsProvider,
-                            canRemovePlayer: canRemovePlayer,
-                            canAddPlayer: canAddPlayer,
-                            onAddPlayer: onAddPlayer,
-                            onRemovePlayer: onRemovePlayer,
-                            onUpdateName: onUpdateName,
-                            onUpdateColor: onUpdateColor,
-                            onUpdateSymbol: onUpdateSymbol
+                        if isSharePlayConnected && !isSharePlayMatchStarted {
+                            SharePlayLobbySection(
+                                players: multiplayerLobbyPlayers,
+                                localPeerID: localLobbyPeerID,
+                                localDisplayName: localLobbyDisplayName,
+                                localPreferredColor: localLobbyPreferredColor,
+                                localIsReady: localLobbyIsReady,
+                                availableColors: availableLobbyColors,
+                                onUpdateName: onUpdateLobbyName,
+                                onUpdateColor: onUpdateLobbyColor,
+                                onUpdateReady: onUpdateLobbyReady
+                            )
+                        } else {
+                            PlayerListSection(
+                                players: players,
+                                availableColorsProvider: availableColorsProvider,
+                                canRemovePlayer: canRemovePlayer,
+                                canAddPlayer: canAddPlayer,
+                                onAddPlayer: onAddPlayer,
+                                onRemovePlayer: onRemovePlayer,
+                                onUpdateName: onUpdateName,
+                                onUpdateColor: onUpdateColor,
+                                onUpdateSymbol: onUpdateSymbol
+                            )
+                        }
+
+                        SharePlaySection(
+                            statusText: sharePlayStatusText,
+                            participantCount: sharePlayParticipantCount,
+                            isEligible: isSharePlayEligible,
+                            isConnected: isSharePlayConnected,
+                            isMatchStarted: isSharePlayMatchStarted,
+                            canStartMatch: canStartSharePlayMatch,
+                            errorText: sharePlayErrorText,
+                            activity: sharePlayActivity,
+                            onStartSharePlay: onStartSharePlay,
+                            onStartMatch: onStartSharePlayMatch,
+                            onLeave: onLeaveSharePlay
                         )
                     }
                     .padding()
@@ -105,18 +321,335 @@ extension UI.GameBoard {
                 .navigationTitle("Game Setup")
                 .navigationBarTitleDisplayMode(.large)
                 .toolbar {
-                    ToolbarItem(placement: .bottomBar) {
-                        StartGameButton(
-                            canStartGame: canStartGame,
-                            playerCount: players.count,
-                            onStart: onStartGame
-                        )
+                    if !isSharePlayConnected {
+                        ToolbarItem(placement: .bottomBar) {
+                            StartGameButton(
+                                canStartGame: canStartGame,
+                                playerCount: players.count,
+                                onStart: onStartGame
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+// MARK: - SharePlay Lobby Section
+
+extension UI.GameBoard.PlayerSetupView {
+    struct SharePlayLobbySection: View {
+        let players: [LobbyPlayerInfo]
+        let localPeerID: PeerID?
+        let localDisplayName: String
+        let localPreferredColor: PlayerColor?
+        let localIsReady: Bool
+        let availableColors: [PlayerColor]
+        let onUpdateName: (String) -> Void
+        let onUpdateColor: (PlayerColor) -> Void
+        let onUpdateReady: (Bool) -> Void
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("Lobby", systemImage: "person.3.fill")
+                        .font(.headline)
+                    Spacer()
+                    Text("\(readyCount)/\(max(players.count, 1)) ready")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                Text("Pick a color and mark Ready. The host starts the match once everyone is ready.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                VStack(spacing: 12) {
+                    ForEach(players) { player in
+                        if player.peerID == localPeerID {
+                            EditableLobbyPlayerRow(
+                                displayName: localDisplayName,
+                                preferredColor: localPreferredColor,
+                                isReady: localIsReady,
+                                availableColors: availableColors,
+                                onUpdateName: onUpdateName,
+                                onUpdateColor: onUpdateColor,
+                                onUpdateReady: onUpdateReady
+                            )
+                        } else {
+                            ReadOnlyLobbyPlayerRow(player: player)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+
+        private var readyCount: Int {
+            players.filter(\.isReady).count
+        }
+    }
+}
+
+extension UI.GameBoard.PlayerSetupView.SharePlayLobbySection {
+    struct EditableLobbyPlayerRow: View {
+        let displayName: String
+        let preferredColor: PlayerColor?
+        let isReady: Bool
+        let availableColors: [PlayerColor]
+        let onUpdateName: (String) -> Void
+        let onUpdateColor: (PlayerColor) -> Void
+        let onUpdateReady: (Bool) -> Void
+
+        var body: some View {
+            HStack(spacing: 12) {
+                LobbyColorPicker(
+                    selectedColor: preferredColor,
+                    availableColors: availableColors,
+                    onSelect: onUpdateColor
+                )
+
+                UI.GameBoard.PlayerSetupView.PlayerConfigRow.NameField(
+                    name: displayName,
+                    accentColor: (preferredColor?.tint ?? .indigo),
+                    onCommit: onUpdateName
+                )
+
+                ReadyToggleButton(
+                    isReady: isReady,
+                    onToggle: { onUpdateReady(!isReady) }
+                )
+            }
+            .padding(14)
+            .background((preferredColor?.tint ?? Color.secondary).opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder((preferredColor?.tint ?? Color.secondary).opacity(0.25), lineWidth: 1)
+            )
+        }
+    }
+
+    struct ReadOnlyLobbyPlayerRow: View {
+        let player: LobbyPlayerInfo
+
+        var body: some View {
+            HStack(spacing: 12) {
+                LobbyColorBadge(color: player.preferredColor)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(player.displayName)
+                        .font(.body.weight(.medium))
+                    Text(player.preferredColor?.defaultName ?? "Picking a color…")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                Spacer()
+
+                Image(systemName: player.isReady ? "checkmark.circle.fill" : "hourglass")
+                    .font(.title3)
+                    .foregroundColor(player.isReady ? .green : .secondary)
+            }
+            .padding(14)
+            .background((player.preferredColor?.tint ?? Color.secondary).opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder((player.preferredColor?.tint ?? Color.secondary).opacity(0.20), lineWidth: 1)
+            )
+        }
+    }
+
+    struct LobbyColorPicker: View {
+        let selectedColor: PlayerColor?
+        let availableColors: [PlayerColor]
+        let onSelect: (PlayerColor) -> Void
+
+        var body: some View {
+            Menu {
+                ForEach(availableColors, id: \.self) { color in
+                    Button { onSelect(color) } label: {
+                        Label(color.defaultName, systemImage: "circle.fill")
+                            .foregroundColor(color.tint)
+                    }
+                }
+            } label: {
+                LobbyColorBadge(color: selectedColor)
+            }
+        }
+    }
+
+    struct LobbyColorBadge: View {
+        let color: PlayerColor?
+
+        var body: some View {
+            let tint = color?.tint ?? Color.secondary.opacity(0.35)
+            return Circle()
+                .fill(tint)
+                .frame(width: 40, height: 40)
+                .overlay(Circle().stroke(Color.white.opacity(0.6), lineWidth: 2))
+                .overlay {
+                    if color == nil {
+                        Image(systemName: "questionmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(.white.opacity(0.8))
+                    }
+                }
+                .shadow(color: tint.opacity(0.35), radius: 4, y: 2)
+        }
+    }
+
+    struct ReadyToggleButton: View {
+        let isReady: Bool
+        let onToggle: () -> Void
+
+        var body: some View {
+            Button(action: onToggle) {
+                Image(systemName: isReady ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundColor(isReady ? .green : .secondary)
+                    .frame(width: 40, height: 40)
+                    .background(Color(.systemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isReady ? "Ready" : "Not ready")
+        }
+    }
+}
+
+// MARK: - SharePlay Section
+
+extension UI.GameBoard.PlayerSetupView {
+    struct SharePlaySection: View {
+        let statusText: String
+        let participantCount: Int
+        let isEligible: Bool
+        let isConnected: Bool
+        let isMatchStarted: Bool
+        let canStartMatch: Bool
+        let errorText: String?
+        let activity: TundraClansSharePlayActivity
+        let onStartSharePlay: () -> Void
+        let onStartMatch: () -> Void
+        let onLeave: () -> Void
+
+        @State private var isInvitePresented: Bool = false
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("SharePlay", systemImage: "shareplay")
+                        .font(.headline)
+                    Spacer()
+                    Text(statusText)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                if isConnected {
+                    Text("\(participantCount) participants")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                } else {
+                    Text("Play online with friends using FaceTime SharePlay.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+
+                if let errorText, !errorText.isEmpty {
+                    Text(errorText)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                }
+
+                if isConnected {
+                    if isMatchStarted {
+                        Text("Waiting for game…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    } else if canStartMatch {
+                        Button {
+                            onStartMatch()
+                        } label: {
+                            Label("Start SharePlay Match", systemImage: "play.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.indigo)
+                    } else {
+                        Text("Waiting for the host to start the match.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Button(role: .destructive) {
+                        onLeave()
+                    } label: {
+                        Label("Leave SharePlay", systemImage: "xmark.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    if isEligible {
+                        Button {
+                            onStartSharePlay()
+                        } label: {
+                            Label("Start SharePlay", systemImage: "shareplay")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.indigo)
+                    } else {
+                        Button {
+                            isInvitePresented = true
+                        } label: {
+                            Label("Invite to SharePlay", systemImage: "person.2.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.indigo)
+                        .sheet(isPresented: $isInvitePresented) {
+                            SharePlayInviteSheet(activity: activity)
+                        }
+                    }
+
+                    Text(isEligible ? "Requires a FaceTime call." : "Invite others to start a FaceTime SharePlay session.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .padding(14)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+    }
+}
+
+#if canImport(_GroupActivities_UIKit)
+private struct SharePlayInviteSheet: UIViewControllerRepresentable {
+    let activity: TundraClansSharePlayActivity
+
+    func makeUIViewController(context: Context) -> GroupActivitySharingController {
+        GroupActivitySharingController(preparationHandler: { activity })
+    }
+
+    func updateUIViewController(_ uiViewController: GroupActivitySharingController, context: Context) {}
+}
+#else
+private struct SharePlayInviteSheet: View {
+    let activity: TundraClansSharePlayActivity
+
+    var body: some View {
+        Text("SharePlay sharing UI is unavailable on this platform.")
+            .padding()
+    }
+}
+#endif
 
 // MARK: - Player List Section
 
@@ -196,7 +729,7 @@ extension UI.GameBoard.PlayerSetupView {
             Button(action: onStart) {
                 HStack(spacing: 8) {
                     Image(systemName: "play.fill")
-                    Text("Start Game")
+                    Text("Start Local Game")
                     Text("(\(playerCount) players)")
                         .foregroundColor(.white.opacity(0.7))
                 }

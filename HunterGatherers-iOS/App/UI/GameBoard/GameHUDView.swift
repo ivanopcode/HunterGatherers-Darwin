@@ -1,11 +1,15 @@
 import SwiftUI
 import HunterGatherersCore
 import HunterGatherersGameLoop
-import Relux
 
 extension UI.GameBoard {
     struct GameHUDView: View {
         @ObservedObject var state: GameBoardState
+        let isInputEnabled: Bool
+        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
+        let onPlaceHut: (HutPlacementRequest) -> Void
+        let onPassMeepleAction: () -> Void
+        let onReturnMeeple: (ShamanTarget) -> Void
 
         var body: some View {
             ScrollView {
@@ -116,6 +120,7 @@ extension UI.GameBoard {
                 }
                 .buttonStyle(.bordered)
                 .tint(.orange)
+                .disabled(!isInputEnabled)
 
                 if !options.shamanTargets.isEmpty {
                     Menu {
@@ -129,6 +134,7 @@ extension UI.GameBoard {
                     }
                     .buttonStyle(.bordered)
                     .tint(.purple)
+                    .disabled(!isInputEnabled)
                 }
             }
         }
@@ -185,6 +191,7 @@ extension UI.GameBoard {
         }
 
         private func isHighlightEnabled(_ highlight: MeepleHighlights.AnchorHighlight) -> Bool {
+            guard isInputEnabled else { return false }
             guard let options = state.meepleOptions else { return false }
             switch highlight.kind {
             case .hut: return options.inventory.hutCount > 0
@@ -193,51 +200,38 @@ extension UI.GameBoard {
         }
 
         private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
+            guard isInputEnabled else { return }
             guard state.phase == .meepleAction else { return }
             guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else { return }
             let coordinate = state.meepleHighlights.tileCoordinate
             foldSheet()
             switch highlight.kind {
             case let .meeple(pose):
-                Task { @MainActor in
-                    await actions {
-                        GameEffect.placeMeeple(.init(
-                            featureID: highlight.featureID,
-                            pose: pose,
-                            coordinate: coordinate,
-                            connectionID: highlight.connectionID
-                        ))
-                    }
-                }
+                onPlaceMeeple(.init(
+                    featureID: highlight.featureID,
+                    pose: pose,
+                    coordinate: coordinate,
+                    connectionID: highlight.connectionID
+                ))
             case .hut:
-                Task { @MainActor in
-                    await actions {
-                        GameEffect.placeHut(.init(
-                            featureID: highlight.featureID,
-                            coordinate: coordinate,
-                            connectionID: highlight.connectionID
-                        ))
-                    }
-                }
+                onPlaceHut(.init(
+                    featureID: highlight.featureID,
+                    coordinate: coordinate,
+                    connectionID: highlight.connectionID
+                ))
             }
         }
 
         private func passAction() {
+            guard isInputEnabled else { return }
             foldSheet()
-            Task { @MainActor in
-                await actions {
-                    GameEffect.passMeepleAction
-                }
-            }
+            onPassMeepleAction()
         }
 
         private func returnMeeple(_ target: ShamanTarget) {
+            guard isInputEnabled else { return }
             foldSheet()
-            Task { @MainActor in
-                await actions {
-                    GameEffect.returnMeeple(target)
-                }
-            }
+            onReturnMeeple(target)
         }
 
         private func foldSheet() {
@@ -414,4 +408,3 @@ extension UI.GameBoard {
         }
     }
 }
-

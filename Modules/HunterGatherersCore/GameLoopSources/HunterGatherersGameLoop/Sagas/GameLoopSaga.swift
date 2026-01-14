@@ -230,7 +230,7 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
 
-        let rotation = currentRotation
+        let rotation = request.rotation
 
         let instance = TileInstance(
             definitionID: definition.id,

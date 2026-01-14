@@ -1,0 +1,109 @@
+import Foundation
+import MultiplayerAPI
+
+actor InMemoryTransportHub {
+    private var transports: [PeerID: InMemoryTransport] = [:]
+
+    func connect(_ transport: InMemoryTransport, peerID: PeerID) async -> Set<PeerID> {
+        let existingPeers = Set(transports.keys)
+        transports[peerID] = transport
+        for (otherPeerID, other) in transports where otherPeerID != peerID {
+            await other.notifyPeerJoined(peerID)
+        }
+        return existingPeers
+    }
+
+    func disconnect(peerID: PeerID) async {
+        transports.removeValue(forKey: peerID)
+        for (_, other) in transports {
+            await other.notifyPeerLeft(peerID)
+        }
+    }
+
+    func deliver(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>?) async {
+        let targets: [InMemoryTransport]
+        if let peers {
+            targets = peers.compactMap { transports[$0] }
+        } else {
+            targets = Array(transports.values)
+        }
+        for transport in targets {
+            await transport.receiveFromHub(envelope)
+        }
+    }
+}
+
+actor InMemoryTransport: MultiplayerTransport {
+    let id: String = "inmemory"
+
+    let capabilities: TransportCapabilities = .init(
+        isOrderedReliable: true,
+        supportsTargetedSend: true,
+        maxPayloadBytes: nil
+    )
+
+    private let peerID: PeerID
+    private let hub: InMemoryTransportHub
+
+    private let eventsStream: AsyncStream<MultiplayerTransportEvent>
+    private let eventContinuation: AsyncStream<MultiplayerTransportEvent>.Continuation
+
+    private let incomingStream: AsyncStream<MultiplayerEnvelope>
+    private let incomingContinuation: AsyncStream<MultiplayerEnvelope>.Continuation
+
+    private var isConnected: Bool = false
+
+    nonisolated var events: AsyncStream<MultiplayerTransportEvent> { eventsStream }
+    nonisolated var incomingEnvelopes: AsyncStream<MultiplayerEnvelope> { incomingStream }
+
+    init(peerID: PeerID, hub: InMemoryTransportHub) {
+        self.peerID = peerID
+        self.hub = hub
+
+        let (events, eventContinuation) = AsyncStream<MultiplayerTransportEvent>.makeStream()
+        self.eventsStream = events
+        self.eventContinuation = eventContinuation
+
+        let (incoming, incomingContinuation) = AsyncStream<MultiplayerEnvelope>.makeStream()
+        self.incomingStream = incoming
+        self.incomingContinuation = incomingContinuation
+    }
+
+    func connect() async throws {
+        eventContinuation.yield(.connecting)
+        let existing = await hub.connect(self, peerID: peerID)
+        isConnected = true
+        eventContinuation.yield(.connected(localPeer: peerID, peers: existing))
+    }
+
+    func disconnect() async {
+        guard isConnected else { return }
+        isConnected = false
+        await hub.disconnect(peerID: peerID)
+        eventContinuation.yield(.disconnected(reason: nil))
+    }
+
+    func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws {
+        guard isConnected else { throw MultiplayerTransportError.notConnected }
+        await hub.deliver(envelope, to: peers)
+    }
+
+    func broadcast(_ envelope: MultiplayerEnvelope) async throws {
+        guard isConnected else { throw MultiplayerTransportError.notConnected }
+        await hub.deliver(envelope, to: nil)
+    }
+
+    // MARK: - Hub callbacks
+
+    func receiveFromHub(_ envelope: MultiplayerEnvelope) async {
+        incomingContinuation.yield(envelope)
+    }
+
+    func notifyPeerJoined(_ peer: PeerID) async {
+        eventContinuation.yield(.peerJoined(peer))
+    }
+
+    func notifyPeerLeft(_ peer: PeerID) async {
+        eventContinuation.yield(.peerLeft(peer))
+    }
+}

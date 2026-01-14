@@ -45,7 +45,7 @@ public enum MeeplePose: String, Codable, CaseIterable, Sendable {
     case lying
 }
 
-public enum Piece: Codable, Sendable {
+public enum Piece: Codable, Sendable, Equatable {
     case tribeMember(MeeplePose)
     case hut
 }

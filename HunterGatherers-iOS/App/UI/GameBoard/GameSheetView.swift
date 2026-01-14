@@ -7,6 +7,11 @@ extension UI.GameBoard {
     struct GameSheetView: View {
         @ObservedObject var state: GameBoardState
         let orientation: DeviceOrientation
+        let isInputEnabled: Bool
+        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
+        let onPlaceHut: (HutPlacementRequest) -> Void
+        let onPassMeepleAction: () -> Void
+        let onReturnMeeple: (ShamanTarget) -> Void
 
         var body: some View {
             VStack(spacing: 0) {
@@ -17,7 +22,14 @@ extension UI.GameBoard {
                 if state.isSetupPhase {
                     PlayerSetupContainer(state: state, orientation: orientation)
                 } else {
-                    GameHUDView(state: state)
+                    GameHUDView(
+                        state: state,
+                        isInputEnabled: isInputEnabled,
+                        onPlaceMeeple: onPlaceMeeple,
+                        onPlaceHut: onPlaceHut,
+                        onPassMeepleAction: onPassMeepleAction,
+                        onReturnMeeple: onReturnMeeple
+                    )
                 }
             }
             .background(.ultraThinMaterial)

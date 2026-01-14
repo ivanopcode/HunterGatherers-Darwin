@@ -1,0 +1,269 @@
+import Foundation
+import Relux
+import MultiplayerCore
+import MultiplayerAPI
+import HunterGatherersCore
+import HunterGatherersGameLoop
+#if canImport(UIKit)
+import UIKit
+#endif
+
+public actor MultiplayerSaga: Relux.Saga {
+    private let engine: MultiplayerEngine
+
+    private var engineTask: Task<Void, Never>?
+    private var _injectedDispatcher: Relux.Dispatcher?
+
+    private var didStartGameSessionID: UUID?
+    private var bufferedCommittedCommands: [CommittedCommand] = []
+    private var didSendInitialLobbyUpdate: Bool = false
+
+    init(engine: MultiplayerEngine) {
+        self.engine = engine
+    }
+
+    public func injectDispatcher(_ dispatcher: Relux.Dispatcher) {
+        self._injectedDispatcher = dispatcher
+    }
+
+    public var dispatcher: Relux.Dispatcher {
+        get async {
+            if let d = _injectedDispatcher { return d }
+            return await Relux.shared.dispatcher
+        }
+    }
+
+    public func apply(_ effect: any Relux.Effect) async {
+        guard let effect = effect as? MultiplayerEffect else { return }
+
+        switch effect {
+        case .startSharePlayListening:
+            await startListening()
+        case .stop, .leaveSession:
+            await stop()
+        case let .submit(command):
+            await submit(command)
+        case let .updateLobby(displayName, preferredColor, isReady):
+            await updateLobby(displayName: displayName, preferredColor: preferredColor, isReady: isReady)
+        case let .hostSharePlayMatch(sessionID):
+            await hostSharePlayMatch(sessionID: sessionID)
+        }
+    }
+
+    private func startListening() async {
+        guard engineTask == nil else { return }
+
+        do {
+            try await engine.startClient()
+        } catch {
+            await reportError("Failed to start SharePlay listener: \(error)")
+            return
+        }
+
+        let dispatcher = await self.dispatcher
+        engineTask = Task {
+            for await event in await engine.events {
+                guard !Task.isCancelled else { break }
+                switch event {
+                case let .snapshot(snapshot):
+                    await dispatcher.actions { MultiplayerAction.setSnapshot(snapshot) }
+                    await self.maybeSendDefaultLobbyUpdate(from: snapshot)
+                    await self.maybeStartGame(from: snapshot)
+                case let .rejected(_, reason):
+                    await dispatcher.actions { MultiplayerAction.setLastError(reason) }
+                case let .readyToApply(committed):
+                    await self.handleCommittedCommand(committed)
+                }
+            }
+        }
+    }
+
+    private func stop() async {
+        engineTask?.cancel()
+        engineTask = nil
+        await engine.stop()
+        didStartGameSessionID = nil
+        bufferedCommittedCommands.removeAll()
+        didSendInitialLobbyUpdate = false
+
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { MultiplayerAction.setLastError(nil) }
+    }
+
+    private func submit(_ command: GameCommand) async {
+        do {
+            try await engine.submit(command)
+        } catch {
+            await reportError("Failed to send command: \(error)")
+        }
+    }
+
+    private func updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool) async {
+        do {
+            try await engine.updateLobby(displayName: displayName, preferredColor: preferredColor, isReady: isReady)
+            didSendInitialLobbyUpdate = true
+        } catch {
+            await reportError("Failed to update lobby: \(error)")
+        }
+    }
+
+    private func hostSharePlayMatch(sessionID: UUID) async {
+        let snapshot = await engine.currentSnapshot()
+
+        guard case let .connected(localPeer, peers) = snapshot.connection else {
+            await reportError("SharePlay session is not connected yet.")
+            return
+        }
+
+        let builder = MultiplayerGameSetupBuilder()
+        let resourceName = builder.currentTileDatabaseResourceName()
+
+        guard let lobby = snapshot.lobby else {
+            await reportError("Lobby is not ready yet.")
+            return
+        }
+
+        let orderedLobbyPlayers = lobby.players.sorted(by: { $0.peerID.rawValue < $1.peerID.rawValue })
+        let expectedLobbyCount = 1 + peers.count
+        guard orderedLobbyPlayers.count == expectedLobbyCount else {
+            await reportError("Waiting for all participants to join the lobby.")
+            return
+        }
+
+        guard lobby.hostPeerID == localPeer else {
+            await reportError("Only the lobby host can start the match.")
+            return
+        }
+
+        guard orderedLobbyPlayers.allSatisfy(\.isReady) else {
+            await reportError("All players must be Ready before starting.")
+            return
+        }
+
+        let assignments: [PlayerAssignment] = orderedLobbyPlayers.compactMap { player in
+            guard let color = player.preferredColor else { return nil }
+            return PlayerAssignment(peerID: player.peerID, playerColor: color, displayName: player.displayName)
+        }
+
+        guard assignments.count == orderedLobbyPlayers.count else {
+            await reportError("All players must pick a color before starting.")
+            return
+        }
+
+        let colors = assignments.map(\.playerColor)
+        guard Set(colors).count == colors.count else {
+            await reportError("Each player must pick a unique color before starting.")
+            return
+        }
+
+        do {
+            let manifest = try await builder.makeManifest(
+                sessionID: sessionID,
+                assignments: assignments,
+                tileDatabaseResourceName: resourceName
+            )
+
+            try await engine.becomeHost(manifest: manifest)
+            let dispatcher = await self.dispatcher
+            let updatedSnapshot = await engine.currentSnapshot()
+            await dispatcher.actions { MultiplayerAction.setSnapshot(updatedSnapshot) }
+
+            // Start local engine from the same manifest.
+            let setup = try await builder.makeSetup(from: manifest, localPeerID: localPeer)
+            await dispatcher.actions { GameEffect.startGame(setup) }
+            didStartGameSessionID = manifest.sessionID
+
+            await flushBufferedCommands()
+        } catch {
+            await reportError("Failed to start match: \(error.localizedDescription)")
+        }
+    }
+
+    private func maybeStartGame(from snapshot: MultiplayerSnapshot) async {
+        guard let manifest = snapshot.manifest else { return }
+        guard snapshot.role != .host else { return }
+        guard didStartGameSessionID != manifest.sessionID else { return }
+
+        do {
+            let builder = MultiplayerGameSetupBuilder()
+            let setup = try await builder.makeSetup(from: manifest, localPeerID: snapshot.localPeerID)
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions { GameEffect.startGame(setup) }
+            didStartGameSessionID = manifest.sessionID
+            await flushBufferedCommands()
+        } catch {
+            await reportError("Failed to start multiplayer game: \(error.localizedDescription)")
+        }
+    }
+
+    private func maybeSendDefaultLobbyUpdate(from snapshot: MultiplayerSnapshot) async {
+        guard snapshot.manifest == nil else { return }
+        guard !didSendInitialLobbyUpdate else { return }
+        guard case .connected = snapshot.connection else { return }
+
+#if canImport(UIKit)
+        let name = await MainActor.run { UIDevice.current.name }
+#else
+        let name = "Player"
+#endif
+
+        do {
+            try await engine.updateLobby(displayName: name, preferredColor: nil, isReady: false)
+            didSendInitialLobbyUpdate = true
+        } catch {
+            // Retry on next snapshot.
+        }
+    }
+
+    private func handleCommittedCommand(_ committed: CommittedCommand) async {
+        // If the local engine hasn’t started yet, buffer committed commands to apply after startGame.
+        guard let sessionID = didStartGameSessionID else {
+            bufferedCommittedCommands.append(committed)
+            return
+        }
+
+        // Ignore stale buffered commands from previous sessions.
+        let current = await engine.currentSnapshot()
+        guard current.manifest?.sessionID == sessionID else {
+            bufferedCommittedCommands.append(committed)
+            return
+        }
+
+        await apply(command: committed.command)
+    }
+
+    private func flushBufferedCommands() async {
+        guard didStartGameSessionID != nil else { return }
+        guard !bufferedCommittedCommands.isEmpty else { return }
+
+        let buffered = bufferedCommittedCommands.sorted(by: { $0.seq < $1.seq })
+        bufferedCommittedCommands.removeAll()
+        for committed in buffered {
+            await apply(command: committed.command)
+        }
+    }
+
+    private func apply(command: GameCommand) async {
+        let effect: GameEffect
+        switch command {
+        case let .placeTile(coordinate, rotation):
+            effect = .placeTile(.init(coordinate: coordinate, rotation: rotation))
+        case let .placeMeeple(featureID, pose, coordinate, connectionID):
+            effect = .placeMeeple(.init(featureID: featureID, pose: pose, coordinate: coordinate, connectionID: connectionID))
+        case let .placeHut(featureID, coordinate, connectionID):
+            effect = .placeHut(.init(featureID: featureID, coordinate: coordinate, connectionID: connectionID))
+        case .passMeepleAction:
+            effect = .passMeepleAction
+        case let .returnMeeple(featureID, occupantIndex, player, piece):
+            effect = .returnMeeple(.init(featureID: featureID, occupantIndex: occupantIndex, player: player, piece: piece))
+        }
+
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { effect }
+    }
+
+    private func reportError(_ message: String) async {
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { MultiplayerAction.setLastError(message) }
+    }
+}

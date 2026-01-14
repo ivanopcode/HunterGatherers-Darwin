@@ -8,6 +8,8 @@ import FoundationPlus
 import HunterGatherersCore
 import HunterGatherersGameLoop
 import DeviceOrientation
+import MultiplayerCore
+import MultiplayerSharePlay
 
 
 extension HunterGatherers {
@@ -27,6 +29,7 @@ extension HunterGatherers {
             registerGameBoardModule()
             registerGameLoopModule()
             registerOrientationModule()
+            registerMultiplayerModule()
             registerRelux()
         }
         
@@ -78,6 +81,7 @@ internal extension HunterGatherers.Registry {
                 resolve(UI.GameBoard.Module.self)
                 resolve(GameLoopModule.self)
                 resolve(OrientationModule.self)
+                resolve(MultiplayerModule.self)
         }
     }
 }
@@ -158,6 +162,34 @@ private extension HunterGatherers.Registry {
             OrientationModule(
                 state: resolve(OrientationState.self),
                 saga: resolve(OrientationSaga.self)
+            )
+        }
+    }
+}
+
+private extension HunterGatherers.Registry {
+    @MainActor
+    static func registerMultiplayerModule() {
+        ioc.register(SharePlayTransport.self, lifecycle: .container) {
+            SharePlayTransport()
+        }
+
+        ioc.register(MultiplayerEngine.self, lifecycle: .container) {
+            MultiplayerEngine(transport: resolve(SharePlayTransport.self))
+        }
+
+        ioc.register(MultiplayerState.self, lifecycle: .container) {
+            MultiplayerState()
+        }
+
+        ioc.register(MultiplayerSaga.self, lifecycle: .container) {
+            MultiplayerSaga(engine: resolve(MultiplayerEngine.self))
+        }
+
+        ioc.register(MultiplayerModule.self, lifecycle: .container) {
+            MultiplayerModule(
+                state: resolve(MultiplayerState.self),
+                saga: resolve(MultiplayerSaga.self)
             )
         }
     }

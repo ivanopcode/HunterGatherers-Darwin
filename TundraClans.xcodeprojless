@@ -45,6 +45,9 @@
     "local-device-orientation": {
       "path": "Modules/DeviceOrientation"
     },
+    "local-multiplayer": {
+      "path": "Modules/Multiplayer"
+    },
     "local-swift-algorithms": {
       "path": ".packages/swift-algorithms/"
     },
@@ -390,6 +393,14 @@
           "product": "DeviceOrientation"
         },
         {
+          "package": "local-multiplayer",
+          "product": "MultiplayerCore"
+        },
+        {
+          "package": "local-multiplayer",
+          "product": "MultiplayerSharePlay"
+        },
+        {
           "package": "local-swift-collections",
           "product": "Collections"
         }
@@ -398,6 +409,7 @@
       "entitlements": {
         "path": "HunterGatherers-iOS/App/Configs/HunterGatherers.entitlements",
         "properties": {
+          "com.apple.developer.group-session": true,
           "com.apple.security.application-groups": [
             "group.$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).shared",
             "group.$(PROJECT_BUNDLE_ID_BASE).$(HOST_BUNDLE_IDENTIFIER_SUFFIX).local"

@@ -1,0 +1,161 @@
+import Foundation
+import HunterGatherersCore
+
+public struct HelloPayload: Codable, Sendable, Equatable {
+    public let protocolVersion: Int
+    public let appVersion: String?
+
+    public init(protocolVersion: Int = MultiplayerProtocolVersion.current, appVersion: String? = nil) {
+        self.protocolVersion = protocolVersion
+        self.appVersion = appVersion
+    }
+}
+
+public struct CommandProposedPayload: Codable, Sendable, Equatable {
+    public let commandID: UUID
+    public let command: GameCommand
+
+    public init(commandID: UUID, command: GameCommand) {
+        self.commandID = commandID
+        self.command = command
+    }
+}
+
+public struct CommandCommittedPayload: Codable, Sendable, Equatable {
+    public let seq: Int
+    public let commandID: UUID
+    public let command: GameCommand
+
+    public init(seq: Int, commandID: UUID, command: GameCommand) {
+        self.seq = seq
+        self.commandID = commandID
+        self.command = command
+    }
+}
+
+public struct RejectCommandPayload: Codable, Sendable, Equatable {
+    public let commandID: UUID
+    public let reason: String
+
+    public init(commandID: UUID, reason: String) {
+        self.commandID = commandID
+        self.reason = reason
+    }
+}
+
+public struct SyncRequestPayload: Codable, Sendable, Equatable {
+    public let fromSeq: Int
+
+    public init(fromSeq: Int) {
+        self.fromSeq = fromSeq
+    }
+}
+
+public struct CommittedCommand: Codable, Sendable, Equatable {
+    public let seq: Int
+    public let commandID: UUID
+    public let command: GameCommand
+
+    public init(seq: Int, commandID: UUID, command: GameCommand) {
+        self.seq = seq
+        self.commandID = commandID
+        self.command = command
+    }
+}
+
+public struct SyncResponsePayload: Codable, Sendable, Equatable {
+    public let manifest: SessionManifest
+    public let committed: [CommittedCommand]
+
+    public init(manifest: SessionManifest, committed: [CommittedCommand]) {
+        self.manifest = manifest
+        self.committed = committed
+    }
+}
+
+public struct PingPayload: Codable, Sendable, Equatable {
+    public let nonce: UUID
+    public init(nonce: UUID = UUID()) { self.nonce = nonce }
+}
+
+public struct PongPayload: Codable, Sendable, Equatable {
+    public let nonce: UUID
+    public init(nonce: UUID) { self.nonce = nonce }
+}
+
+public struct LobbyPlayerInfo: Codable, Sendable, Equatable, Identifiable {
+    public let peerID: PeerID
+    public var displayName: String
+    public var preferredColor: PlayerColor?
+    public var isReady: Bool
+
+    public init(peerID: PeerID, displayName: String, preferredColor: PlayerColor? = nil, isReady: Bool = false) {
+        self.peerID = peerID
+        self.displayName = displayName
+        self.preferredColor = preferredColor
+        self.isReady = isReady
+    }
+
+    public var id: PeerID { peerID }
+}
+
+public struct LobbyUpdatePayload: Codable, Sendable, Equatable {
+    public let displayName: String
+    public let preferredColor: PlayerColor?
+    public let isReady: Bool
+
+    public init(displayName: String, preferredColor: PlayerColor?, isReady: Bool) {
+        self.displayName = displayName
+        self.preferredColor = preferredColor
+        self.isReady = isReady
+    }
+}
+
+public struct LobbySnapshotPayload: Codable, Sendable, Equatable {
+    public let hostPeerID: PeerID
+    public let players: [LobbyPlayerInfo]
+
+    public init(hostPeerID: PeerID, players: [LobbyPlayerInfo]) {
+        self.hostPeerID = hostPeerID
+        self.players = players
+    }
+}
+
+public enum MultiplayerPayload: Codable, Sendable, Equatable {
+    case hello(HelloPayload)
+    case manifest(SessionManifest)
+    case lobbyUpdate(LobbyUpdatePayload)
+    case lobbySnapshot(LobbySnapshotPayload)
+    case commandProposed(CommandProposedPayload)
+    case commandCommitted(CommandCommittedPayload)
+    case rejectCommand(RejectCommandPayload)
+    case syncRequest(SyncRequestPayload)
+    case syncResponse(SyncResponsePayload)
+    case ping(PingPayload)
+    case pong(PongPayload)
+}
+
+public struct MultiplayerEnvelope: Codable, Sendable, Equatable {
+    public let protocolVersion: Int
+    public let sessionID: UUID
+    public let sender: PeerID
+    public let messageID: UUID
+    public let sentAt: Date
+    public let payload: MultiplayerPayload
+
+    public init(
+        protocolVersion: Int = MultiplayerProtocolVersion.current,
+        sessionID: UUID,
+        sender: PeerID,
+        messageID: UUID = UUID(),
+        sentAt: Date = Date(),
+        payload: MultiplayerPayload
+    ) {
+        self.protocolVersion = protocolVersion
+        self.sessionID = sessionID
+        self.sender = sender
+        self.messageID = messageID
+        self.sentAt = sentAt
+        self.payload = payload
+    }
+}

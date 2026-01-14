@@ -1,0 +1,563 @@
+# HunterGatherers-Darwin Multiplayer Architecture RFC
+
+**Status:** Draft (RFC)  
+**Last updated:** 2026-01-13  
+**Primary priority:** SharePlay (internet)  
+**Secondary options:** MultipeerConnectivity (LAN), Dedicated Server (WebSocket)  
+**Future options:** Nearby via Network.framework / other transports
+
+---
+
+## 1. Summary
+
+This RFC proposes a multiplayer architecture for **Tundra Clans** that:
+
+1. Preserves the project’s existing **DDD** boundaries and **Darwin Relux** unidirectional data flow.
+2. Keeps the **Core Engine** (`Modules/HunterGatherersCore`) completely networking-agnostic.
+3. Supports multiple multiplayer “transports” behind a single abstraction, with **SharePlay** as first-class.
+4. Uses a **host-authoritative, ordered command log** as the primary sync strategy, with a **snapshot resync fallback** for resilience and determinism gaps.
+
+The design is intentionally modular: the game engine remains pure, while networking lives in a dedicated bounded context that emits *domain commands* into the game loop through a strict routing layer.
+
+---
+
+## 2. Background (Current Architecture)
+
+The current game flow is:
+
+- UI dispatches **Relux Effects** (e.g., `GameEffect.placeTile`, `GameEffect.placeMeeple`).
+- `GameLoopSaga` applies effects and emits **Relux Actions** (e.g., `GameAction.updateBoard`, `GameAction.setPhase`).
+- `GameState` reduces actions and becomes the single source of truth.
+
+Key properties of the current design:
+
+- `GameLoopSaga` owns critical runtime state such as **deck order**, current tile, active player rotation, bonus turns, etc.
+- `HunterGatherersCore` includes complex topology/scoring logic and should remain platform-agnostic.
+- Containers dispatch actions/effects; SwiftUI views remain presentation-only.
+
+Multiplayer must integrate without violating:
+
+- “Side effects live in Sagas, not Reducers”
+- “UI never computes rules/scoring”
+- “Core engine does not import networking frameworks”
+
+---
+
+## 3. Goals / Non-Goals
+
+### 3.1 Goals
+
+- **Transport-agnostic multiplayer**:
+  - **SharePlay** (priority 1)
+  - **MultipeerConnectivity** (local network)
+  - **Dedicated server** (WebSocket; relay or authoritative)
+  - Future “nearby” transports without redesign
+
+- **SOLID / DDD compliance**:
+  - Single Responsibility per module
+  - Open/Closed for new transports and future matchmaking modes
+  - Dependency Inversion: game loop depends on transport abstractions, not implementations
+
+- **Deterministic gameplay correctness**:
+  - Every committed player intent is applied in the same order for all peers.
+  - Late join/reconnect can catch up safely.
+
+- **Testability**:
+  - In-memory transport + deterministic “2 peers play a game” tests.
+
+### 3.2 Non-Goals (for initial releases)
+
+- Real-time spectators, replays as a product feature (command log enables it later).
+- Host migration (can be added later; see Open Questions).
+- Anti-cheat beyond host/server authority validation (server-authoritative is optional later).
+
+---
+
+## 4. Core Approach
+
+### 4.1 Replicate deterministic commands (not UI actions)
+
+We will **not** send raw `GameEffect`/`GameAction` over the wire.
+
+Instead we define a stable, versioned **`GameCommand`** model that represents **player intent** and maps to internal engine effects.
+
+Examples:
+
+- `placeTile(coordinate, rotation)` (rotation is part of the committed move)
+- `placeMeeple(featureID, pose, coordinate, connectionID)`
+- `placeHut(featureID, coordinate, connectionID)`
+- `passMeepleAction`
+
+**Design rule:** treat draft rotation previews, hover highlights, and other “in-progress UI” as local-only state. Multiplayer replicates only the final committed move.
+
+### 4.2 Host-authoritative sequencing (works across all transports)
+
+We standardize on a single authority per session:
+
+- **Host-authoritative** for SharePlay and P2P (Multipeer).
+- **Server-authoritative** is a future option for dedicated server mode.
+
+Protocol shape:
+
+1. Client submits `CommandProposed(command, clientCommandID)`.
+2. Authority validates (turn ownership, legality) and replies with `CommandCommitted(seq, command, clientCommandID)`.
+3. All peers apply committed commands strictly by `seq` order.
+
+This avoids optimistic local apply/rollback complexity for a turn-based game.
+
+---
+
+## 5. Bounded Contexts & Modules
+
+### 5.1 Bounded contexts
+
+- **Game Engine Context**: existing `HunterGatherersCore` + `HunterGatherersGameLoop`
+- **Multiplayer Context**: new packages responsible for connectivity, session orchestration, sync, and routing
+
+The multiplayer context communicates to the game loop only through:
+
+- `GameCommand` (domain intent)
+- `GameSync` (resync snapshots / hashes)
+
+### 5.2 Proposed module/package structure
+
+```
+Modules/
+  MultiplayerCore/              # Pure Swift (no Apple networking imports)
+    Sources/
+      MultiplayerCore/
+        Protocol/
+        Models/
+        Engine/
+        Relux/                  # MultiplayerState + MultiplayerSaga + routing glue
+    Tests/
+
+  MultiplayerSharePlay/         # GroupActivities + GroupSessionMessenger adapter
+    Sources/
+    Tests/
+
+  MultiplayerMultipeer/         # MultipeerConnectivity adapter
+    Sources/
+    Tests/
+
+  MultiplayerWebSocket/         # Dedicated server adapter (optional)
+    Sources/
+    Tests/
+```
+
+Notes:
+
+- `MultiplayerCore` must be importable by both the app target and tests.
+- Concrete transport modules are optional dependencies of the app (wired via DI).
+- `.packages/` remains vendor-only; all new modules live under `Modules/`.
+
+### 5.3 Packaging option (single package, multiple targets)
+
+As an alternative to multiple SwiftPM packages, we can place everything under a single `Modules/Multiplayer/` package with multiple targets/products (e.g. `MultiplayerAPI`, `MultiplayerCore`, `MultiplayerSharePlay`, `MultiplayerMultipeer`, `MultiplayerWebSocket`, `MultiplayerRelux`).
+
+This can reduce wiring overhead (fewer manifest entries) while keeping Apple frameworks isolated per target.
+
+---
+
+## 6. Relux Integration (Keeping UDF and avoiding double-processing)
+
+### 6.1 Problem: “Two sagas react to one effect”
+
+If UI continues dispatching `GameEffect.placeTile(...)`, both the local engine saga and the multiplayer saga could react, causing:
+
+- accidental “local execution” on clients
+- race conditions / duplicate commits
+
+### 6.2 Solution: split “public command” vs “engine execution”
+
+Introduce two effect layers:
+
+- **`GameCommandEffect`** (public input):
+  - emitted by UI containers (via a router)
+  - emitted by multiplayer when receiving `CommandCommitted`
+
+- **`GameEngineEffect`** (internal execution-only):
+  - consumed only by `GameLoopSaga`
+  - never dispatched directly by UI
+
+Routing rules:
+
+- **Single-player / Hot-seat**
+  - `GameCommandEffect` → router → `GameEngineEffect` immediately (local execution).
+
+- **Multiplayer Host**
+  - Local `GameCommandEffect` → validate/commit → broadcast `CommandCommitted` → apply via `GameCommandEffect` → router → `GameEngineEffect`.
+  - (Host applies committed path too, so host and clients behave the same.)
+
+- **Multiplayer Client**
+  - Local `GameCommandEffect` → send `CommandProposed` → wait for `CommandCommitted`.
+  - On `CommandCommitted`, dispatch `GameCommandEffect` and execute via router.
+
+### 6.3 `GameInputRouting` (UI stays stable)
+
+UI containers call an injected router:
+
+```swift
+protocol GameInputRouting: Sendable {
+    func submit(_ command: GameCommand) async
+}
+```
+
+Implementations:
+
+- `LocalGameInputRouter`: dispatches `GameCommandEffect` directly.
+- `MultiplayerGameInputRouter`: sends to MultiplayerService (client), or commits locally then broadcasts (host).
+
+This keeps SwiftUI views unchanged and respects the “dispatching lives in Containers” rule.
+
+---
+
+## 7. Session Manifest & Compatibility
+
+We require a **Session Manifest** to ensure every peer is playing the same rules/content.
+
+### 7.1 Manifest contents
+
+At minimum:
+
+- `protocolVersion`
+- `sessionID`
+- `rulesVersion` (app build semantic version + a multiplayer rules schema version)
+- `tileDatabaseIdentity` (mode + hash)
+- `players` mapping:
+  - list of `PlayerColor` and controlling `PeerID`
+  - local vs remote players (`PlayerType.remoteNetwork` already exists)
+- `startTileID`, `startCoordinate`
+- `deckOrder` (explicit list of tile IDs in draw order)
+
+The authority generates the manifest and distributes it:
+
+- on session start
+- on late join
+- on resync
+
+If manifest is incompatible, the client must reject the session with an explicit error (UI-friendly).
+
+### 7.2 Compatibility reject rules (must-have)
+
+Handshake must reject sessions when:
+
+- `protocolVersion` is incompatible.
+- `tileDatabaseIdentity.hash` mismatches (peers have different tile DB content).
+- `rulesVersion` is incompatible (if the rule set changed in a gameplay-impacting way).
+
+---
+
+## 8. Wire Protocol (Transport-agnostic)
+
+### 8.1 Envelope
+
+All transports send the same encoded envelope:
+
+```swift
+struct Envelope: Codable, Sendable {
+    var protocolVersion: Int
+    var sessionID: UUID
+    var sender: PeerID
+    var messageID: UUID
+    var seq: Int?                 // present only for committed commands
+    var kind: Kind
+    var payload: Data             // encoded payload per kind
+}
+```
+
+`Kind` includes:
+
+- `hello` / `welcome`
+- `manifest`
+- `commandProposed`
+- `commandCommitted`
+- `rejectCommand`
+- `syncRequest` / `syncResponse`
+- `ping` / `pong` (optional)
+
+### 8.2 Ordering rules
+
+- Only `commandCommitted` participates in the canonical `seq` ordering.
+- Clients apply commands strictly in ascending `seq`.
+- If a client detects a gap (received `seq = n` but has applied only up to `n-2`), it requests `syncResponse(fromSeq: n-1)`.
+
+### 8.3 Idempotency
+
+- `messageID` + `seq` are used to deduplicate.
+- Authority includes `clientCommandID` in `commandCommitted` to allow the proposer to correlate a commit with their UI action.
+
+### 8.4 Canonical flows (sequence diagrams)
+
+**Propose / Commit (host-authoritative)**
+
+```text
+Client -> Host: commandProposed(commandID, command)
+Host   -> All:  commandCommitted(seq, commandID, command)
+All    -> All:  apply(command) when seq is next
+```
+
+**Late join / resync**
+
+```text
+Joiner -> Host: syncRequest(fromSeq: lastAppliedSeq + 1)
+Host   -> Joiner: syncResponse(manifest, committedCommands[fromSeq...])
+Joiner -> Joiner: apply until caught up, then enter live mode
+```
+
+---
+
+## 9. Sync Strategy: Command Log first, Snapshot fallback
+
+### 9.1 Why a fallback is required
+
+The current codebase contains non-deterministic identifiers (e.g. `UUID()` and `Date()` appear in model/state types), which can cause:
+
+- snapshot comparisons to differ across peers
+- rare divergence if any non-deterministic values influence game logic ordering
+
+We do not want multiplayer correctness to depend on “perfect determinism” from day one.
+
+### 9.2 Strategy
+
+1. **Primary:** apply ordered command commits and run the normal game loop.
+2. **Secondary:** periodic “state hash” checks (hash only stable gameplay fields).
+3. **Recovery:** on hash mismatch or late join, request and apply a **canonical snapshot** from the authority.
+
+Snapshot payload should be a multiplayer-specific DTO, not necessarily `GameStateSnapshot` as-is. It should exclude:
+
+- `GameLogEvent.id` and `timestamp`
+- other UI-only or time-based values
+
+We can still keep local logs by generating them from commits on each peer.
+
+### 9.3 Determinism contract (what “same state” means)
+
+For multiplayer correctness and tests, define a **sync-relevant** view of state and compute any drift hashes from that view only.
+
+Examples of sync-relevant fields:
+
+- turn/phase (`phase`, `activePlayerIndex`, bonus status)
+- player scores and inventory
+- deck state / remaining deck order (or counts, depending on the mode)
+- placed tiles (`BoardSnapshot` contents: tile IDs + coordinates + rotations)
+- topology/scoring progress as needed for validation (`TopologySnapshot`, `scoredFeatures`)
+
+Examples of local-only / non-authoritative fields:
+
+- ephemeral HUD messages (`placementMessage`)
+- logs with time/UUID (`GameLogEvent.id`, `GameLogEvent.timestamp`)
+- debug overlays and UI preferences
+
+Known determinism risks in the current codebase include runtime-generated identifiers (e.g. `UUID()` usage in topology/system identifiers). Command-log sync remains the primary mechanism, but resync/snapshot fallback is required until deterministic identifiers are enforced for any sync-relevant data.
+
+---
+
+## 10. Transport Abstraction
+
+### 10.1 Transport protocol (DIP boundary)
+
+Transports should be minimal and capability-driven:
+
+```swift
+public protocol MultiplayerTransport: Actor {
+    var id: String { get }
+    var capabilities: TransportCapabilities { get }
+    var peerEvents: AsyncStream<PeerEvent> { get }
+    var incoming: AsyncStream<Envelope> { get }
+    func connect() async throws
+    func disconnect() async
+    func send(_ envelope: Envelope, to peers: Set<PeerID>) async throws
+    func broadcast(_ envelope: Envelope) async throws
+}
+```
+
+Transport implementations are responsible for:
+
+- translating transport-native peer IDs into `PeerID`
+- maintaining connection lifecycle and discovery/invites where applicable
+
+### 10.2 SharePlay (priority 1)
+
+Key design constraints:
+
+- Messages are “session scoped” and participants can join late.
+- Do not assume a late joiner received earlier messages; always send manifest + log on join.
+- Use reliable delivery mode for `commandCommitted` and `manifest`.
+
+### 10.3 MultipeerConnectivity (LAN)
+
+- Use `MCSession` reliable mode for authoritative messages.
+- Discovery/invite UI is separate from gameplay; treat it as lobby/session UI.
+- Late join requires explicit sync (same as SharePlay).
+
+### 10.4 Dedicated Server (Internet)
+
+Two modes:
+
+1. **Relay server (fastest to ship)**
+   - server handles rooms, presence, log persistence for reconnect
+   - host still validates/commits
+
+2. **Server-authoritative (most robust/secure)**
+   - server validates/commits and becomes authority
+   - clients become thin and cannot cheat
+
+Client implementation stays the same because the authority role is abstracted.
+
+### 10.5 Nearby “Wi‑Fi Aware” / future transports
+
+We intentionally model “nearby” as “just another transport”.
+
+If Apple-provided Wi‑Fi Aware APIs are unavailable/insufficient, we can implement a nearby transport using `Network.framework` (Bonjour/NWBrowser/NWListener) behind the same interface.
+
+---
+
+## 11. Multiplayer Engine (Transport-agnostic)
+
+`MultiplayerCore` contains an actor (or small cluster of actors) that owns session logic:
+
+- host/client role
+- peer list + player mapping
+- manifest distribution
+- ordered commit log
+- resync handling
+
+Suggested components:
+
+- `SessionCoordinator` (actor): lifecycle, role, peer updates
+- `CommandAuthority` (host/server): validate + commit ordering
+- `CommandReplicator` (client): propose, wait, apply commits
+- `SyncManager`: resync requests/responses, snapshot restore
+
+---
+
+## 12. Validation & Authority
+
+Authority must validate:
+
+- It is the correct player’s turn (`activePlayerIndex` / mapped `PlayerColor`).
+- The command is legal (placement validation, piece availability).
+
+We should prefer “validate inside the game loop” rather than duplicating rules in multiplayer:
+
+- Authority receives `GameCommand`.
+- It routes to the same internal execution path used by single-player.
+- If execution fails, it responds with `rejectCommand(reason)`.
+
+---
+
+## 13. UI/UX Implications (High-level)
+
+Add a multiplayer lobby flow with:
+
+- mode selection (SharePlay, Local Network, Server)
+- player mapping (peer ↔ color)
+- connection state indicators (connecting/connected/paused)
+- “waiting for host” and “syncing…” states
+
+Maintain the existing container/view separation:
+
+- containers dispatch `MultiplayerEffect` and `GameCommandEffect`
+- views remain pure and call callbacks
+
+---
+
+## 14. Security & Privacy
+
+### 14.1 SharePlay
+
+- Transport security is provided by Apple.
+- Still treat peers as untrusted for game commands: only authority commits.
+
+### 14.2 Dedicated server
+
+- Use authenticated sessions (room tokens).
+- Authority validation prevents most cheating.
+- Optional later: server-authoritative mode for anti-cheat and persistence.
+
+---
+
+## 15. Testing Strategy
+
+### 15.1 In-memory transport
+
+Add `InMemoryTransport` for deterministic tests:
+
+- simulate multiple peers
+- inject packet reordering/drops to validate resync logic
+
+### 15.2 Deterministic replay tests
+
+At minimum:
+
+- “host + client apply same committed commands → stable gameplay hash matches”
+- “late joiner gets manifest + log → matches host”
+- “gap detection triggers resync and recovers”
+
+### 15.3 Serialization tests
+
+- encode/decode `Envelope`, `GameCommand`, `SessionManifest` across versions (golden tests).
+
+---
+
+## 16. Rollout Plan (Phased)
+
+1. **Phase 0 (Design lock-in + determinism hardening)**
+   - finalize this RFC, choose authority model for server mode, decide host migration stance
+   - enforce the “committed move is self-contained” rule (e.g. `placeTile` must use the command’s rotation)
+   - add multiplayer determinism tests for “no legal placement → requeue” and bonus-turn flows
+
+2. **Phase 1 (Core foundations)**
+   - implement `MultiplayerCore` protocol + command models + in-memory transport + tests
+   - integrate `GameCommandEffect` / `GameEngineEffect` routing in app
+
+3. **Phase 2 (SharePlay MVP)**
+   - implement `MultiplayerSharePlay` transport
+   - lobby UI + join/sync flow
+
+4. **Phase 3 (MultipeerConnectivity)**
+   - implement `MultiplayerMultipeer` transport
+
+5. **Phase 4 (Dedicated server)**
+   - implement `MultiplayerWebSocket` transport
+   - decide relay vs server-authoritative (or support both)
+
+---
+
+## 17. Open Questions / Decisions Needed
+
+1. **Host migration:** if host disconnects mid-game, do we end the session, pause, or elect a new host?
+2. **Multiple local players per device:** allow “2 players on iPad + remote peers”?
+3. **Dedicated server mode:** relay (simpler) vs server-authoritative (secure) vs both?
+4. **Canonical snapshot format:** what fields are authoritative, and which are local-only (logs, debug)?
+5. **Drift detection:** what “stable hash” should we use, and how often do we check it?
+
+---
+
+## Appendix A: Data Flow (Reference)
+
+```text
+SwiftUI Container
+   └─ GameInputRouting.submit(GameCommand)
+       └─ GameCommandEffect (Relux)
+           └─ GameCommandRouterSaga
+               ├─ single-player: dispatch GameEngineEffect
+               ├─ host: commit + broadcast, then dispatch GameEngineEffect
+               └─ client: propose to host, wait for commit
+
+MultiplayerTransport (SharePlay / Multipeer / WebSocket)
+   └─ incoming Envelope stream
+       └─ MultiplayerSaga
+           ├─ apply manifest / peer updates
+           └─ on commandCommitted(seq, command):
+                dispatch GameCommandEffect
+```
+
+## Appendix B: Platform requirements checklist (validate during implementation)
+
+These items must be validated against current Apple tooling and project settings before shipping:
+
+- SharePlay: GroupActivities capability / entitlements and an appropriate `GroupActivity` definition.
+- Local network: `NSLocalNetworkUsageDescription` (and Bonjour config if discovery uses it).
+- Internet server: ATS settings (if needed), auth tokens, reconnect policy, and privacy disclosures.

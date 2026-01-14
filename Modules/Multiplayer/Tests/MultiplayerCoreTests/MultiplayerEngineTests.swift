@@ -1,0 +1,158 @@
+import Foundation
+import Testing
+import MultiplayerAPI
+@testable import MultiplayerCore
+
+@Suite("Multiplayer engine", .serialized)
+struct MultiplayerEngineTests {
+    @Test
+    func hostSendsSyncOnPeerJoin() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostPeer: "host", clientPeer: "client")
+
+        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport)
+        let client = MultiplayerEngine(transport: clientTransport)
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+    }
+
+    @Test
+    func clientProposesHostCommitsInOrder() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostPeer: "host", clientPeer: "client")
+
+        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport)
+        let client = MultiplayerEngine(transport: clientTransport)
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced
+        }
+
+        try await client.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
+        }
+    }
+
+    @Test
+    func sharePlayConnectThenBecomeHostSyncsAndAppliesCommands() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostPeer: "a", clientPeer: "b")
+
+        let hostTransport = InMemoryTransport(peerID: "a", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "b", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport)
+        let client = MultiplayerEngine(transport: clientTransport)
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let clientSnapshot = await client.currentSnapshot()
+            return clientSnapshot.sync == .synced && clientSnapshot.manifest?.sessionID == sessionID
+        }
+
+        try await client.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
+        }
+    }
+
+    @Test
+    func onlyLobbyHostCanBecomeHost() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostPeer: "b", clientPeer: "a")
+
+        let notHostTransport = InMemoryTransport(peerID: "b", hub: hub)
+        let hostTransport = InMemoryTransport(peerID: "a", hub: hub)
+
+        let notHost = MultiplayerEngine(transport: notHostTransport)
+        let host = MultiplayerEngine(transport: hostTransport)
+
+        try await host.startClient()
+        try await notHost.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await notHost.currentSnapshot()
+            return snapshot.connection.isConnected
+        }
+
+        do {
+            try await notHost.becomeHost(manifest: manifest)
+            Issue.record("Expected notLobbyHost error")
+        } catch let error as MultiplayerEngineError {
+            #expect(error == .notLobbyHost)
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    private func makeManifest(sessionID: UUID, hostPeer: PeerID, clientPeer: PeerID) -> SessionManifest {
+        let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
+        let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])
+        return SessionManifest(
+            sessionID: sessionID,
+            rulesVersion: "TEST_RULES",
+            tileDatabase: tileDB,
+            startCoordinate: .init(x: 0, y: 0),
+            decks: decks,
+            players: [
+                PlayerAssignment(peerID: hostPeer, playerColor: .yellow),
+                PlayerAssignment(peerID: clientPeer, playerColor: .red)
+            ]
+        )
+    }
+
+    private func waitUntil(timeout: TimeInterval, condition: @escaping @Sendable () async -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if await condition() { return }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        throw TimeoutError()
+    }
+}
+
+private struct TimeoutError: Error {}
+
+private extension MultiplayerConnectionState {
+    var isConnected: Bool {
+        if case .connected = self { return true }
+        return false
+    }
+}

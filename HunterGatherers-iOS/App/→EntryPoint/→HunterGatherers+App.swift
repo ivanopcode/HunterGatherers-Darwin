@@ -47,6 +47,11 @@ struct HunterGatherers: App {
         await actions {
             OrientationEffect.startMonitoring
         }
+
+        // Start listening for SharePlay sessions so invited devices join automatically.
+        await actions {
+            MultiplayerEffect.startSharePlayListening
+        }
     }
 }
 
