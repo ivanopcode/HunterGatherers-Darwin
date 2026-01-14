@@ -8,6 +8,13 @@ import HunterGatherersGameLoop
 import UIKit
 #endif
 
+/// Relux saga bridging `MultiplayerEngine` events into the game loop.
+///
+/// Responsibilities:
+/// - starts the multiplayer engine (SharePlay listener) when the app requests it
+/// - updates `MultiplayerState` with `MultiplayerSnapshot` values for UI
+/// - routes committed multiplayer commands into `GameLoopSaga` by dispatching `GameEffect`s
+/// - coordinates recovery flows (full resync) when the engine reports a desync
 public actor MultiplayerSaga: Relux.Saga {
     private let engine: MultiplayerEngine
 
@@ -22,10 +29,14 @@ public actor MultiplayerSaga: Relux.Saga {
         self.engine = engine
     }
 
+    /// Injects an isolated dispatcher for testing.
     public func injectDispatcher(_ dispatcher: Relux.Dispatcher) {
         self._injectedDispatcher = dispatcher
     }
 
+    /// The dispatcher used to emit Relux actions/effects.
+    ///
+    /// In production this is `Relux.shared.dispatcher`. Tests can inject a local dispatcher.
     public var dispatcher: Relux.Dispatcher {
         get async {
             if let d = _injectedDispatcher { return d }
@@ -33,6 +44,9 @@ public actor MultiplayerSaga: Relux.Saga {
         }
     }
 
+    /// Handles multiplayer-related effects.
+    ///
+    /// The UI layer dispatches `MultiplayerEffect` values, and this saga performs the required side effects.
     public func apply(_ effect: any Relux.Effect) async {
         guard let effect = effect as? MultiplayerEffect else { return }
 

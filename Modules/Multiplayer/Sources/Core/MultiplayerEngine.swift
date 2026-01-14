@@ -3,14 +3,31 @@ import Foundation
 import MultiplayerAPI
 import HunterGatherersCore
 
+/// Events emitted by `MultiplayerEngine`.
 public enum MultiplayerEngineEvent: Sendable, Equatable {
+    /// A new snapshot of multiplayer state for UI.
     case snapshot(MultiplayerSnapshot)
+    /// A committed command is ready to be applied to the local game loop.
     case readyToApply(sessionID: UUID, command: CommittedCommand)
+    /// A proposed command was rejected by the host.
     case rejected(commandID: UUID, reason: String)
+    /// The client detected a desync and should restart the match from the manifest and resync from seq 1.
     case needsFullResync(reason: String)
+    /// A match ended and peers should transition back to lobby/setup state.
     case matchEnded(MatchEndedPayload)
 }
 
+/// Transport-agnostic multiplayer session engine.
+///
+/// Responsibilities:
+/// - maintains lobby state and lobby-host election
+/// - establishes `PeerID` ↔ `ClientID` mapping via handshake (`hello`)
+/// - coordinates host-authoritative command replication (`commandProposed` → `commandCommitted`)
+/// - pauses the match when connectivity is uncertain ("never play in the void")
+/// - detects desync and requests full resync (manifest + committed log)
+///
+/// The engine is intentionally unaware of UI and game rules. It emits committed commands as events so that the
+/// application can route them into the existing Relux game loop.
 public actor MultiplayerEngine {
     private enum HeartbeatConfig {
         static let intervalSeconds: TimeInterval = 1.5
@@ -23,6 +40,9 @@ public actor MultiplayerEngine {
     }
 
     private enum LobbyConfig {
+        /// Sentinel session ID used to scope lobby messages.
+        ///
+        /// Each match uses a unique `SessionManifest.sessionID`.
         static let sessionID: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     }
 
@@ -70,6 +90,7 @@ public actor MultiplayerEngine {
     private var cachedAppliedCommandsHash: (seq: Int, hex: String)?
 
     private var eventContinuation: AsyncStream<MultiplayerEngineEvent>.Continuation?
+    /// Stream of engine events (snapshots, commits, resync requests).
     public private(set) lazy var events: AsyncStream<MultiplayerEngineEvent> = {
         let (stream, continuation) = AsyncStream<MultiplayerEngineEvent>.makeStream()
         self.eventContinuation = continuation
@@ -78,6 +99,12 @@ public actor MultiplayerEngine {
 
     private var tasks: [Task<Void, Never>] = []
 
+    /// Creates a multiplayer engine.
+    ///
+    /// - Parameters:
+    ///   - transport: Transport adapter responsible for connectivity and delivering envelopes.
+    ///   - localClientID: Stable identity for the current device/user (persisted by the app).
+    ///   - validator: Optional command validator used by the host to accept/reject proposed commands.
     public init(
         transport: any MultiplayerTransport,
         localClientID: ClientID,
@@ -92,6 +119,10 @@ public actor MultiplayerEngine {
         eventContinuation?.finish()
     }
 
+    /// Starts the engine as host and connects the transport.
+    ///
+    /// This path is primarily used for non-SharePlay transports (or tests) where the host starts the match
+    /// before peers join. SharePlay typically connects first and then uses `becomeHost(manifest:)`.
     public func startHosting(manifest: SessionManifest) async throws {
         await reset()
         role = .host
@@ -101,6 +132,9 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
+    /// Starts the engine as a non-host client and connects the transport.
+    ///
+    /// The engine will wait for a manifest and sync responses from the host.
     public func startClient() async throws {
         await reset()
         role = .client
@@ -134,7 +168,7 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
-    /// Leaves the current transport session but keeps the engine running so it can join a future session.
+    /// Leaves the current transport session but keeps the engine alive to join a future session.
     public func leaveSession() async {
         await transport.disconnect()
     }
@@ -158,6 +192,7 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
+    /// Stops the engine and disconnects the transport.
     public func stop() async {
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
@@ -171,6 +206,10 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
+    /// Submits a gameplay command.
+    ///
+    /// - Host: validates and commits immediately.
+    /// - Client: proposes the command to the host.
     public func submit(_ command: GameCommand) async throws {
         guard let local = localPeerID else {
             throw MultiplayerTransportError.notConnected
@@ -195,6 +234,9 @@ public actor MultiplayerEngine {
         }
     }
 
+    /// Ends the active match.
+    ///
+    /// Only the match host may end the match. Non-host peers should call `leaveSession()` instead.
     public func endMatch(message: String? = nil) async throws {
         guard let localPeerID else { throw MultiplayerTransportError.notConnected }
         guard let manifest else { throw MultiplayerEngineError.noActiveMatch }
@@ -206,6 +248,9 @@ public actor MultiplayerEngine {
         await handleMatchEnded(payload, sessionID: manifest.sessionID)
     }
 
+    /// Updates the local lobby identity (name/color/ready) and sends it to the lobby host.
+    ///
+    /// This method is ignored once a match manifest is active.
     public func updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool) async throws {
         guard let localPeer = localPeerID else {
             throw MultiplayerTransportError.notConnected
@@ -246,6 +291,7 @@ public actor MultiplayerEngine {
         try await transport.broadcast(envelope)
     }
 
+    /// Returns a point-in-time snapshot of multiplayer state for UI.
     public func currentSnapshot() -> MultiplayerSnapshot {
         buildSnapshot()
     }

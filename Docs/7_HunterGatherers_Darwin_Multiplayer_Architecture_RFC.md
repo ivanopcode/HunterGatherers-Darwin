@@ -1,7 +1,7 @@
 # HunterGatherers-Darwin Multiplayer Architecture RFC
 
 **Status:** Draft (RFC)  
-**Last updated:** 2026-01-13  
+**Last updated:** 2026-01-14  
 **Primary priority:** SharePlay (internet)  
 **Secondary options:** MultipeerConnectivity (LAN), Dedicated Server (WebSocket)  
 **Future options:** Nearby via Network.framework / other transports
@@ -15,7 +15,7 @@ This RFC proposes a multiplayer architecture for **Tundra Clans** that:
 1. Preserves the project’s existing **DDD** boundaries and **Darwin Relux** unidirectional data flow.
 2. Keeps the **Core Engine** (`Modules/HunterGatherersCore`) completely networking-agnostic.
 3. Supports multiple multiplayer “transports” behind a single abstraction, with **SharePlay** as first-class.
-4. Uses a **host-authoritative, ordered command log** as the primary sync strategy, with a **snapshot resync fallback** for resilience and determinism gaps.
+4. Uses a **host-authoritative, ordered command log** as the primary sync strategy, with **log-based full resync** and **desync detection** for resilience.
 
 The design is intentionally modular: the game engine remains pure, while networking lives in a dedicated bounded context that emits *domain commands* into the game loop through a strict routing layer.
 
@@ -106,6 +106,21 @@ Protocol shape:
 
 This avoids optimistic local apply/rollback complexity for a turn-based game.
 
+### 4.3 Robustness principle: never “play in the void”
+
+Real-world transports (SharePlay especially) can temporarily stop delivering events without immediately producing a clear
+`.peerLeft`/`.disconnected` notification.
+
+**Hard rule (v1):** if connectivity is uncertain, the match **pauses** and **local input is disabled** until the session
+is confidently consistent again.
+
+We enforce this through:
+
+- **Host heartbeats** (ping/pong) with timeouts.
+- **Host-reported pause reason** (host decides which seated player is missing).
+- **Out-of-sync command rejection** (clients must be in the same `baseSeq` as host before host commits).
+- **Desync detection** (host sends a digest of the applied command log; clients compare and trigger a full resync).
+
 ---
 
 ## 5. Bounded Contexts & Modules
@@ -120,79 +135,47 @@ The multiplayer context communicates to the game loop only through:
 - `GameCommand` (domain intent)
 - `GameSync` (resync snapshots / hashes)
 
-### 5.2 Proposed module/package structure
+### 5.2 Implemented package structure (current)
+
+This RFC is implemented as a single SwiftPM package with multiple products:
 
 ```
-Modules/
-  MultiplayerCore/              # Pure Swift (no Apple networking imports)
-    Sources/
-      MultiplayerCore/
-        Protocol/
-        Models/
-        Engine/
-        Relux/                  # MultiplayerState + MultiplayerSaga + routing glue
-    Tests/
-
-  MultiplayerSharePlay/         # GroupActivities + GroupSessionMessenger adapter
-    Sources/
-    Tests/
-
-  MultiplayerMultipeer/         # MultipeerConnectivity adapter
-    Sources/
-    Tests/
-
-  MultiplayerWebSocket/         # Dedicated server adapter (optional)
-    Sources/
-    Tests/
+Modules/Multiplayer/
+  Package.swift
+  Sources/
+    API/        # MultiplayerAPI (wire models + transport protocol + commands)
+    Core/       # MultiplayerCore (transport-agnostic MultiplayerEngine)
+    SharePlay/  # MultiplayerSharePlay (GroupActivities transport adapter)
+  Tests/
+    MultiplayerCoreTests/
 ```
 
-Notes:
-
-- `MultiplayerCore` must be importable by both the app target and tests.
-- Concrete transport modules are optional dependencies of the app (wired via DI).
-- `.packages/` remains vendor-only; all new modules live under `Modules/`.
-
-### 5.3 Packaging option (single package, multiple targets)
-
-As an alternative to multiple SwiftPM packages, we can place everything under a single `Modules/Multiplayer/` package with multiple targets/products (e.g. `MultiplayerAPI`, `MultiplayerCore`, `MultiplayerSharePlay`, `MultiplayerMultipeer`, `MultiplayerWebSocket`, `MultiplayerRelux`).
-
-This can reduce wiring overhead (fewer manifest entries) while keeping Apple frameworks isolated per target.
+- `MultiplayerAPI` contains only contracts and Codable models.
+- `MultiplayerCore` contains the session/ordering/resync logic and does not import Apple networking frameworks.
+- `MultiplayerSharePlay` adapts GroupActivities to `MultiplayerTransport`.
+- App bridging (Relux saga + UI) remains in `HunterGatherers-iOS/App/Multiplayer`.
 
 ---
 
 ## 6. Relux Integration (Keeping UDF and avoiding double-processing)
 
-### 6.1 Problem: “Two sagas react to one effect”
+### 6.1 Problem: “Two sources of truth for input”
 
 If UI continues dispatching `GameEffect.placeTile(...)`, both the local engine saga and the multiplayer saga could react, causing:
 
 - accidental “local execution” on clients
 - race conditions / duplicate commits
 
-### 6.2 Solution: split “public command” vs “engine execution”
+### 6.2 Implemented routing (current)
 
-Introduce two effect layers:
+We currently route at the **SwiftUI Container** boundary:
 
-- **`GameCommandEffect`** (public input):
-  - emitted by UI containers (via a router)
-  - emitted by multiplayer when receiving `CommandCommitted`
+- In hot-seat mode, containers dispatch `GameEffect.*` directly.
+- In SharePlay match mode, containers dispatch `MultiplayerEffect.submit(GameCommand)`.
+- `MultiplayerSaga` listens to `MultiplayerEngine.events` and applies only **committed** commands by dispatching
+  the corresponding `GameEffect.*` into the existing `GameLoopSaga` pipeline.
 
-- **`GameEngineEffect`** (internal execution-only):
-  - consumed only by `GameLoopSaga`
-  - never dispatched directly by UI
-
-Routing rules:
-
-- **Single-player / Hot-seat**
-  - `GameCommandEffect` → router → `GameEngineEffect` immediately (local execution).
-
-- **Multiplayer Host**
-  - Local `GameCommandEffect` → validate/commit → broadcast `CommandCommitted` → apply via `GameCommandEffect` → router → `GameEngineEffect`.
-  - (Host applies committed path too, so host and clients behave the same.)
-
-- **Multiplayer Client**
-  - Local `GameCommandEffect` → send `CommandProposed` → wait for `CommandCommitted`.
-  - On `CommandCommitted`, dispatch `GameCommandEffect` and execute via router.
+This preserves UDF and ensures the engine is still the single executor of game rules.
 
 ### 6.3 `GameInputRouting` (UI stays stable)
 
@@ -204,12 +187,8 @@ protocol GameInputRouting: Sendable {
 }
 ```
 
-Implementations:
-
-- `LocalGameInputRouter`: dispatches `GameCommandEffect` directly.
-- `MultiplayerGameInputRouter`: sends to MultiplayerService (client), or commits locally then broadcasts (host).
-
-This keeps SwiftUI views unchanged and respects the “dispatching lives in Containers” rule.
+We may still introduce an explicit router abstraction later, but the current code already keeps views pure and dispatching
+in containers.
 
 ---
 
@@ -258,11 +237,9 @@ Handshake must reject sessions when:
 **Why this matters**
 
 To keep the architecture SOLID and transport-agnostic, the game should reason about **seats**, not transport identities.
-The multiplayer layer maps `PeerID` → `ClientID` (v2) → `Seat`.
+The multiplayer layer maps `PeerID` → `ClientID` (v1) → `Seat`.
 
-**v2 capability: host reassignment**
-
-**v2 capability: host reassignment**
+**v2 capability: seat reassignment**
 
 When a player leaves mid-match, the host can assign that seat to a different participant:
 
@@ -276,31 +253,21 @@ This keeps deterministic game state replay intact while allowing a better UX for
 
 ## 8. Wire Protocol (Transport-agnostic)
 
-### 8.1 Envelope
+### 8.1 Envelope (current)
 
-All transports send the same encoded envelope:
+All transports exchange a single versioned envelope type:
 
-```swift
-struct Envelope: Codable, Sendable {
-    var protocolVersion: Int
-    var sessionID: UUID
-    var sender: PeerID
-    var messageID: UUID
-    var seq: Int?                 // present only for committed commands
-    var kind: Kind
-    var payload: Data             // encoded payload per kind
-}
-```
+- `protocolVersion` (currently exact-match)
+- `sessionID` (scopes lobby vs match)
+- `sender` (`PeerID`)
+- `messageID` + `sentAt`
+- `payload` (`MultiplayerPayload`)
 
-`Kind` includes:
+Important session scoping rules:
 
-- `hello` / `welcome`
-- `manifest`
-- `commandProposed`
-- `commandCommitted`
-- `rejectCommand`
-- `syncRequest` / `syncResponse`
-- `ping` / `pong` (optional)
+- **Lobby session** uses a fixed sentinel UUID: `00000000-0000-0000-0000-000000000000`.
+- **Match session** uses `SessionManifest.sessionID` (new UUID per match).
+- **Out-of-band payloads** (`hello`, `ping`, `pong`) are processed even when `sessionID` doesn’t match the current match.
 
 ### 8.2 Ordering rules
 
@@ -311,14 +278,14 @@ struct Envelope: Codable, Sendable {
 ### 8.3 Idempotency
 
 - `messageID` + `seq` are used to deduplicate.
-- Authority includes `clientCommandID` in `commandCommitted` to allow the proposer to correlate a commit with their UI action.
+- `commandID` allows the proposer to correlate a `commandCommitted` with their original UI intent.
 
 ### 8.4 Canonical flows (sequence diagrams)
 
 **Propose / Commit (host-authoritative)**
 
 ```text
-Client -> Host: commandProposed(commandID, command)
+Client -> Host: commandProposed(commandID, baseSeq, command)
 Host   -> All:  commandCommitted(seq, commandID, command)
 All    -> All:  apply(command) when seq is next
 ```
@@ -331,31 +298,48 @@ Host   -> Joiner: syncResponse(manifest, committedCommands[fromSeq...])
 Joiner -> Joiner: apply until caught up, then enter live mode
 ```
 
+### 8.5 “Never play in the void”: baseSeq proposal validation
+
+To prevent a temporarily disconnected client from proposing a command based on an outdated command log:
+
+- `commandProposed` includes `baseSeq` (the proposer’s last applied sequence number).
+- The host rejects proposals where `baseSeq != host.lastAppliedSeq` and sends a targeted `syncResponse`.
+
+This is transport-agnostic and works for SharePlay’s delayed participant updates.
+
+### 8.6 Desync detection and recovery
+
+The host periodically sends heartbeats:
+
+- `ping(activeMatchSessionID, lastAppliedSeq, appliedCommandsHash, pausedClientID)`
+
+Clients:
+
+- pause if host heartbeat is stale
+- pause if host reports a paused seat (`pausedClientID`)
+- compare `appliedCommandsHash` when `lastAppliedSeq` matches; if hashes differ, enter `.resyncing`
+  and trigger a **full resync from seq 1**
+
 ---
 
-## 9. Sync Strategy: Command Log first, Snapshot fallback
+## 9. Sync Strategy: Command Log first, Full Resync (v1)
 
-### 9.1 Why a fallback is required
+### 9.1 Why full resync exists
 
-The current codebase contains non-deterministic identifiers (e.g. `UUID()` and `Date()` appear in model/state types), which can cause:
+Even with ordered commits, real networks can create cases where a client misses an important lifecycle message, or where
+non-deterministic values leak into sync-relevant state. SharePlay can also delay peer status updates.
 
-- snapshot comparisons to differ across peers
-- rare divergence if any non-deterministic values influence game logic ordering
+v1 chooses a conservative strategy:
 
-We do not want multiplayer correctness to depend on “perfect determinism” from day one.
+- detect the risk early (heartbeat + hash)
+- pause the match
+- rebuild from a known-good manifest + authoritative command log
 
-### 9.2 Strategy
+### 9.2 Strategy (v1)
 
-1. **Primary:** apply ordered command commits and run the normal game loop.
-2. **Secondary:** periodic “state hash” checks (hash only stable gameplay fields).
-3. **Recovery:** on hash mismatch or late join, request and apply a **canonical snapshot** from the authority.
-
-Snapshot payload should be a multiplayer-specific DTO, not necessarily `GameStateSnapshot` as-is. It should exclude:
-
-- `GameLogEvent.id` and `timestamp`
-- other UI-only or time-based values
-
-We can still keep local logs by generating them from commits on each peer.
+1. **Primary:** apply ordered committed commands and run the normal game loop.
+2. **Detection:** host broadcasts `appliedCommandsHash` in heartbeat.
+3. **Recovery:** on hash mismatch or other detection, client restarts from the manifest and requests the full committed log.
 
 ### 9.3 Determinism contract (what “same state” means)
 
@@ -375,7 +359,10 @@ Examples of local-only / non-authoritative fields:
 - logs with time/UUID (`GameLogEvent.id`, `GameLogEvent.timestamp`)
 - debug overlays and UI preferences
 
-Known determinism risks in the current codebase include runtime-generated identifiers (e.g. `UUID()` usage in topology/system identifiers). Command-log sync remains the primary mechanism, but resync/snapshot fallback is required until deterministic identifiers are enforced for any sync-relevant data.
+Known determinism risks in the current codebase include runtime-generated identifiers (e.g. `UUID()` usage in topology/system
+identifiers). v1 addresses this by being willing to **pause + rebuild** when a desync is detected.
+
+**Future (v2):** if log replay becomes too large, introduce a compact “sync snapshot” DTO or `GroupSessionJournal` transfer.
 
 ---
 
@@ -387,14 +374,17 @@ Transports should be minimal and capability-driven:
 
 ```swift
 public protocol MultiplayerTransport: Actor {
-    var id: String { get }
-    var capabilities: TransportCapabilities { get }
-    var peerEvents: AsyncStream<PeerEvent> { get }
-    var incoming: AsyncStream<Envelope> { get }
+    nonisolated var id: String { get }
+    nonisolated var capabilities: TransportCapabilities { get }
+
+    nonisolated var events: AsyncStream<MultiplayerTransportEvent> { get }
+    nonisolated var incomingEnvelopes: AsyncStream<MultiplayerEnvelope> { get }
+
     func connect() async throws
     func disconnect() async
-    func send(_ envelope: Envelope, to peers: Set<PeerID>) async throws
-    func broadcast(_ envelope: Envelope) async throws
+
+    func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws
+    func broadcast(_ envelope: MultiplayerEnvelope) async throws
 }
 ```
 
@@ -456,6 +446,19 @@ Suggested components:
 - `CommandReplicator` (client): propose, wait, apply commits
 - `SyncManager`: resync requests/responses, snapshot restore
 
+### 11.1 Implemented engine (current)
+
+The shipped `MultiplayerEngine` actor currently owns:
+
+- lobby host election (lowest `PeerID`)
+- `PeerID` ↔ `ClientID` mapping via `hello`/`pong` handshake
+- lobby state replication (host broadcasts `lobbySnapshot`)
+- match authority (host commits, clients propose)
+- strict ordering, gap detection, retrying `syncRequest`
+- host heartbeat + pause determination
+- desync detection via command-log digest
+- recovery hooks (`needsFullResync`, `beginFullResyncFromStart()`)
+
 ---
 
 ## 12. Validation & Authority
@@ -484,7 +487,7 @@ Add a multiplayer lobby flow with:
 
 Maintain the existing container/view separation:
 
-- containers dispatch `MultiplayerEffect` and `GameCommandEffect`
+- containers dispatch `MultiplayerEffect` (or `GameEffect` in hot-seat)
 - views remain pure and call callbacks
 
 ---
@@ -536,7 +539,7 @@ At minimum:
 
 2. **Phase 1 (Core foundations)**
    - implement `MultiplayerCore` protocol + command models + in-memory transport + tests
-   - integrate `GameCommandEffect` / `GameEngineEffect` routing in app
+   - integrate container-level routing: hot-seat uses `GameEffect.*`, multiplayer uses `MultiplayerEffect.submit(GameCommand)`
 
 3. **Phase 2 (SharePlay MVP)**
    - implement `MultiplayerSharePlay` transport
@@ -566,19 +569,15 @@ At minimum:
 
 ```text
 SwiftUI Container
-   └─ GameInputRouting.submit(GameCommand)
-       └─ GameCommandEffect (Relux)
-           └─ GameCommandRouterSaga
-               ├─ single-player: dispatch GameEngineEffect
-               ├─ host: commit + broadcast, then dispatch GameEngineEffect
-               └─ client: propose to host, wait for commit
+   ├─ hot-seat: dispatch GameEffect.*
+   └─ multiplayer: dispatch MultiplayerEffect.submit(GameCommand)
 
 MultiplayerTransport (SharePlay / Multipeer / WebSocket)
-   └─ incoming Envelope stream
-       └─ MultiplayerSaga
-           ├─ apply manifest / peer updates
-           └─ on commandCommitted(seq, command):
-                dispatch GameCommandEffect
+   └─ incoming MultiplayerEnvelope stream
+       └─ MultiplayerEngine (ordering/resync/heartbeat)
+           └─ MultiplayerSaga
+               ├─ updates MultiplayerState snapshot
+               └─ on readyToApply(committed command): dispatch GameEffect.* into GameLoopSaga
 ```
 
 ## Appendix B: Platform requirements checklist (validate during implementation)

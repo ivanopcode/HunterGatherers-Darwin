@@ -3,8 +3,18 @@ import Combine
 import GroupActivities
 import MultiplayerAPI
 
+/// SharePlay transport adapter backed by `GroupActivities`.
+///
+/// This transport listens for `TundraClansSharePlayActivity` sessions and, when a session is active, uses
+/// `GroupSessionMessenger` to exchange `MultiplayerEnvelope` messages.
+///
+/// Notes:
+/// - SharePlay participants can join late; higher layers must perform explicit lobby/match sync.
+/// - `PeerID` values are derived from `GroupSession.Participant.id.uuidString` and are ephemeral.
 public actor SharePlayTransport: MultiplayerTransport {
+    /// Transport identifier.
     public let id: String = "shareplay"
+    /// Transport capabilities (SharePlay messaging is ordered/reliable and supports targeted sends).
     public let capabilities: TransportCapabilities = .init(
         isOrderedReliable: true,
         supportsTargetedSend: true,
@@ -13,10 +23,12 @@ public actor SharePlayTransport: MultiplayerTransport {
 
     private let eventsStream: AsyncStream<MultiplayerTransportEvent>
     private let eventContinuation: AsyncStream<MultiplayerTransportEvent>.Continuation
+    /// Stream of transport connectivity events.
     public nonisolated var events: AsyncStream<MultiplayerTransportEvent> { eventsStream }
 
     private let incomingStream: AsyncStream<MultiplayerEnvelope>
     private let incomingContinuation: AsyncStream<MultiplayerEnvelope>.Continuation
+    /// Stream of incoming multiplayer envelopes received from the SharePlay session.
     public nonisolated var incomingEnvelopes: AsyncStream<MultiplayerEnvelope> { incomingStream }
 
     private var session: GroupSession<TundraClansSharePlayActivity>?
@@ -28,6 +40,7 @@ public actor SharePlayTransport: MultiplayerTransport {
     private var sessionListenerTask: Task<Void, Never>?
     private var sessionTasks: [Task<Void, Never>] = []
 
+    /// Creates a SharePlay transport.
     public init() {
         let (events, eventContinuation) = AsyncStream<MultiplayerTransportEvent>.makeStream()
         self.eventsStream = events
@@ -45,6 +58,9 @@ public actor SharePlayTransport: MultiplayerTransport {
         sessionTasks.forEach { $0.cancel() }
     }
 
+    /// Starts listening for SharePlay sessions.
+    ///
+    /// When a `GroupSession` becomes available, the transport joins it and begins emitting events/envelopes.
     public func connect() async throws {
         guard sessionListenerTask == nil else { return }
         eventContinuation.yield(.connecting)
@@ -56,10 +72,12 @@ public actor SharePlayTransport: MultiplayerTransport {
         }
     }
 
+    /// Leaves the current SharePlay session (if any).
     public func disconnect() async {
         await endCurrentSession(emitDisconnected: true, reason: .init(message: "Left SharePlay session."))
     }
 
+    /// Sends an envelope to a strict set of peers.
     public func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws {
         guard let messenger else { throw MultiplayerTransportError.notConnected }
         guard !peers.isEmpty else { return }
@@ -74,6 +92,7 @@ public actor SharePlayTransport: MultiplayerTransport {
         try await messenger.send(envelope, to: .only(Set(participants)))
     }
 
+    /// Broadcasts an envelope to all connected SharePlay participants.
     public func broadcast(_ envelope: MultiplayerEnvelope) async throws {
         guard let messenger else { throw MultiplayerTransportError.notConnected }
         try await messenger.send(envelope)
