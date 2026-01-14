@@ -288,9 +288,9 @@ struct MultiplayerEngineTests {
         await hub.dropNextCommandCommitted(seq: 1, forPeer: "bPeer")
         await hub.dropNextSyncRequest(from: "bPeer", to: "aPeer")
 
-        try await client.submit(.passMeepleAction)
-        try await client.submit(.passMeepleAction)
-        try await client.submit(.passMeepleAction)
+        try await host.submit(.passMeepleAction)
+        try await host.submit(.passMeepleAction)
+        try await host.submit(.passMeepleAction)
 
         try await waitUntil(timeout: 2.0) {
             let hostSnapshot = await host.currentSnapshot()
@@ -337,6 +337,111 @@ struct MultiplayerEngineTests {
             let hostSnapshot = await host.currentSnapshot()
             let clientSnapshot = await client.currentSnapshot()
             return hostSnapshot.manifest == nil && clientSnapshot.manifest == nil
+        }
+    }
+
+    @Test
+    func clientRecoversToLobbyAfterMissingMatchEndedWhileDisconnected() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        // Client goes offline and misses `matchEnded`.
+        await clientTransport.disconnect()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.matchState == .paused(reason: .playerDisconnected(.red))
+        }
+
+        // Host ends the match while client is disconnected.
+        try await host.endMatch()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.manifest == nil
+        }
+
+        // Client reconnects. It should recover to lobby via out-of-band host heartbeats.
+        try await clientTransport.connect()
+
+        try await waitUntil(timeout: 4.0) {
+            let clientSnapshot = await client.currentSnapshot()
+            return clientSnapshot.manifest == nil && clientSnapshot.matchState == .lobby
+        }
+    }
+
+    @Test
+    func clientDetectsDesyncViaHostHeartbeatHash() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        try await host.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
+        }
+
+        await hub.tamperNextPingHash(forPeer: "bPeer")
+
+        try await waitUntil(timeout: 4.0) {
+            let clientSnapshot = await client.currentSnapshot()
+            return clientSnapshot.matchState == .paused(reason: .resyncing)
         }
     }
 

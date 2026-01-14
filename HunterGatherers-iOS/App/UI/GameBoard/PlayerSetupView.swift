@@ -180,7 +180,7 @@ extension UI.GameBoard {
 
         private func startSharePlayMatch() {
             guard multiplayerState.isInSession else { return }
-            let sessionID = sharePlaySessionID
+            let sessionID = UUID()
             withAnimation(.easeInOut(duration: 0.3)) {
                 state.sheetDetent = .fraction(SheetDetent.peekFraction)
             }

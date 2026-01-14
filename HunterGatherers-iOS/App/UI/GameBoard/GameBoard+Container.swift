@@ -101,6 +101,12 @@ extension UI.GameBoard {
                                 detail: "Match paused — waiting for \(name) to reconnect.",
                                 isHostDisconnected: false
                             )
+                        case .resyncing:
+                            return MultiplayerPauseOverlayInfo(
+                                title: "Syncing…",
+                                detail: "Restoring match state…",
+                                isHostDisconnected: false
+                            )
                         }
                     }
                     return nil

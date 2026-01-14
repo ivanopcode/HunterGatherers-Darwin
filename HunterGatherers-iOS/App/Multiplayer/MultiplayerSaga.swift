@@ -15,7 +15,7 @@ public actor MultiplayerSaga: Relux.Saga {
     private var _injectedDispatcher: Relux.Dispatcher?
 
     private var didStartGameSessionID: UUID?
-    private var bufferedCommittedCommands: [CommittedCommand] = []
+    private var bufferedCommittedCommands: [(sessionID: UUID, command: CommittedCommand)] = []
     private var didSendInitialLobbyUpdate: Bool = false
 
     init(engine: MultiplayerEngine) {
@@ -39,8 +39,10 @@ public actor MultiplayerSaga: Relux.Saga {
         switch effect {
         case .startSharePlayListening:
             await startListening()
-        case .stop, .leaveSession:
+        case .stop:
             await stop()
+        case .leaveSession:
+            await leaveSession()
         case .endMatch:
             await endMatch()
         case let .submit(command):
@@ -69,16 +71,54 @@ public actor MultiplayerSaga: Relux.Saga {
                 switch event {
                 case let .snapshot(snapshot):
                     await dispatcher.actions { MultiplayerAction.setSnapshot(snapshot) }
+                    await self.maybeHandleLostMatch(from: snapshot)
                     await self.maybeSendDefaultLobbyUpdate(from: snapshot)
                     await self.maybeStartGame(from: snapshot)
                 case let .rejected(_, reason):
                     await dispatcher.actions { MultiplayerAction.setLastError(reason) }
-                case let .readyToApply(committed):
-                    await self.handleCommittedCommand(committed)
+                case let .needsFullResync(reason):
+                    await self.handleNeedsFullResync(reason: reason)
+                case let .readyToApply(sessionID, command):
+                    await self.handleCommittedCommand(sessionID: sessionID, committed: command)
                 case let .matchEnded(payload):
                     await self.handleMatchEnded(payload)
                 }
             }
+        }
+    }
+
+    private func maybeHandleLostMatch(from snapshot: MultiplayerSnapshot) async {
+        guard didStartGameSessionID != nil else { return }
+        guard snapshot.manifest == nil else { return }
+
+        didStartGameSessionID = nil
+        bufferedCommittedCommands.removeAll()
+
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+
+        if case let .disconnected(reason) = snapshot.connection, let reason {
+            await dispatcher.actions { MultiplayerAction.setLastError(reason.message) }
+        }
+    }
+
+    private func handleNeedsFullResync(reason: String) async {
+        let snapshot = await engine.currentSnapshot()
+        guard let manifest = snapshot.manifest else { return }
+
+        do {
+            let builder = MultiplayerGameSetupBuilder()
+            let setup = try await builder.makeSetup(from: manifest, localClientID: snapshot.localClientID)
+
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions { MultiplayerAction.setLastError(reason) }
+            await dispatcher.actions { GameEffect.startGame(setup) }
+            didStartGameSessionID = manifest.sessionID
+            bufferedCommittedCommands.removeAll()
+
+            await engine.beginFullResyncFromStart()
+        } catch {
+            await reportError("Failed to resync match: \(error.localizedDescription)")
         }
     }
 
@@ -94,6 +134,16 @@ public actor MultiplayerSaga: Relux.Saga {
         await dispatcher.actions { MultiplayerAction.setLastError(nil) }
     }
 
+    private func leaveSession() async {
+        await engine.leaveSession()
+        didStartGameSessionID = nil
+        bufferedCommittedCommands.removeAll()
+        didSendInitialLobbyUpdate = false
+
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+    }
+
     private func endMatch() async {
         let snapshot = await engine.currentSnapshot()
         if snapshot.manifest != nil, snapshot.hostClientID == snapshot.localClientID {
@@ -103,9 +153,7 @@ public actor MultiplayerSaga: Relux.Saga {
                 await reportError("Failed to end match: \(error.localizedDescription)")
             }
         } else {
-            await stop()
-            let dispatcher = await self.dispatcher
-            await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+            await leaveSession()
         }
     }
 
@@ -236,17 +284,22 @@ public actor MultiplayerSaga: Relux.Saga {
         }
     }
 
-    private func handleCommittedCommand(_ committed: CommittedCommand) async {
+    private func handleCommittedCommand(sessionID: UUID, committed: CommittedCommand) async {
         // If the local engine hasn’t started yet, buffer committed commands to apply after startGame.
-        guard let sessionID = didStartGameSessionID else {
-            bufferedCommittedCommands.append(committed)
+        guard let startedSessionID = didStartGameSessionID else {
+            bufferedCommittedCommands.append((sessionID: sessionID, command: committed))
+            return
+        }
+
+        guard sessionID == startedSessionID else {
+            bufferedCommittedCommands.append((sessionID: sessionID, command: committed))
             return
         }
 
         // Ignore stale buffered commands from previous sessions.
         let current = await engine.currentSnapshot()
-        guard current.manifest?.sessionID == sessionID else {
-            bufferedCommittedCommands.append(committed)
+        guard current.manifest?.sessionID == startedSessionID else {
+            bufferedCommittedCommands.append((sessionID: sessionID, command: committed))
             return
         }
 
@@ -263,13 +316,15 @@ public actor MultiplayerSaga: Relux.Saga {
     }
 
     private func flushBufferedCommands() async {
-        guard didStartGameSessionID != nil else { return }
+        guard let expectedSessionID = didStartGameSessionID else { return }
         guard !bufferedCommittedCommands.isEmpty else { return }
 
-        let buffered = bufferedCommittedCommands.sorted(by: { $0.seq < $1.seq })
-        bufferedCommittedCommands.removeAll()
-        for committed in buffered {
-            await apply(command: committed.command)
+        let buffered = bufferedCommittedCommands
+            .filter { $0.sessionID == expectedSessionID }
+            .sorted(by: { $0.command.seq < $1.command.seq })
+        bufferedCommittedCommands.removeAll(where: { $0.sessionID == expectedSessionID })
+        for entry in buffered {
+            await apply(command: entry.command.command)
         }
     }
 

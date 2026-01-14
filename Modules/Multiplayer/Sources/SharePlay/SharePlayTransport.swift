@@ -57,9 +57,7 @@ public actor SharePlayTransport: MultiplayerTransport {
     }
 
     public func disconnect() async {
-        sessionListenerTask?.cancel()
-        sessionListenerTask = nil
-        await endCurrentSession(emitDisconnected: true)
+        await endCurrentSession(emitDisconnected: true, reason: .init(message: "Left SharePlay session."))
     }
 
     public func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws {
@@ -85,7 +83,10 @@ public actor SharePlayTransport: MultiplayerTransport {
 
     private func configure(session: GroupSession<TundraClansSharePlayActivity>) async {
         let hadSession = self.session != nil || messenger != nil || localPeerID != nil
-        await endCurrentSession(emitDisconnected: hadSession)
+        await endCurrentSession(
+            emitDisconnected: hadSession,
+            reason: hadSession ? .init(message: "SharePlay session changed.") : nil
+        )
 
         self.session = session
         session.join()
@@ -111,13 +112,13 @@ public actor SharePlayTransport: MultiplayerTransport {
         sessionTasks.append(Task {
             for await state in session.$state.values {
                 if case .invalidated = state {
-                    await self.endCurrentSession(emitDisconnected: true)
+                    await self.endCurrentSession(emitDisconnected: true, reason: .init(message: "SharePlay session ended."))
                 }
             }
         })
     }
 
-    private func endCurrentSession(emitDisconnected: Bool) async {
+    private func endCurrentSession(emitDisconnected: Bool, reason: DisconnectReason? = nil) async {
         sessionTasks.forEach { $0.cancel() }
         sessionTasks.removeAll()
 
@@ -131,7 +132,7 @@ public actor SharePlayTransport: MultiplayerTransport {
         session = nil
 
         if emitDisconnected {
-            eventContinuation.yield(.disconnected(reason: nil))
+            eventContinuation.yield(.disconnected(reason: reason))
         }
     }
 

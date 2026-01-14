@@ -1,11 +1,13 @@
+import CryptoKit
 import Foundation
 import MultiplayerAPI
 import HunterGatherersCore
 
 public enum MultiplayerEngineEvent: Sendable, Equatable {
     case snapshot(MultiplayerSnapshot)
-    case readyToApply(CommittedCommand)
+    case readyToApply(sessionID: UUID, command: CommittedCommand)
     case rejected(commandID: UUID, reason: String)
+    case needsFullResync(reason: String)
     case matchEnded(MatchEndedPayload)
 }
 
@@ -20,12 +22,22 @@ public actor MultiplayerEngine {
         static let minRetryIntervalSeconds: TimeInterval = 1.0
     }
 
+    private enum LobbyConfig {
+        static let sessionID: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+    }
+
+    private enum EndedSessionConfig {
+        static let maxRemembered: Int = 8
+    }
+
     private let localClientID: ClientID
     private let transport: any MultiplayerTransport
     private let validator: any CommandValidating
 
     private var role: MultiplayerRole = .client
     private var manifest: SessionManifest?
+    private var pendingMatchSessionID: UUID?
+    private var endedMatchSessionIDs: [UUID] = []
     private var lobby: [ClientID: LobbyPlayerInfo] = [:]
     private var pendingLobbyUpdates: [(LobbyUpdatePayload, PeerID)] = []
 
@@ -51,8 +63,11 @@ public actor MultiplayerEngine {
     private var hostReportedPauseClientID: ClientID?
     private var lastHostHeartbeatAt: Date?
     private var lastHostReportedAppliedSeq: Int?
+    private var lastSyncRequestSessionID: UUID?
     private var lastSyncRequestFromSeq: Int?
     private var lastSyncRequestAt: Date?
+    private var isResyncing: Bool = false
+    private var cachedAppliedCommandsHash: (seq: Int, hex: String)?
 
     private var eventContinuation: AsyncStream<MultiplayerEngineEvent>.Continuation?
     public private(set) lazy var events: AsyncStream<MultiplayerEngineEvent> = {
@@ -119,6 +134,30 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
+    /// Leaves the current transport session but keeps the engine running so it can join a future session.
+    public func leaveSession() async {
+        await transport.disconnect()
+    }
+
+    /// Starts a full resync from the match host (from sequence 1).
+    ///
+    /// Intended as a recovery mechanism after detecting a desync.
+    public func beginFullResyncFromStart() async {
+        guard role == .client else { return }
+        guard manifest != nil else { return }
+        guard localPeerID != nil else { return }
+
+        isResyncing = true
+        lastCommittedSeq = 0
+        lastAppliedSeq = 0
+        committedBySeq.removeAll()
+        cachedAppliedCommandsHash = nil
+        lastKnownAppliedSeqByClientID[localClientID] = 0
+
+        await requestSync(fromSeq: 1, force: true)
+        emitSnapshot()
+    }
+
     public func stop() async {
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
@@ -146,7 +185,7 @@ public actor MultiplayerEngine {
         case .host:
             try await commit(command: command, commandID: UUID(), proposer: local, manifest: manifest)
         case .client:
-            let proposal = CommandProposedPayload(commandID: UUID(), command: command)
+            let proposal = CommandProposedPayload(commandID: UUID(), baseSeq: lastAppliedSeq, command: command)
             let envelope = MultiplayerEnvelope(
                 sessionID: manifest.sessionID,
                 sender: local,
@@ -164,7 +203,7 @@ public actor MultiplayerEngine {
         let payload = MatchEndedPayload(endedByClientID: localClientID, message: message)
         let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: localPeerID, payload: .matchEnded(payload))
         try await transport.broadcast(envelope)
-        await handleMatchEnded(payload)
+        await handleMatchEnded(payload, sessionID: manifest.sessionID)
     }
 
     public func updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool) async throws {
@@ -228,6 +267,11 @@ public actor MultiplayerEngine {
         lastAppliedSeq = 0
         committedBySeq.removeAll()
 
+        pendingMatchSessionID = nil
+        endedMatchSessionIDs.removeAll()
+        isResyncing = false
+        cachedAppliedCommandsHash = nil
+
         connectionEstablishedAt = nil
         heartbeatTask?.cancel()
         heartbeatTask = nil
@@ -237,6 +281,7 @@ public actor MultiplayerEngine {
         hostReportedPauseClientID = nil
         lastHostHeartbeatAt = nil
         lastHostReportedAppliedSeq = nil
+        lastSyncRequestSessionID = nil
         lastSyncRequestFromSeq = nil
         lastSyncRequestAt = nil
     }
@@ -350,6 +395,7 @@ public actor MultiplayerEngine {
             hostReportedPauseClientID = nil
             lastHostHeartbeatAt = nil
             lastHostReportedAppliedSeq = nil
+            lastSyncRequestSessionID = nil
             lastSyncRequestFromSeq = nil
             lastSyncRequestAt = nil
             for clientID in Array(lobby.keys) {
@@ -357,25 +403,86 @@ public actor MultiplayerEngine {
                 entry.isConnected = false
                 lobby[clientID] = entry
             }
+
+            // A transport-level disconnect with a reason is treated as a terminal session end (e.g. SharePlay invalidated).
+            // In that case, clear match + lobby state so we can cleanly join a future session.
+            if reason != nil {
+                await resetMatchState()
+                lobby.removeAll()
+                pendingLobbyUpdates.removeAll()
+            }
         }
         emitSnapshot()
     }
 
     private func handleEnvelope(_ envelope: MultiplayerEnvelope) async {
-        if let current = manifest, envelope.sessionID != current.sessionID {
-            // Ignore foreign sessions.
-            return
-        }
+        guard envelope.protocolVersion == MultiplayerProtocolVersion.current else { return }
 
+        // Always accept "out-of-band" identity + heartbeat messages so peers can recover from missed
+        // match lifecycle events (e.g. a client missed `matchEnded` while disconnected).
         switch envelope.payload {
         case let .hello(hello):
             await handleHello(hello, from: envelope.sender)
+            return
+        case let .ping(ping):
+            await handlePing(ping, from: envelope.sender, envelopeSessionID: envelope.sessionID)
+            return
+        case let .pong(pong):
+            await handlePong(pong, from: envelope.sender)
+            return
+        default:
+            break
+        }
+
+        // Drop straggler messages for recently-ended sessions.
+        if endedMatchSessionIDs.contains(envelope.sessionID) {
+            return
+        }
+
+        // Lobby-scoped messages use the lobby session ID.
+        if envelope.sessionID == LobbyConfig.sessionID {
+            switch envelope.payload {
+            case let .lobbyUpdate(update):
+                await handleLobbyUpdate(update, from: envelope.sender)
+            case let .lobbySnapshot(snapshot):
+                await handleLobbySnapshot(snapshot, from: envelope.sender)
+            default:
+                break
+            }
+            return
+        }
+
+        // Match-scoped messages use a non-lobby session ID.
+        if let current = manifest {
+            guard envelope.sessionID == current.sessionID else {
+                // If we receive a sync response for a new session, accept it as a match restart.
+                if case let .syncResponse(syncResponse) = envelope.payload {
+                    await handleSyncResponse(syncResponse, from: envelope.sender)
+                } else if case let .manifest(incomingManifest) = envelope.payload {
+                    await handleIncomingManifest(incomingManifest)
+                }
+                return
+            }
+        } else {
+            // Without a manifest, avoid mixing two match sessions by "locking" onto the first one we see.
+            if let pendingMatchSessionID, envelope.sessionID != pendingMatchSessionID {
+                return
+            }
+            if pendingMatchSessionID == nil {
+                switch envelope.payload {
+                case .manifest, .syncResponse, .commandCommitted:
+                    pendingMatchSessionID = envelope.sessionID
+                default:
+                    break
+                }
+            }
+        }
+
+        switch envelope.payload {
+        case .hello, .ping, .pong:
+            break
         case let .manifest(incomingManifest):
             await handleIncomingManifest(incomingManifest)
-        case let .lobbyUpdate(update):
-            await handleLobbyUpdate(update, from: envelope.sender)
-        case let .lobbySnapshot(snapshot):
-            await handleLobbySnapshot(snapshot, from: envelope.sender)
         case let .syncResponse(syncResponse):
             await handleSyncResponse(syncResponse, from: envelope.sender)
         case let .commandProposed(proposed):
@@ -387,11 +494,9 @@ public actor MultiplayerEngine {
         case let .syncRequest(request):
             await handleSyncRequest(request, from: envelope.sender)
         case let .matchEnded(payload):
-            await handleMatchEnded(payload)
-        case let .ping(ping):
-            await handlePing(ping, from: envelope.sender)
-        case let .pong(pong):
-            await handlePong(pong, from: envelope.sender)
+            await handleMatchEnded(payload, sessionID: envelope.sessionID)
+        case .lobbyUpdate, .lobbySnapshot:
+            break
         }
     }
 
@@ -430,8 +535,9 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
-    private func handleMatchEnded(_ payload: MatchEndedPayload) async {
+    private func handleMatchEnded(_ payload: MatchEndedPayload, sessionID: UUID) async {
         eventContinuation?.yield(.matchEnded(payload))
+        rememberEndedMatchSessionID(sessionID)
         await resetMatchState()
         emitSnapshot()
     }
@@ -466,6 +572,14 @@ public actor MultiplayerEngine {
     private func handleIncomingManifest(_ incoming: SessionManifest) async {
         // Clients accept the manifest; hosts ignore unexpected manifest updates for now.
         guard role == .client else { return }
+        if let existing = manifest, existing.sessionID != incoming.sessionID {
+            rememberEndedMatchSessionID(existing.sessionID)
+            lastCommittedSeq = 0
+            lastAppliedSeq = 0
+            committedBySeq.removeAll()
+        }
+
+        pendingMatchSessionID = nil
         manifest = incoming
         sync = .synced
         await sendHelloBroadcast()
@@ -551,9 +665,18 @@ public actor MultiplayerEngine {
     private func handleSyncResponse(_ response: SyncResponsePayload, from sender: PeerID) async {
         // Client: accept manifest + log.
         guard role == .client else { return }
+        if let existing = manifest, existing.sessionID != response.manifest.sessionID {
+            rememberEndedMatchSessionID(existing.sessionID)
+            lastCommittedSeq = 0
+            lastAppliedSeq = 0
+            committedBySeq.removeAll()
+        }
+
+        pendingMatchSessionID = nil
         manifest = response.manifest
         sync = .synced
         await sendHelloBroadcast()
+        lastSyncRequestSessionID = nil
         lastSyncRequestFromSeq = nil
         lastSyncRequestAt = nil
 
@@ -561,7 +684,9 @@ public actor MultiplayerEngine {
             committedBySeq[cmd.seq] = cmd
             lastCommittedSeq = max(lastCommittedSeq, cmd.seq)
         }
+        cachedAppliedCommandsHash = nil
         await applyCommittedInOrder()
+        isResyncing = false
         emitSnapshot()
     }
 
@@ -571,6 +696,19 @@ public actor MultiplayerEngine {
 
         if let pause = matchPauseReason(for: manifest) {
             await reject(proposed.commandID, to: proposer, in: manifest, reason: pauseReasonMessage(pause))
+            return
+        }
+
+        // Ensure the proposer is fully synced before committing a new command.
+        // This prevents "moves in the void" during transient disconnects where messages may be delivered late.
+        if proposed.baseSeq != lastAppliedSeq {
+            await handleSyncRequest(.init(fromSeq: proposed.baseSeq + 1), from: proposer)
+            await reject(
+                proposed.commandID,
+                to: proposer,
+                in: manifest,
+                reason: "Out of sync (expected seq \(lastAppliedSeq), got \(proposed.baseSeq)). Resyncing…"
+            )
             return
         }
 
@@ -592,10 +730,15 @@ public actor MultiplayerEngine {
         let cmd = CommittedCommand(seq: committed.seq, commandID: committed.commandID, command: committed.command)
         committedBySeq[cmd.seq] = cmd
         lastCommittedSeq = max(lastCommittedSeq, cmd.seq)
+        cachedAppliedCommandsHash = nil
 
         // If we detect a gap, request a sync from the host.
         if role == .client, cmd.seq > lastAppliedSeq + 1 {
-            await requestSync(fromSeq: lastAppliedSeq + 1, force: true)
+            if manifest != nil {
+                await requestSync(fromSeq: lastAppliedSeq + 1, force: true)
+            } else if let pendingMatchSessionID {
+                await requestSync(sessionID: pendingMatchSessionID, fromSeq: lastAppliedSeq + 1, hostPeerHint: sender, force: true)
+            }
         }
 
         await applyCommittedInOrder()
@@ -714,7 +857,7 @@ public actor MultiplayerEngine {
     }
 
     private func currentSessionID() -> UUID {
-        manifest?.sessionID ?? UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+        manifest?.sessionID ?? LobbyConfig.sessionID
     }
 
     private func broadcastFullSync() async throws {
@@ -742,6 +885,7 @@ public actor MultiplayerEngine {
         let committed = CommittedCommand(seq: seq, commandID: commandID, command: command)
         committedBySeq[seq] = committed
         lastCommittedSeq = seq
+        cachedAppliedCommandsHash = nil
 
         let payload = CommandCommittedPayload(seq: seq, commandID: commandID, command: command)
         let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: local, payload: .commandCommitted(payload))
@@ -765,16 +909,30 @@ public actor MultiplayerEngine {
             return "Match paused: host disconnected."
         case let .playerDisconnected(color):
             return "Match paused: waiting for \(color.rawValue.capitalized) to reconnect."
+        case .resyncing:
+            return "Match paused: syncing…"
         }
     }
 
     private func resetMatchState() async {
         role = .client
         manifest = nil
+        pendingMatchSessionID = nil
         sync = .awaitingManifest
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
+        isResyncing = false
+        cachedAppliedCommandsHash = nil
+    }
+
+    private func rememberEndedMatchSessionID(_ sessionID: UUID) {
+        guard sessionID != LobbyConfig.sessionID else { return }
+        endedMatchSessionIDs.removeAll(where: { $0 == sessionID })
+        endedMatchSessionIDs.append(sessionID)
+        if endedMatchSessionIDs.count > EndedSessionConfig.maxRemembered {
+            endedMatchSessionIDs.removeFirst(endedMatchSessionIDs.count - EndedSessionConfig.maxRemembered)
+        }
     }
 
     private func applyCommittedInOrder() async {
@@ -783,8 +941,31 @@ public actor MultiplayerEngine {
             guard let next = committedBySeq[expected] else { return }
             lastAppliedSeq = next.seq
             lastKnownAppliedSeqByClientID[localClientID] = lastAppliedSeq
-            eventContinuation?.yield(.readyToApply(next))
+            cachedAppliedCommandsHash = nil
+            let sessionID = manifest?.sessionID ?? pendingMatchSessionID ?? LobbyConfig.sessionID
+            eventContinuation?.yield(.readyToApply(sessionID: sessionID, command: next))
         }
+    }
+
+    private func appliedCommandsHash(for seq: Int) -> String? {
+        guard seq > 0 else { return nil }
+        if let cachedAppliedCommandsHash, cachedAppliedCommandsHash.seq == seq { return cachedAppliedCommandsHash.hex }
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+
+        var applied: [CommittedCommand] = []
+        applied.reserveCapacity(seq)
+        for index in 1...seq {
+            guard let command = committedBySeq[index] else { continue }
+            applied.append(command)
+        }
+
+        guard let data = try? encoder.encode(applied) else { return nil }
+        let digest = SHA256.hash(data: data)
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        cachedAppliedCommandsHash = (seq: seq, hex: hex)
+        return hex
     }
 
     private func startHeartbeatLoopIfNeeded() {
@@ -815,7 +996,9 @@ public actor MultiplayerEngine {
         let pausedClientID = pauseClientIDForHeartbeat()
         let payload = PingPayload(
             clientID: localClientID,
+            activeMatchSessionID: manifest?.sessionID,
             lastAppliedSeq: lastAppliedSeq,
+            appliedCommandsHash: manifest == nil ? nil : appliedCommandsHash(for: lastAppliedSeq),
             pausedClientID: pausedClientID
         )
         let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeerID, payload: .ping(payload))
@@ -839,7 +1022,7 @@ public actor MultiplayerEngine {
         return nil
     }
 
-    private func handlePing(_ ping: PingPayload, from peer: PeerID) async {
+    private func handlePing(_ ping: PingPayload, from peer: PeerID, envelopeSessionID: UUID) async {
         guard peer != localPeerID else { return }
 
         firstSeenAtByClientID[ping.clientID] = firstSeenAtByClientID[ping.clientID] ?? Date()
@@ -847,10 +1030,36 @@ public actor MultiplayerEngine {
         peerIDByClientID[ping.clientID] = peer
         lastKnownAppliedSeqByClientID[ping.clientID] = ping.lastAppliedSeq
 
+        if let manifest, ping.activeMatchSessionID == nil {
+            // The host is in the lobby but we still have a match; we likely missed `matchEnded` while disconnected.
+            rememberEndedMatchSessionID(manifest.sessionID)
+            await resetMatchState()
+        }
+
+        if let manifest, let active = ping.activeMatchSessionID, active != manifest.sessionID {
+            // The host is running a different match session; switch over.
+            rememberEndedMatchSessionID(manifest.sessionID)
+            await resetMatchState()
+            pendingMatchSessionID = active
+            await requestSync(sessionID: active, fromSeq: 1, hostPeerHint: peer, force: true)
+        }
+
         if let manifest, peer == peerIDByClientID[manifest.hostClientID] || peer == lobbyHostPeerID() {
             lastHostHeartbeatAt = Date()
             lastHostReportedAppliedSeq = ping.lastAppliedSeq
             hostReportedPauseClientID = ping.pausedClientID
+
+            if role == .client,
+               !isResyncing,
+               ping.activeMatchSessionID == Optional(manifest.sessionID),
+               ping.lastAppliedSeq == lastAppliedSeq,
+               let hostHash = ping.appliedCommandsHash,
+               let localHash = appliedCommandsHash(for: lastAppliedSeq),
+               hostHash != localHash
+            {
+                isResyncing = true
+                eventContinuation?.yield(.needsFullResync(reason: "Match out of sync. Resyncing…"))
+            }
 
             // If we are behind the host, request a sync.
             if role == .client, ping.lastAppliedSeq > lastAppliedSeq {
@@ -858,7 +1067,7 @@ public actor MultiplayerEngine {
             }
         }
 
-        await sendPong(nonce: ping.nonce, to: peer)
+        await sendPong(nonce: ping.nonce, to: peer, sessionID: envelopeSessionID)
         emitSnapshot()
     }
 
@@ -873,11 +1082,11 @@ public actor MultiplayerEngine {
         emitSnapshot()
     }
 
-    private func sendPong(nonce: UUID, to peer: PeerID) async {
+    private func sendPong(nonce: UUID, to peer: PeerID, sessionID: UUID) async {
         guard let localPeerID else { return }
 
         let payload = PongPayload(nonce: nonce, clientID: localClientID, lastAppliedSeq: lastAppliedSeq)
-        let envelope = MultiplayerEnvelope(sessionID: currentSessionID(), sender: localPeerID, payload: .pong(payload))
+        let envelope = MultiplayerEnvelope(sessionID: sessionID, sender: localPeerID, payload: .pong(payload))
 
         if transport.capabilities.supportsTargetedSend {
             try? await transport.send(envelope, to: [peer])
@@ -889,22 +1098,35 @@ public actor MultiplayerEngine {
     private func requestSync(fromSeq: Int, force: Bool = false) async {
         guard role == .client else { return }
         guard let manifest else { return }
+        guard fromSeq >= 1 else { return }
+
+        let hostPeerHint = peerIDByClientID[manifest.hostClientID]
+        await requestSync(sessionID: manifest.sessionID, fromSeq: fromSeq, hostPeerHint: hostPeerHint, force: force)
+    }
+
+    private func requestSync(sessionID: UUID, fromSeq: Int, hostPeerHint: PeerID?, force: Bool = false) async {
+        guard role == .client else { return }
         guard let localPeerID else { return }
         guard fromSeq >= 1 else { return }
 
         let now = Date()
-        if !force, lastSyncRequestFromSeq == fromSeq, let lastAt = lastSyncRequestAt {
+        if !force,
+           lastSyncRequestSessionID == sessionID,
+           lastSyncRequestFromSeq == fromSeq,
+           let lastAt = lastSyncRequestAt
+        {
             if now.timeIntervalSince(lastAt) < SyncRequestConfig.minRetryIntervalSeconds {
                 return
             }
         }
+        lastSyncRequestSessionID = sessionID
         lastSyncRequestFromSeq = fromSeq
         lastSyncRequestAt = now
 
         let payload = SyncRequestPayload(fromSeq: fromSeq)
-        let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: localPeerID, payload: .syncRequest(payload))
+        let envelope = MultiplayerEnvelope(sessionID: sessionID, sender: localPeerID, payload: .syncRequest(payload))
 
-        if let hostPeer = peerIDByClientID[manifest.hostClientID] {
+        if let hostPeer = hostPeerHint {
             do {
                 try await transport.send(envelope, to: [hostPeer])
                 return
@@ -980,6 +1202,10 @@ public actor MultiplayerEngine {
     }
 
     private func matchPauseReason(for manifest: SessionManifest, now: Date = Date()) -> MultiplayerPauseReason? {
+        if isResyncing {
+            return .resyncing
+        }
+
         let connectedClientIDs = Set(peerIDByClientID.keys)
         if !connectedClientIDs.contains(manifest.hostClientID) {
             return .hostDisconnected

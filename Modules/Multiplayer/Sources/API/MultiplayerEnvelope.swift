@@ -22,10 +22,12 @@ public struct HelloPayload: Codable, Sendable, Equatable {
 
 public struct CommandProposedPayload: Codable, Sendable, Equatable {
     public let commandID: UUID
+    public let baseSeq: Int
     public let command: GameCommand
 
-    public init(commandID: UUID, command: GameCommand) {
+    public init(commandID: UUID, baseSeq: Int, command: GameCommand) {
         self.commandID = commandID
+        self.baseSeq = baseSeq
         self.command = command
     }
 }
@@ -85,18 +87,30 @@ public struct SyncResponsePayload: Codable, Sendable, Equatable {
 public struct PingPayload: Codable, Sendable, Equatable {
     public let nonce: UUID
     public let clientID: ClientID
+    /// The currently active match session, if any.
+    ///
+    /// When the host is in the lobby (no match), this is `nil`.
+    public let activeMatchSessionID: UUID?
     public let lastAppliedSeq: Int
+    /// A digest of the committed command log up to `lastAppliedSeq` on the host.
+    ///
+    /// Used for desync detection and recovery. Optional to allow forward-compatible evolution.
+    public let appliedCommandsHash: String?
     public let pausedClientID: ClientID?
 
     public init(
         nonce: UUID = UUID(),
         clientID: ClientID,
+        activeMatchSessionID: UUID? = nil,
         lastAppliedSeq: Int,
+        appliedCommandsHash: String? = nil,
         pausedClientID: ClientID? = nil
     ) {
         self.nonce = nonce
         self.clientID = clientID
+        self.activeMatchSessionID = activeMatchSessionID
         self.lastAppliedSeq = lastAppliedSeq
+        self.appliedCommandsHash = appliedCommandsHash
         self.pausedClientID = pausedClientID
     }
 }

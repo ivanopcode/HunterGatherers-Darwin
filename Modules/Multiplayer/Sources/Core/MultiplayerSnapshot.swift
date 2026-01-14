@@ -33,6 +33,7 @@ public enum MultiplayerMatchState: Sendable, Equatable {
 public enum MultiplayerPauseReason: Sendable, Equatable {
     case hostDisconnected
     case playerDisconnected(PlayerColor)
+    case resyncing
 }
 
 public struct MultiplayerSnapshot: Sendable, Equatable {

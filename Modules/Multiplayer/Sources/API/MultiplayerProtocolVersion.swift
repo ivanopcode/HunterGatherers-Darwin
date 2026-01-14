@@ -1,3 +1,3 @@
 public enum MultiplayerProtocolVersion {
-    public static let current: Int = 2
+    public static let current: Int = 3
 }

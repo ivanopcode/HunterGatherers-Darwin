@@ -5,6 +5,7 @@ actor InMemoryTransportHub {
     private var transports: [PeerID: InMemoryTransport] = [:]
     private var dropNextCommandCommittedSeqByPeer: [PeerID: Int] = [:]
     private var dropNextSyncRequest: (from: PeerID, to: PeerID)?
+    private var tamperNextPingHashPeers: Set<PeerID> = []
 
     func connect(_ transport: InMemoryTransport, peerID: PeerID) async -> Set<PeerID> {
         let existingPeers = Set(transports.keys)
@@ -30,19 +31,49 @@ actor InMemoryTransportHub {
         dropNextSyncRequest = (from: sender, to: receiver)
     }
 
+    func tamperNextPingHash(forPeer peerID: PeerID) {
+        tamperNextPingHashPeers.insert(peerID)
+    }
+
     func deliver(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>?) async {
         if let peers {
             for peerID in peers {
                 guard let transport = transports[peerID] else { continue }
-                if shouldDrop(envelope, target: peerID) { continue }
-                await transport.receiveFromHub(envelope)
+                let outgoing = tamperIfNeeded(envelope, target: peerID)
+                if shouldDrop(outgoing, target: peerID) { continue }
+                await transport.receiveFromHub(outgoing)
             }
         } else {
             for (peerID, transport) in transports {
-                if shouldDrop(envelope, target: peerID) { continue }
-                await transport.receiveFromHub(envelope)
+                let outgoing = tamperIfNeeded(envelope, target: peerID)
+                if shouldDrop(outgoing, target: peerID) { continue }
+                await transport.receiveFromHub(outgoing)
             }
         }
+    }
+
+    private func tamperIfNeeded(_ envelope: MultiplayerEnvelope, target peerID: PeerID) -> MultiplayerEnvelope {
+        guard tamperNextPingHashPeers.contains(peerID) else { return envelope }
+        guard case let .ping(ping) = envelope.payload else { return envelope }
+        tamperNextPingHashPeers.remove(peerID)
+
+        let tampered = PingPayload(
+            nonce: ping.nonce,
+            clientID: ping.clientID,
+            activeMatchSessionID: ping.activeMatchSessionID,
+            lastAppliedSeq: ping.lastAppliedSeq,
+            appliedCommandsHash: "tampered",
+            pausedClientID: ping.pausedClientID
+        )
+
+        return MultiplayerEnvelope(
+            protocolVersion: envelope.protocolVersion,
+            sessionID: envelope.sessionID,
+            sender: envelope.sender,
+            messageID: envelope.messageID,
+            sentAt: envelope.sentAt,
+            payload: .ping(tampered)
+        )
     }
 
     private func shouldDrop(_ envelope: MultiplayerEnvelope, target peerID: PeerID) -> Bool {
