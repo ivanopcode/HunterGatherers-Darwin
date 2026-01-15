@@ -31,8 +31,9 @@ extension UI.GameBoard {
             let sharePlayInfo = sharePlayConnectionInfo
             let isSharePlayConnected = sharePlayInfo.isConnected
             let participantCount = sharePlayInfo.participantCount
-
+    
             let isMatchStarted = mpSnapshot.manifest != nil
+            let matchPlayers = mpSnapshot.manifest?.players ?? []
             let lobbyPlayers = mpSnapshot.lobby?.players ?? []
             let hostClientID = mpSnapshot.hostClientID
 
@@ -98,6 +99,7 @@ extension UI.GameBoard {
                 sharePlayHostDisplayName: hostDisplayName,
                 isLocalSharePlayHost: isLocalHost,
                 sharePlayActivity: TundraClansSharePlayActivity(sessionID: sharePlaySessionID),
+                multiplayerMatchPlayers: matchPlayers,
                 multiplayerLobbyPlayers: lobbyPlayers,
                 multiplayerLobbyHostClientID: hostClientID,
                 localLobbyClientID: mpSnapshot.localClientID,
@@ -150,7 +152,7 @@ extension UI.GameBoard {
             guard state.canStartGame else { return }
             let configs = state.setupPlayers
             withAnimation(.easeInOut(duration: 0.3)) {
-                state.sheetDetent = .fraction(SheetDetent.peekFraction)
+                state.sheetDetent = .medium
             }
             Task {
                 await EntryPoint.startGame(with: configs)
@@ -182,7 +184,7 @@ extension UI.GameBoard {
             guard multiplayerState.isInSession else { return }
             let sessionID = UUID()
             withAnimation(.easeInOut(duration: 0.3)) {
-                state.sheetDetent = .fraction(SheetDetent.peekFraction)
+                state.sheetDetent = .medium
             }
             Task {
                 await actions { MultiplayerEffect.hostSharePlayMatch(sessionID: sessionID) }
@@ -267,6 +269,7 @@ extension UI.GameBoard {
         let sharePlayHostDisplayName: String?
         let isLocalSharePlayHost: Bool
         let sharePlayActivity: TundraClansSharePlayActivity
+        let multiplayerMatchPlayers: [PlayerAssignment]
         let multiplayerLobbyPlayers: [LobbyPlayerInfo]
         let multiplayerLobbyHostClientID: ClientID?
         let localLobbyClientID: ClientID
@@ -291,19 +294,27 @@ extension UI.GameBoard {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 20) {
-                        if isSharePlayConnected && !isSharePlayMatchStarted {
-                            SharePlayLobbySection(
-                                players: multiplayerLobbyPlayers,
-                                hostClientID: multiplayerLobbyHostClientID,
-                                localClientID: localLobbyClientID,
-                                localDisplayName: localLobbyDisplayName,
-                                localPreferredColor: localLobbyPreferredColor,
-                                localIsReady: localLobbyIsReady,
-                                availableColors: availableLobbyColors,
-                                onUpdateName: onUpdateLobbyName,
-                                onUpdateColor: onUpdateLobbyColor,
-                                onUpdateReady: onUpdateLobbyReady
-                            )
+                        if isSharePlayConnected {
+                            if isSharePlayMatchStarted {
+                                SharePlayMatchStartingSection(
+                                    players: multiplayerMatchPlayers,
+                                    hostClientID: multiplayerLobbyHostClientID,
+                                    localClientID: localLobbyClientID
+                                )
+                            } else {
+                                SharePlayLobbySection(
+                                    players: multiplayerLobbyPlayers,
+                                    hostClientID: multiplayerLobbyHostClientID,
+                                    localClientID: localLobbyClientID,
+                                    localDisplayName: localLobbyDisplayName,
+                                    localPreferredColor: localLobbyPreferredColor,
+                                    localIsReady: localLobbyIsReady,
+                                    availableColors: availableLobbyColors,
+                                    onUpdateName: onUpdateLobbyName,
+                                    onUpdateColor: onUpdateLobbyColor,
+                                    onUpdateReady: onUpdateLobbyReady
+                                )
+                            }
                         } else {
                             PlayerListSection(
                                 players: players,
@@ -357,6 +368,66 @@ extension UI.GameBoard {
 // MARK: - SharePlay Lobby Section
 
 extension UI.GameBoard.PlayerSetupView {
+    struct SharePlayMatchStartingSection: View {
+        let players: [PlayerAssignment]
+        let hostClientID: ClientID?
+        let localClientID: ClientID
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Starting match…")
+                            .font(.headline)
+                        Text("Syncing with the host.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                if !players.isEmpty {
+                    VStack(spacing: 12) {
+                        ForEach(players, id: \.clientID) { assignment in
+                            let isHost = assignment.clientID == hostClientID
+                            HStack(spacing: 12) {
+                                SharePlayLobbySection.LobbyColorBadge(color: assignment.playerColor)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(assignment.displayName ?? assignment.playerColor.defaultName)
+                                        .font(.body.weight(.medium))
+                                    Text(assignment.playerColor.defaultName)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if isHost {
+                                    Image(systemName: "crown.fill")
+                                        .font(.title3)
+                                        .foregroundColor(.yellow)
+                                }
+                                if assignment.clientID == localClientID {
+                                    Image(systemName: "person.fill")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            .padding(14)
+                            .background(assignment.playerColor.tint.opacity(0.10))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14)
+                                    .strokeBorder(assignment.playerColor.tint.opacity(0.20), lineWidth: 1)
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
     struct SharePlayLobbySection: View {
         let players: [LobbyPlayerInfo]
         let hostClientID: ClientID?

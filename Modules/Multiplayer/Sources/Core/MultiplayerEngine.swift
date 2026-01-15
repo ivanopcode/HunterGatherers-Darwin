@@ -80,9 +80,11 @@ public actor MultiplayerEngine {
     private var firstSeenAtByClientID: [ClientID: Date] = [:]
     private var lastPongAtByClientID: [ClientID: Date] = [:]
     private var lastKnownAppliedSeqByClientID: [ClientID: Int] = [:]
+    private var lastSentPausedClientID: ClientID?
     private var hostReportedPauseClientID: ClientID?
     private var lastHostHeartbeatAt: Date?
     private var lastHostReportedAppliedSeq: Int?
+    private var matchEstablishedAt: Date?
     private var lastSyncRequestSessionID: UUID?
     private var lastSyncRequestFromSeq: Int?
     private var lastSyncRequestAt: Date?
@@ -337,6 +339,7 @@ public actor MultiplayerEngine {
         endedMatchSessionIDs.removeAll()
         isResyncing = false
         cachedAppliedCommandsHash = nil
+        matchEstablishedAt = nil
 
         connectionEstablishedAt = nil
         heartbeatTask?.cancel()
@@ -344,6 +347,7 @@ public actor MultiplayerEngine {
         lastPongAtByClientID.removeAll()
         firstSeenAtByClientID.removeAll()
         lastKnownAppliedSeqByClientID.removeAll()
+        lastSentPausedClientID = nil
         hostReportedPauseClientID = nil
         lastHostHeartbeatAt = nil
         lastHostReportedAppliedSeq = nil
@@ -434,9 +438,12 @@ public actor MultiplayerEngine {
             peers.remove(peerID)
             if let clientID = clientIDByPeerID.removeValue(forKey: peerID) {
                 peerIDByClientID.removeValue(forKey: clientID)
-                if var entry = lobby[clientID] {
-                    entry.isConnected = false
-                    lobby[clientID] = entry
+                markClientDisconnectedForMatchPause(clientID)
+            } else if let manifest, manifest.hostClientID == localClientID {
+                // If we don't have an identity mapping yet, conservatively treat the peer leave as a seated-player
+                // disconnect. This prevents "moves in the void" while identities converge.
+                for player in manifest.players where player.clientID != localClientID {
+                    markClientDisconnectedForMatchPause(player.clientID)
                 }
             }
             if let localPeerID, case .connected = connection {
@@ -458,6 +465,7 @@ public actor MultiplayerEngine {
             lastPongAtByClientID.removeAll()
             firstSeenAtByClientID.removeAll()
             lastKnownAppliedSeqByClientID.removeAll()
+            lastSentPausedClientID = nil
             hostReportedPauseClientID = nil
             lastHostHeartbeatAt = nil
             lastHostReportedAppliedSeq = nil
@@ -645,10 +653,13 @@ public actor MultiplayerEngine {
             lastAppliedSeq = 0
             committedBySeq.removeAll()
         }
-
+    
         pendingMatchSessionID = nil
         manifest = incoming
         sync = .synced
+        matchEstablishedAt = Date()
+        hostReportedPauseClientID = nil
+        lastHostHeartbeatAt = nil
         await sendHelloBroadcast()
         emitSnapshot()
     }
@@ -738,10 +749,13 @@ public actor MultiplayerEngine {
             lastAppliedSeq = 0
             committedBySeq.removeAll()
         }
-
+    
         pendingMatchSessionID = nil
         manifest = response.manifest
         sync = .synced
+        matchEstablishedAt = Date()
+        hostReportedPauseClientID = nil
+        lastHostHeartbeatAt = nil
         await sendHelloBroadcast()
         lastSyncRequestSessionID = nil
         lastSyncRequestFromSeq = nil
@@ -981,6 +995,18 @@ public actor MultiplayerEngine {
         }
     }
 
+    private func markClientDisconnectedForMatchPause(_ clientID: ClientID) {
+        // A transport-level disconnect is authoritative; mark the peer as stale so the host pauses immediately
+        // instead of waiting for a heartbeat timeout.
+        firstSeenAtByClientID[clientID] = Date.distantPast
+        lastPongAtByClientID.removeValue(forKey: clientID)
+        lastKnownAppliedSeqByClientID.removeValue(forKey: clientID)
+        if var entry = lobby[clientID] {
+            entry.isConnected = false
+            lobby[clientID] = entry
+        }
+    }
+
     private func resetMatchState() async {
         role = .client
         manifest = nil
@@ -991,6 +1017,11 @@ public actor MultiplayerEngine {
         committedBySeq.removeAll()
         isResyncing = false
         cachedAppliedCommandsHash = nil
+        matchEstablishedAt = nil
+        hostReportedPauseClientID = nil
+        lastSentPausedClientID = nil
+        lastHostHeartbeatAt = nil
+        lastHostReportedAppliedSeq = nil
     }
 
     private func rememberEndedMatchSessionID(_ sessionID: UUID) {
@@ -1059,8 +1090,9 @@ public actor MultiplayerEngine {
             return isLocalLobbyHost()
         }()
         guard shouldSend else { return }
-
+    
         let pausedClientID = pauseClientIDForHeartbeat()
+        lastSentPausedClientID = pausedClientID
         let payload = PingPayload(
             clientID: localClientID,
             activeMatchSessionID: manifest?.sessionID,
@@ -1155,6 +1187,15 @@ public actor MultiplayerEngine {
         peerIDByClientID[pong.clientID] = peer
         lastPongAtByClientID[pong.clientID] = Date()
         lastKnownAppliedSeqByClientID[pong.clientID] = pong.lastAppliedSeq
+
+        // If this pong changes the pause state, immediately broadcast an updated heartbeat so clients resume
+        // without waiting for the next periodic tick.
+        if let manifest, manifest.hostClientID == localClientID {
+            let pausedClientID = pauseClientIDForHeartbeat()
+            if pausedClientID != lastSentPausedClientID {
+                await sendHeartbeatTick()
+            }
+        }
         emitSnapshot()
     }
 
@@ -1231,14 +1272,7 @@ public actor MultiplayerEngine {
             if let pause = matchPauseReason(for: manifest) {
                 return .paused(reason: pause)
             }
-
-            // Clients also self-pause if the host heartbeat goes stale.
-            if manifest.hostClientID != localClientID {
-                if isHostHeartbeatStale(for: manifest) {
-                    return .paused(reason: .hostDisconnected)
-                }
-            }
-
+    
             return .inMatchRunning
         }()
 
@@ -1267,8 +1301,11 @@ public actor MultiplayerEngine {
 
     private func isHostHeartbeatStale(for manifest: SessionManifest, now: Date = Date()) -> Bool {
         if manifest.hostClientID == localClientID { return false }
-
-        // Avoid immediate pause right after reconnect before the first heartbeat arrives.
+    
+        // Avoid immediate pause right after match start or reconnect before the first heartbeat arrives.
+        if let establishedAt = matchEstablishedAt, now.timeIntervalSince(establishedAt) < HeartbeatConfig.initialGraceSeconds {
+            return false
+        }
         if let connectedAt = connectionEstablishedAt, now.timeIntervalSince(connectedAt) < HeartbeatConfig.initialGraceSeconds {
             return false
         }
@@ -1281,34 +1318,26 @@ public actor MultiplayerEngine {
         if isResyncing {
             return .resyncing
         }
-
-        let connectedClientIDs = Set(peerIDByClientID.keys)
-        if !connectedClientIDs.contains(manifest.hostClientID) {
-            return .hostDisconnected
-        }
-
-        for player in manifest.players {
-            if !connectedClientIDs.contains(player.clientID) {
-                return .playerDisconnected(player.playerColor)
+    
+        if manifest.hostClientID == localClientID {
+            // Host pauses when a seated player becomes unresponsive.
+            if let pausedClientID = pauseClientIDForHeartbeat(now: now) {
+                if pausedClientID == manifest.hostClientID { return .hostDisconnected }
+                if let color = manifest.players.first(where: { $0.clientID == pausedClientID })?.playerColor {
+                    return .playerDisconnected(color)
+                }
+                return .hostDisconnected
             }
+            return nil
         }
-
-        // Host pauses when a seated player becomes unresponsive.
-        if manifest.hostClientID == localClientID, let pausedClientID = pauseClientIDForHeartbeat(now: now) {
-            if pausedClientID == manifest.hostClientID { return .hostDisconnected }
-            if let color = manifest.players.first(where: { $0.clientID == pausedClientID })?.playerColor {
-                return .playerDisconnected(color)
-            }
+    
+        // Client pauses if the host heartbeat goes stale (silent disconnects).
+        if isHostHeartbeatStale(for: manifest, now: now) {
             return .hostDisconnected
         }
-
-        // Clients pause if the host heartbeat goes stale (silent disconnects).
-        if manifest.hostClientID != localClientID, isHostHeartbeatStale(for: manifest, now: now) {
-            return .hostDisconnected
-        }
-
+    
         // Clients respect host-reported pause reason.
-        if manifest.hostClientID != localClientID, let pausedClientID = hostReportedPauseClientID {
+        if let pausedClientID = hostReportedPauseClientID {
             if pausedClientID == manifest.hostClientID { return .hostDisconnected }
             if let color = manifest.players.first(where: { $0.clientID == pausedClientID })?.playerColor {
                 return .playerDisconnected(color)

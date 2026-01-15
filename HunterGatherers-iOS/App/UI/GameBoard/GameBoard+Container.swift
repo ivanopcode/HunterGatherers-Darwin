@@ -23,11 +23,11 @@ extension UI.GameBoard {
                 onSetDraftRotation: setDraftRotation
             )
                 .ignoresSafeArea()
-                .sheet(isPresented: $isSheetPresented) {
-                    GameSheetView(
-                        state: state,
-                        orientation: orientationRelay.value.orientation,
-                        isInputEnabled: isInputEnabled,
+	                .sheet(isPresented: $isSheetPresented) {
+	                    GameSheetView(
+	                        state: state,
+	                        orientation: orientationRelay.value.orientation,
+	                        isInputEnabled: isInputEnabled,
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: endMatch,
                         onLeaveSession: leaveSession,
@@ -38,20 +38,25 @@ extension UI.GameBoard {
                     )
                         .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
                         .presentationDragIndicator(.hidden)
-                        .presentationBackgroundInteraction(.enabled)
-                        .interactiveDismissDisabled(true)
-                }
-                .onChange(of: state.phase) { _, newPhase in
-                    if newPhase == .meepleAction {
-                        let optionCount = state.meepleHighlights.anchors.count
-                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            state.sheetDetent = detent
-                            state.focusCoordinate = state.meepleHighlights.tileCoordinate
-                        }
-                    }
-                }
-        }
+	                        .presentationBackgroundInteraction(.enabled)
+	                        .interactiveDismissDisabled(true)
+	                }
+	                .onChange(of: state.phase) { oldPhase, newPhase in
+	                    if oldPhase == .setup && newPhase != .setup {
+	                        withAnimation(.easeInOut(duration: 0.3)) {
+	                            state.sheetDetent = .fraction(SheetDetent.peekFraction)
+	                        }
+	                    }
+	                    if newPhase == .meepleAction {
+	                        let optionCount = state.meepleHighlights.anchors.count
+	                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
+	                        withAnimation(.easeInOut(duration: 0.3)) {
+	                            state.sheetDetent = detent
+	                            state.focusCoordinate = state.meepleHighlights.tileCoordinate
+	                        }
+	                    }
+	                }
+	        }
 
         private var isMultiplayerMatchActive: Bool {
             multiplayerState.snapshot.manifest != nil
