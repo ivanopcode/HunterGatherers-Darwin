@@ -657,7 +657,7 @@ extension UI.GameBoard.PlayerSetupView {
                     Button(role: .destructive) {
                         onLeave()
                     } label: {
-                        Label("Leave SharePlay", systemImage: "xmark.circle.fill")
+                        Label(isLocalHost ? "End SharePlay" : "Leave SharePlay", systemImage: "xmark.circle.fill")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)

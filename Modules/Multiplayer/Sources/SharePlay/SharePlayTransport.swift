@@ -11,7 +11,7 @@ import MultiplayerAPI
 /// Notes:
 /// - SharePlay participants can join late; higher layers must perform explicit lobby/match sync.
 /// - `PeerID` values are derived from `GroupSession.Participant.id.uuidString` and are ephemeral.
-public actor SharePlayTransport: MultiplayerTransport {
+public actor SharePlayTransport: MultiplayerTransport, MultiplayerTransportSessionEnding {
     /// Transport identifier.
     public let id: String = "shareplay"
     /// Transport capabilities (SharePlay messaging is ordered/reliable and supports targeted sends).
@@ -77,6 +77,17 @@ public actor SharePlayTransport: MultiplayerTransport {
         await endCurrentSession(emitDisconnected: true, reason: .init(message: "Left SharePlay session."))
     }
 
+    public func endSessionForAll(reason: DisconnectReason?) async {
+        let message = reason?.message ?? "SharePlay session ended."
+        guard let session else {
+            await endCurrentSession(emitDisconnected: true, reason: .init(message: message))
+            return
+        }
+
+        session.end()
+        await endCurrentSession(emitDisconnected: true, reason: .init(message: message), shouldLeave: false)
+    }
+
     /// Sends an envelope to a strict set of peers.
     public func send(_ envelope: MultiplayerEnvelope, to peers: Set<PeerID>) async throws {
         guard let messenger else { throw MultiplayerTransportError.notConnected }
@@ -137,7 +148,7 @@ public actor SharePlayTransport: MultiplayerTransport {
         })
     }
 
-    private func endCurrentSession(emitDisconnected: Bool, reason: DisconnectReason? = nil) async {
+    private func endCurrentSession(emitDisconnected: Bool, reason: DisconnectReason? = nil, shouldLeave: Bool = true) async {
         sessionTasks.forEach { $0.cancel() }
         sessionTasks.removeAll()
 
@@ -146,7 +157,9 @@ public actor SharePlayTransport: MultiplayerTransport {
         localPeerID = nil
 
         if let session {
-            session.leave()
+            if shouldLeave {
+                session.leave()
+            }
         }
         session = nil
 

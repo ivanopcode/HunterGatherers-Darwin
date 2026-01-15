@@ -126,12 +126,19 @@ extension UI.GameBoard {
                     }
 
                     Button(role: .destructive, action: onLeaveSession) {
-                        Label("Leave SharePlay", systemImage: "rectangle.portrait.and.arrow.right")
+                        Label(
+                            multiplayerHUD.isLocalHost ? "End SharePlay (Everyone)" : "Leave SharePlay",
+                            systemImage: "rectangle.portrait.and.arrow.right"
+                        )
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
 
-                    Text("Leaving pauses the match for other players until you reconnect or the host ends the match.")
+                    Text(
+                        multiplayerHUD.isLocalHost
+                            ? "Ends the SharePlay session for everyone."
+                            : "Leaving pauses the match for other players until you reconnect or the host ends the match."
+                    )
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.75))
                 }

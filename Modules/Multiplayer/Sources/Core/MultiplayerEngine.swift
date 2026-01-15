@@ -173,6 +173,26 @@ public actor MultiplayerEngine {
         await transport.disconnect()
     }
 
+    /// Ends the current transport session for all participants, if supported.
+    ///
+    /// In SharePlay this ends the underlying `GroupSession` (equivalent to `GroupSession.end()`).
+    ///
+    /// - Important: This is a transport-level operation. It is separate from ending a match (`endMatch`).
+    public func endTransportSessionForAll(message: String? = nil) async throws {
+        guard localPeerID != nil else { throw MultiplayerTransportError.notConnected }
+        if let manifest {
+            guard manifest.hostClientID == localClientID else { throw MultiplayerEngineError.notMatchHost }
+        } else {
+            guard isLocalLobbyHost() else { throw MultiplayerEngineError.notLobbyHost }
+        }
+
+        guard let ending = transport as? any MultiplayerTransportSessionEnding else {
+            throw MultiplayerTransportError.underlying("Transport does not support ending the session.")
+        }
+
+        await ending.endSessionForAll(reason: message.map(DisconnectReason.init(message:)))
+    }
+
     /// Starts a full resync from the match host (from sequence 1).
     ///
     /// Intended as a recovery mechanism after detecting a desync.

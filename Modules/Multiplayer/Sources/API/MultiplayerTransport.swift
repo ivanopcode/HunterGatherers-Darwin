@@ -73,3 +73,14 @@ public protocol MultiplayerTransport: Actor {
     /// Broadcasts an envelope to all connected peers.
     func broadcast(_ envelope: MultiplayerEnvelope) async throws
 }
+
+/// Optional transport capability for terminating the underlying session for all participants.
+///
+/// For SharePlay, this corresponds to calling `GroupSession.end()`. Not all transports can support this
+/// operation directly.
+public protocol MultiplayerTransportSessionEnding: MultiplayerTransport {
+    /// Ends the underlying transport session for all participants, if supported.
+    ///
+    /// - Parameter reason: Optional user-visible reason to surface to peers.
+    func endSessionForAll(reason: DisconnectReason?) async
+}

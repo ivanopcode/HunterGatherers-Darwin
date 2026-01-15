@@ -17,6 +17,7 @@ import UIKit
 /// - coordinates recovery flows (full resync) when the engine reports a desync
 public actor MultiplayerSaga: Relux.Saga {
     private let engine: MultiplayerEngine
+    private let lobbyIdentityStore: LobbyIdentityStore
 
     private var engineTask: Task<Void, Never>?
     private var _injectedDispatcher: Relux.Dispatcher?
@@ -25,8 +26,9 @@ public actor MultiplayerSaga: Relux.Saga {
     private var bufferedCommittedCommands: [(sessionID: UUID, command: CommittedCommand)] = []
     private var didSendInitialLobbyUpdate: Bool = false
 
-    init(engine: MultiplayerEngine) {
+    init(engine: MultiplayerEngine, lobbyIdentityStore: LobbyIdentityStore) {
         self.engine = engine
+        self.lobbyIdentityStore = lobbyIdentityStore
     }
 
     /// Injects an isolated dispatcher for testing.
@@ -149,7 +151,18 @@ public actor MultiplayerSaga: Relux.Saga {
     }
 
     private func leaveSession() async {
-        await engine.leaveSession()
+        let snapshot = await engine.currentSnapshot()
+        if case .connected = snapshot.connection, snapshot.hostClientID == snapshot.localClientID {
+            // SharePlay is transport-scoped; if the elected host leaves, end the session for everyone to avoid
+            // stranding other peers in an unhosted session.
+            do {
+                try await engine.endTransportSessionForAll()
+            } catch {
+                await engine.leaveSession()
+            }
+        } else {
+            await engine.leaveSession()
+        }
         didStartGameSessionID = nil
         bufferedCommittedCommands.removeAll()
         didSendInitialLobbyUpdate = false
@@ -183,6 +196,8 @@ public actor MultiplayerSaga: Relux.Saga {
     private func updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool) async {
         do {
             try await engine.updateLobby(displayName: displayName, preferredColor: preferredColor, isReady: isReady)
+            await lobbyIdentityStore.saveDisplayNameIfMeaningful(displayName)
+            await lobbyIdentityStore.savePreferredColorIfPresent(preferredColor)
             didSendInitialLobbyUpdate = true
         } catch {
             await reportError("Failed to update lobby: \(error)")
@@ -285,14 +300,21 @@ public actor MultiplayerSaga: Relux.Saga {
         guard !didSendInitialLobbyUpdate else { return }
         guard case .connected = snapshot.connection else { return }
 
-#if canImport(UIKit)
-        let name = await MainActor.run { UIDevice.current.name }
-#else
-        let name = "Player"
-#endif
+        let name: String
+        if let stored = await lobbyIdentityStore.loadDisplayName(), !stored.isEmpty {
+            name = stored
+        } else {
+            #if canImport(UIKit)
+            name = await MainActor.run { UIDevice.current.name }
+            #else
+            name = "Player"
+            #endif
+        }
+
+        let preferredColor = await lobbyIdentityStore.loadPreferredColor()
 
         do {
-            try await engine.updateLobby(displayName: name, preferredColor: nil, isReady: false)
+            try await engine.updateLobby(displayName: name, preferredColor: preferredColor, isReady: false)
             didSendInitialLobbyUpdate = true
         } catch {
             // Retry on next snapshot.

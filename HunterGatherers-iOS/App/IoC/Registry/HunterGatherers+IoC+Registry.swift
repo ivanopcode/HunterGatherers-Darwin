@@ -174,6 +174,10 @@ private extension HunterGatherers.Registry {
             ClientIDProvider()
         }
 
+        ioc.register(LobbyIdentityStore.self, lifecycle: .container) {
+            LobbyIdentityStore()
+        }
+
         ioc.register(SharePlayTransport.self, lifecycle: .container) {
             SharePlayTransport()
         }
@@ -190,7 +194,7 @@ private extension HunterGatherers.Registry {
         }
 
         ioc.register(MultiplayerSaga.self, lifecycle: .container) {
-            MultiplayerSaga(engine: resolve(MultiplayerEngine.self))
+            MultiplayerSaga(engine: resolve(MultiplayerEngine.self), lobbyIdentityStore: resolve(LobbyIdentityStore.self))
         }
 
         ioc.register(MultiplayerModule.self, lifecycle: .container) {
