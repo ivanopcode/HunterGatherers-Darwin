@@ -23,6 +23,7 @@ extension UI.GameBoard {
         let isInputEnabled: Bool
         let multiplayerHUD: MultiplayerHUDInfo?
         let onEndMatch: () -> Void
+        let onLeaveSession: () -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -44,6 +45,11 @@ extension UI.GameBoard {
                     Divider().background(Color.white.opacity(0.2))
 
                     deckSection
+
+                    if multiplayerHUD != nil {
+                        Divider().background(Color.white.opacity(0.2))
+                        multiplayerControlsSection
+                    }
 
                     if let bonus = state.bonusStatus {
                         bonusBanner(for: bonus)
@@ -99,6 +105,36 @@ extension UI.GameBoard {
                     )
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+
+        @ViewBuilder
+        private var multiplayerControlsSection: some View {
+            if let multiplayerHUD {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Multiplayer")
+                        .font(.headline)
+                        .foregroundColor(.white)
+
+                    if multiplayerHUD.isLocalHost {
+                        Button(role: .destructive, action: onEndMatch) {
+                            Label("End Match (Everyone)", systemImage: "xmark.circle.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                    }
+
+                    Button(role: .destructive, action: onLeaveSession) {
+                        Label("Leave SharePlay", systemImage: "rectangle.portrait.and.arrow.right")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Text("Leaving pauses the match for other players until you reconnect or the host ends the match.")
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.75))
+                }
             }
         }
 

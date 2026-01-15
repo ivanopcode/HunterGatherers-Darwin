@@ -585,6 +585,7 @@ public actor MultiplayerEngine {
         eventContinuation?.yield(.matchEnded(payload))
         rememberEndedMatchSessionID(sessionID)
         await resetMatchState()
+        clearLobbyReadyFlags()
         emitSnapshot()
     }
 
@@ -1080,6 +1081,7 @@ public actor MultiplayerEngine {
             // The host is in the lobby but we still have a match; we likely missed `matchEnded` while disconnected.
             rememberEndedMatchSessionID(manifest.sessionID)
             await resetMatchState()
+            clearLobbyReadyFlags()
         }
 
         if let manifest, let active = ping.activeMatchSessionID, active != manifest.sessionID {
@@ -1115,6 +1117,14 @@ public actor MultiplayerEngine {
 
         await sendPong(nonce: ping.nonce, to: peer, sessionID: envelopeSessionID)
         emitSnapshot()
+    }
+
+    private func clearLobbyReadyFlags() {
+        for clientID in Array(lobby.keys) {
+            guard var entry = lobby[clientID] else { continue }
+            entry.isReady = false
+            lobby[clientID] = entry
+        }
     }
 
     private func handlePong(_ pong: PongPayload, from peer: PeerID) async {

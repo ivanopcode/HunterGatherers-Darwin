@@ -30,6 +30,7 @@ extension UI.GameBoard {
                         isInputEnabled: isInputEnabled,
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: endMatch,
+                        onLeaveSession: leaveSession,
                         onPlaceMeeple: placeMeeple,
                         onPlaceHut: placeHut,
                         onPassMeepleAction: passMeepleAction,
@@ -223,6 +224,12 @@ extension UI.GameBoard {
         private func endMatch() {
             Task { @MainActor in
                 await actions { MultiplayerEffect.endMatch }
+            }
+        }
+
+        private func leaveSession() {
+            Task { @MainActor in
+                await actions { MultiplayerEffect.leaveSession }
             }
         }
     }

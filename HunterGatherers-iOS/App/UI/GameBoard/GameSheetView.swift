@@ -10,6 +10,7 @@ extension UI.GameBoard {
         let isInputEnabled: Bool
         let multiplayerHUD: MultiplayerHUDInfo?
         let onEndMatch: () -> Void
+        let onLeaveSession: () -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -29,6 +30,7 @@ extension UI.GameBoard {
                         isInputEnabled: isInputEnabled,
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: onEndMatch,
+                        onLeaveSession: onLeaveSession,
                         onPlaceMeeple: onPlaceMeeple,
                         onPlaceHut: onPlaceHut,
                         onPassMeepleAction: onPassMeepleAction,

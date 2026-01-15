@@ -156,6 +156,7 @@ public actor MultiplayerSaga: Relux.Saga {
 
         let dispatcher = await self.dispatcher
         await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+        await dispatcher.actions { MultiplayerAction.setLastError(nil) }
     }
 
     private func endMatch() async {
@@ -326,7 +327,7 @@ public actor MultiplayerSaga: Relux.Saga {
 
         let dispatcher = await self.dispatcher
         await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
-        await dispatcher.actions { MultiplayerAction.setLastError(payload.message ?? "Match ended.") }
+        await dispatcher.actions { MultiplayerAction.setLastError(payload.message) }
     }
 
     private func flushBufferedCommands() async {
