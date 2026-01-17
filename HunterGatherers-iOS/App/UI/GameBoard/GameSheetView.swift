@@ -8,6 +8,7 @@ extension UI.GameBoard {
         @ObservedObject var state: GameBoardState
         let orientation: DeviceOrientation
         let isInputEnabled: Bool
+        let shouldShowMeepleActions: Bool
         let multiplayerHUD: MultiplayerHUDInfo?
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
@@ -28,6 +29,7 @@ extension UI.GameBoard {
                     GameHUDView(
                         state: state,
                         isInputEnabled: isInputEnabled,
+                        shouldShowMeepleActions: shouldShowMeepleActions,
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: onEndMatch,
                         onLeaveSession: onLeaveSession,

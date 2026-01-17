@@ -21,6 +21,7 @@ extension UI.GameBoard {
     struct GameHUDView: View {
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
+        let shouldShowMeepleActions: Bool
         let multiplayerHUD: MultiplayerHUDInfo?
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
@@ -36,7 +37,7 @@ extension UI.GameBoard {
                         MultiplayerPauseBanner(overlay: overlay, onEndMatch: onEndMatch)
                     }
 
-                    if state.phase == .meepleAction, let options = state.meepleOptions {
+                    if shouldShowMeepleActions, state.phase == .meepleAction, let options = state.meepleOptions {
                         meepleActionSection(options: options)
                     }
 
