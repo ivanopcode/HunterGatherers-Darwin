@@ -5,12 +5,20 @@ import ActionLog
 
 extension UI.GameBoard {
     struct BoardView: View {
+        /// Local-only overlay for a tile that has been dropped but is not yet present in the authoritative
+        /// `state.tiles` collection (e.g. multiplayer command commit / state rebuild in-flight).
+        ///
+        /// This prevents a brief “tile disappears” gap after the user releases the drag.
         private struct PendingTilePlacementOverlay {
             let tile: TileDefinition
             let coordinate: Coordinate
             let rotation: Rotation
         }
 
+        /// Snapshot of the camera immediately before zooming in to a newly placed tile.
+        ///
+        /// Restored after the move completes so the next player (or the same player) returns to the
+        /// “observe the board” camera state.
         private struct ZoomReturnState: Equatable {
             let zoom: CGFloat
             let offset: CGSize
@@ -32,11 +40,20 @@ extension UI.GameBoard {
         @State private var singleModeCycleStart: Date = .now
         @State private var didAcknowledgeDuringDrag: Bool = false
         @GestureState private var isDraggingTile: Bool = false
+        /// In-flight camera tween. Cancelled and replaced whenever a new auto-zoom starts.
         @State private var autoZoomTask: Task<Void, Never>?
+        /// While true, board gestures and the in-hand tile preview are suppressed to avoid fighting the camera.
         @State private var isAutoZooming: Bool = false
+        /// Monotonic token that prevents a cancelled tween task from clearing auto-zoom state
+        /// after a newer tween has already started (fixes end-of-zoom “snap” corrections).
         @State private var autoZoomGeneration: Int = 0
+        /// Camera to restore once the turn advances back to the “observe the board” phases.
         @State private var zoomReturnState: ZoomReturnState?
+        /// Local overlay used to keep the dropped tile visible until the authoritative state commits it.
         @State private var placementOverlay: PendingTilePlacementOverlay?
+        /// The tile ID that should be hidden in the in-hand preview while a placement is committing.
+        ///
+        /// Prevents the brief “tile appears both on the board and in-hand preview” flash immediately after drop.
         @State private var suppressedPreviewTileID: String?
 
         private let minZoom: CGFloat = 0.25
@@ -241,12 +258,17 @@ extension UI.GameBoard {
                 }
                 .onChange(of: state.focusCoordinate) { _, coordinate in
                     guard let coordinate else { return }
+                    // `focusCoordinate` is set by the container when meeple actions begin. We bake the
+                    // sheet-aware offset into the auto-zoom target so we land in the correct final position
+                    // (avoids a “late correction” animation at the end of zoom-in).
                     focusMeepleAction(on: coordinate)
                     state.focusCoordinate = nil
                 }
             }
         }
 
+        /// Zooms to the active tile for meeple placement, ensuring the tile remains visible above the
+        /// expanded meeple-action sheet.
         private func focusMeepleAction(on coordinate: Coordinate) {
             guard boardSize != .zero else { return }
 
@@ -267,6 +289,9 @@ extension UI.GameBoard {
             animateCamera(to: targetZoom, offset: targetOffset)
         }
 
+        /// Returns the `boardOffset` that centers a tile coordinate in the viewport at a given zoom.
+        ///
+        /// Note: `Coordinate.y` is inverted in screen-space (`+y` is up on the board, but down in pixels).
         private func offsetCenteringTile(at coordinate: Coordinate, zoom: CGFloat) -> CGSize {
             CGSize(
                 width: -CGFloat(coordinate.x) * tileSize * zoom,
@@ -274,6 +299,10 @@ extension UI.GameBoard {
             )
         }
 
+        /// Adjusts a centered camera offset so the tile's bottom edge stays above a sheet detent.
+        ///
+        /// This is intentionally a pure calculation: the returned offset bakes in the final position so
+        /// the auto-zoom lands correctly without needing a second “correction” animation.
         private func offsetEnsuringTileVisible(
             at coordinate: Coordinate,
             zoom: CGFloat,
@@ -295,6 +324,9 @@ extension UI.GameBoard {
             return CGSize(width: offset.width, height: offset.height - overlap)
         }
 
+        /// Zooms in and centers the tile that was just dropped.
+        ///
+        /// The target zoom aims for the tile width to be ~80% of the screen.
         private func zoomToPlacedTile(at coordinate: Coordinate) {
             guard boardSize != .zero else { return }
 
@@ -305,6 +337,7 @@ extension UI.GameBoard {
             animateCamera(to: targetZoom, offset: targetOffset)
         }
 
+        /// Restores the pre-drop camera after the move completes and the game advances to a new turn.
         private func restoreCameraAfterTurnIfNeeded(for phase: GamePhase) {
             guard !isAutoZooming else { return }
             guard phase == .draft || phase == .finalScoring || phase == .setup else { return }
@@ -317,6 +350,10 @@ extension UI.GameBoard {
             animateCamera(to: targetZoom, offset: targetOffset)
         }
 
+        /// Manual camera tween for `zoom` and `boardOffset` (Canvas immediate-mode).
+        ///
+        /// Uses a fixed-step (~60fps) cosine ease-in-out curve. Supports cancellation/retargeting; a
+        /// generation token ensures a cancelled task can’t clear state for a newer animation.
         private func animateCamera(to targetZoom: CGFloat, offset targetOffset: CGSize) {
             let zoomDelta = abs(targetZoom - zoom)
             let offsetDelta = hypot(targetOffset.width - boardOffset.width, targetOffset.height - boardOffset.height)
@@ -371,6 +408,11 @@ extension UI.GameBoard {
             boardSize == .zero ? nil : boardSize
         }
 
+        /// The best-effort “pending placement” overlay to draw above the board.
+        ///
+        /// Priority:
+        /// 1) Multiplayer optimistic placement (`state.optimisticPlacement`) until the tile is committed.
+        /// 2) Local `placementOverlay` (hot-seat / single-player) until the tile is committed.
         private var resolvedPlacementOverlay: PendingTilePlacementOverlay? {
             if let pending = state.optimisticPlacement, !state.tiles.contains(where: { $0.coordinate == pending.coordinate }) {
                 return PendingTilePlacementOverlay(tile: pending.tile, coordinate: pending.coordinate, rotation: pending.rotation)
@@ -559,9 +601,13 @@ extension UI.GameBoard {
                     
                     let rotation = draftRotation
                     if let tile = state.currentTile {
+                        // Commit-safe UI:
+                        // - Keep the dropped tile visible on the board until it is committed into `state.tiles`.
+                        // - Suppress the in-hand preview for this tile ID to avoid a brief “tile in two places” flash.
                         placementOverlay = PendingTilePlacementOverlay(tile: tile, coordinate: coordinate, rotation: rotation)
                         suppressedPreviewTileID = tile.id
                     }
+                    // Restore this camera once the move completes and the game advances.
                     zoomReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
                     zoomToPlacedTile(at: coordinate)
                     onPlaceTile(.init(coordinate: coordinate, rotation: rotation))
@@ -574,6 +620,8 @@ extension UI.GameBoard {
                 guard let suppressedPreviewTileID else { return false }
                 return state.currentTile?.id == suppressedPreviewTileID
             }()
+            // Keep the preview out of the hierarchy while auto-zooming to prevent layout jitter and to ensure
+            // the “next tile” doesn't reappear until the camera has fully restored.
             let shouldHidePreviewTile = isDraggingTile || hasPendingPlacement || isAutoZooming
             let isPreviewInteractionEnabled = isInputEnabled && !hasPendingPlacement && !isAutoZooming
             return VStack(alignment: .trailing, spacing: 12) {

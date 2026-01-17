@@ -30,7 +30,7 @@ extension UI.GameBoard {
                 onSetDraftRotation: setDraftRotation
             )
                 .ignoresSafeArea()
-	                .sheet(isPresented: $isSheetPresented) {
+                .sheet(isPresented: $isSheetPresented) {
                     GameSheetView(
                         state: state,
                         orientation: orientationRelay.value.orientation,
@@ -47,26 +47,29 @@ extension UI.GameBoard {
                     )
                         .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
                         .presentationDragIndicator(.hidden)
-	                        .presentationBackgroundInteraction(.enabled)
-	                        .interactiveDismissDisabled(true)
-	                }
-	                .onChange(of: state.phase) { oldPhase, newPhase in
-	                    if oldPhase == .setup && newPhase != .setup {
-	                        withAnimation(.easeInOut(duration: 0.3)) {
-	                            state.sheetDetent = .fraction(SheetDetent.peekFraction)
-	                        }
-	                    }
-	                    if newPhase == .meepleAction {
-                            guard isGameInputEnabled else { return }
-	                        let optionCount = state.meepleHighlights.anchors.count
-	                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
-	                        withAnimation(.easeInOut(duration: 0.3)) {
-	                            state.sheetDetent = detent
-	                            state.focusCoordinate = state.meepleHighlights.tileCoordinate
-	                        }
-	                    }
-	                }
-	        }
+                        .presentationBackgroundInteraction(.enabled)
+                        .interactiveDismissDisabled(true)
+                }
+                .onChange(of: state.phase) { oldPhase, newPhase in
+                    if oldPhase == .setup && newPhase != .setup {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            state.sheetDetent = .fraction(SheetDetent.peekFraction)
+                        }
+                    }
+                    if newPhase == .meepleAction {
+                        // Active local turn only:
+                        // - Expand the sheet to show meeple actions.
+                        // - Request the board camera to focus the active tile (handled by `BoardView`).
+                        guard isGameInputEnabled else { return }
+                        let optionCount = state.meepleHighlights.anchors.count
+                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            state.sheetDetent = detent
+                            state.focusCoordinate = state.meepleHighlights.tileCoordinate
+                        }
+                    }
+                }
+        }
 
         private var isMultiplayerMatchActive: Bool {
             multiplayerState.snapshot.manifest != nil
