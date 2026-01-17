@@ -61,8 +61,10 @@ public actor MultiplayerSaga: Relux.Saga {
             await leaveSession()
         case .endMatch:
             await endMatch()
-        case let .submit(command):
-            await submit(command)
+        case let .submit(commandID, command):
+            await submit(commandID: commandID, command: command)
+        case .forceResync:
+            await forceResync()
         case let .updateLobby(displayName, preferredColor, isReady):
             await updateLobby(displayName: displayName, preferredColor: preferredColor, isReady: isReady)
         case let .hostSharePlayMatch(sessionID):
@@ -90,8 +92,13 @@ public actor MultiplayerSaga: Relux.Saga {
                     await self.maybeHandleLostMatch(from: snapshot)
                     await self.maybeSendDefaultLobbyUpdate(from: snapshot)
                     await self.maybeStartGame(from: snapshot)
-                case let .rejected(_, reason):
-                    await dispatcher.actions { MultiplayerAction.setLastError(reason) }
+                case let .rejected(commandID, reason):
+                    // Clear any optimistic UI tied to the rejected command so the local client never “sticks”
+                    // in a pending state after reconnect.
+                    await dispatcher.actions {
+                        MultiplayerAction.setLastError(reason)
+                        UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
+                    }
                 case let .needsFullResync(reason):
                     await self.handleNeedsFullResync(reason: reason)
                 case let .readyToApply(sessionID, command):
@@ -127,8 +134,12 @@ public actor MultiplayerSaga: Relux.Saga {
             let setup = try await builder.makeSetup(from: manifest, localClientID: snapshot.localClientID)
 
             let dispatcher = await self.dispatcher
-            await dispatcher.actions { MultiplayerAction.setLastError(reason) }
-            await dispatcher.actions { GameEffect.startGame(setup) }
+            await dispatcher.actions {
+                MultiplayerAction.setLastError(reason)
+                // Any local-only optimistic UI must be cleared before restarting the match state.
+                UI.GameBoard.Action.clearOptimisticPlacementAll
+                GameEffect.startGame(setup)
+            }
             didStartGameSessionID = manifest.sessionID
             bufferedCommittedCommands.removeAll()
 
@@ -185,12 +196,31 @@ public actor MultiplayerSaga: Relux.Saga {
         }
     }
 
-    private func submit(_ command: GameCommand) async {
+    private func submit(commandID: UUID, command: GameCommand) async {
         do {
-            try await engine.submit(command)
+            try await engine.submit(command, commandID: commandID)
         } catch {
-            await reportError("Failed to send command: \(error)")
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions {
+                MultiplayerAction.setLastError("Failed to send command: \(error)")
+                // If the submit failed locally (notConnected / paused / etc.), clear optimism immediately.
+                UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
+            }
         }
+    }
+
+    private func forceResync() async {
+        let snapshot = await engine.currentSnapshot()
+        if snapshot.role == .host, snapshot.manifest != nil {
+            do {
+                try await engine.pushFullSyncToPeers()
+            } catch {
+                await reportError("Failed to send sync snapshot: \(error)")
+            }
+            return
+        }
+
+        await handleNeedsFullResync(reason: "Manual resync requested.")
     }
 
     private func updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool) async {
@@ -340,7 +370,7 @@ public actor MultiplayerSaga: Relux.Saga {
             return
         }
 
-        await apply(command: committed.command)
+        await apply(commandID: committed.commandID, command: committed.command)
     }
 
     private func handleMatchEnded(_ payload: MatchEndedPayload) async {
@@ -361,11 +391,11 @@ public actor MultiplayerSaga: Relux.Saga {
             .sorted(by: { $0.command.seq < $1.command.seq })
         bufferedCommittedCommands.removeAll(where: { $0.sessionID == expectedSessionID })
         for entry in buffered {
-            await apply(command: entry.command.command)
+            await apply(commandID: entry.command.commandID, command: entry.command.command)
         }
     }
 
-    private func apply(command: GameCommand) async {
+    private func apply(commandID: UUID, command: GameCommand) async {
         let effect: GameEffect
         switch command {
         case let .placeTile(coordinate, rotation):
@@ -381,7 +411,12 @@ public actor MultiplayerSaga: Relux.Saga {
         }
 
         let dispatcher = await self.dispatcher
-        await dispatcher.actions { effect }
+        await dispatcher.actions {
+            // Only clear the optimistic placement for this move when we observe the authoritative commit
+            // (or an explicit rejection). This keeps the UI unambiguous after reconnect.
+            UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
+            effect
+        }
     }
 
     private func reportError(_ message: String) async {

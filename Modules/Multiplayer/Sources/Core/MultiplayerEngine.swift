@@ -74,6 +74,16 @@ public actor MultiplayerEngine {
 
     private var committedBySeq: [Int: CommittedCommand] = [:]
 
+    /// Best-effort tracking of peers that have already received a sync snapshot for the current match session.
+    ///
+    /// Why this exists:
+    /// - SharePlay can miss/delay `.peerJoined` events; the host also uses `hello` as a reliable “I exist” signal.
+    /// - Clients send a `hello` after processing `syncResponse` to converge `PeerID` ↔ `ClientID` mapping.
+    /// - Without idempotence this can create a `hello` ↔ `syncResponse` feedback loop.
+    ///
+    /// This set is an optimization (not an authority signal) and is cleared on disconnect/match reset.
+    private var didSendSyncToPeerIDs: Set<PeerID> = []
+
     private var connectionEstablishedAt: Date?
 
     private var heartbeatTask: Task<Void, Never>?
@@ -165,8 +175,10 @@ public actor MultiplayerEngine {
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
+        didSendSyncToPeerIDs.removeAll()
 
         try await broadcastFullSync()
+        didSendSyncToPeerIDs.formUnion(peers)
         emitSnapshot()
     }
 
@@ -230,9 +242,20 @@ public actor MultiplayerEngine {
 
     /// Submits a gameplay command.
     ///
+    /// This overload generates a fresh `commandID` internally. Prefer the `commandID` overload when the caller
+    /// maintains optimistic UI state and needs to correlate a later `commandCommitted` / `rejectCommand`.
+    ///
     /// - Host: validates and commits immediately.
     /// - Client: proposes the command to the host.
     public func submit(_ command: GameCommand) async throws {
+        try await submit(command, commandID: UUID())
+    }
+
+    /// Submits a gameplay command with a caller-supplied `commandID`.
+    ///
+    /// The host echoes this ID back in `commandCommitted` / `rejectCommand`, allowing the application layer to
+    /// reconcile optimistic UI state (and remain unambiguous after reconnect).
+    public func submit(_ command: GameCommand, commandID: UUID) async throws {
         guard let local = localPeerID else {
             throw MultiplayerTransportError.notConnected
         }
@@ -244,9 +267,9 @@ public actor MultiplayerEngine {
         }
         switch role {
         case .host:
-            try await commit(command: command, commandID: UUID(), proposer: local, manifest: manifest)
+            try await commit(command: command, commandID: commandID, proposer: local, manifest: manifest)
         case .client:
-            let proposal = CommandProposedPayload(commandID: UUID(), baseSeq: lastAppliedSeq, command: command)
+            let proposal = CommandProposedPayload(commandID: commandID, baseSeq: lastAppliedSeq, command: command)
             let envelope = MultiplayerEnvelope(
                 sessionID: manifest.sessionID,
                 sender: local,
@@ -268,6 +291,17 @@ public actor MultiplayerEngine {
         let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: localPeerID, payload: .matchEnded(payload))
         try await transport.broadcast(envelope)
         await handleMatchEnded(payload, sessionID: manifest.sessionID)
+    }
+
+    /// Host-only: pushes a full sync snapshot (manifest + committed log) to all peers.
+    ///
+    /// This is intended as a manual recovery mechanism (e.g. when a peer reconnects and SharePlay delivery
+    /// is temporarily inconsistent).
+    public func pushFullSyncToPeers() async throws {
+        guard let manifest else { throw MultiplayerEngineError.noActiveMatch }
+        guard manifest.hostClientID == localClientID else { throw MultiplayerEngineError.notMatchHost }
+        try await broadcastFullSync()
+        didSendSyncToPeerIDs.formUnion(peers)
     }
 
     /// Updates the local lobby identity (name/color/ready) and sends it to the lobby host.
@@ -334,6 +368,7 @@ public actor MultiplayerEngine {
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
+        didSendSyncToPeerIDs.removeAll()
 
         pendingMatchSessionID = nil
         endedMatchSessionIDs.removeAll()
@@ -425,6 +460,12 @@ public actor MultiplayerEngine {
             }
 
             startHeartbeatLoopIfNeeded()
+
+            // Reconnect recovery: if we already have a manifest, proactively request a sync from the host.
+            // This reduces the window where the client is reconnected but still stale.
+            if role == .client, manifest != nil {
+                await requestSync(fromSeq: lastAppliedSeq + 1, force: true)
+            }
         case let .peerJoined(peerID):
             peers.insert(peerID)
             if let localPeerID, case .connected = connection {
@@ -436,6 +477,7 @@ public actor MultiplayerEngine {
             await maybeSendLocalLobbyUpdateToHost()
         case let .peerLeft(peerID):
             peers.remove(peerID)
+            didSendSyncToPeerIDs.remove(peerID)
             if let clientID = clientIDByPeerID.removeValue(forKey: peerID) {
                 peerIDByClientID.removeValue(forKey: clientID)
                 markClientDisconnectedForMatchPause(clientID)
@@ -459,6 +501,7 @@ public actor MultiplayerEngine {
             peers.removeAll()
             clientIDByPeerID.removeAll()
             peerIDByClientID.removeAll()
+            didSendSyncToPeerIDs.removeAll()
             connectionEstablishedAt = nil
             heartbeatTask?.cancel()
             heartbeatTask = nil
@@ -602,6 +645,14 @@ public actor MultiplayerEngine {
         // If we are the current lobby host, broadcast the updated lobby snapshot so everyone converges.
         if manifest == nil, isLocalLobbyHost() {
             await broadcastLobbySnapshot(hostClientID: localClientID)
+        }
+
+        // SharePlay can miss/delay participant events. If we're the match host, treat `hello` as a reliable
+        // signal that the peer is present and push a sync snapshot directly.
+        //
+        // This is idempotent (per peer) to avoid a `hello` ↔ `syncResponse` feedback loop during reconnect churn.
+        if role == .host, manifest != nil, peer != localPeerID {
+            await maybeSendSyncToNewPeer(peer)
         }
 
         // If the lobby host changed (or joined late), re-send the local lobby update to the host.
@@ -842,9 +893,15 @@ public actor MultiplayerEngine {
 
         do {
             try await transport.send(envelope, to: [peer])
+            didSendSyncToPeerIDs.insert(peer)
         } catch {
             // Targeted send may be unsupported; fallback to broadcast.
-            try? await transport.broadcast(envelope)
+            do {
+                try await transport.broadcast(envelope)
+                didSendSyncToPeerIDs.formUnion(peers)
+            } catch {
+                // Best-effort.
+            }
         }
     }
 
@@ -852,6 +909,9 @@ public actor MultiplayerEngine {
         guard role == .host else { return }
         guard let manifest else { return }
         guard let local = localPeerID else { return }
+        guard peer != local else { return }
+        // Avoid spamming sync snapshots when SharePlay delivers repeated `hello`/participant updates.
+        guard !didSendSyncToPeerIDs.contains(peer) else { return }
 
         let committed = committedBySeq.keys
             .sorted()
@@ -862,8 +922,15 @@ public actor MultiplayerEngine {
 
         do {
             try await transport.send(envelope, to: [peer])
+            didSendSyncToPeerIDs.insert(peer)
         } catch {
-            // If targeted send is not supported, clients must request sync explicitly.
+            // Fall back to broadcast; SharePlay can temporarily fail targeted sends during reconnect churn.
+            do {
+                try await transport.broadcast(envelope)
+                didSendSyncToPeerIDs.formUnion(peers)
+            } catch {
+                // Best-effort.
+            }
         }
     }
 
@@ -1015,6 +1082,7 @@ public actor MultiplayerEngine {
         lastCommittedSeq = 0
         lastAppliedSeq = 0
         committedBySeq.removeAll()
+        didSendSyncToPeerIDs.removeAll()
         isResyncing = false
         cachedAppliedCommandsHash = nil
         matchEstablishedAt = nil
@@ -1206,10 +1274,16 @@ public actor MultiplayerEngine {
         let envelope = MultiplayerEnvelope(sessionID: sessionID, sender: localPeerID, payload: .pong(payload))
 
         if transport.capabilities.supportsTargetedSend {
-            try? await transport.send(envelope, to: [peer])
-        } else {
-            try? await transport.broadcast(envelope)
+            do {
+                try await transport.send(envelope, to: [peer])
+                return
+            } catch {
+                // Fall back to broadcast; SharePlay can temporarily fail targeted sends during reconnect churn.
+                // Broadcasting the pong is safe (nonce-scoped) and helps the host resume quickly.
+            }
         }
+
+        try? await transport.broadcast(envelope)
     }
 
     private func requestSync(fromSeq: Int, force: Bool = false) async {

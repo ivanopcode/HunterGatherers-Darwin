@@ -111,3 +111,5 @@ For deep dives into specific systems, refer to the internal documentation:
 4.  **[UI/UX Specification (v4.1)](Docs/4_HunterGatherers_Darwin_UI-UX_Interaction_And_Rendering_Specification.md):** Rendering pipeline, Coordinate systems, and Input handling.
 5.  **[Project Context (Context)](Docs/5_HunterGatherers_Darwin_Project_Context.md):** Project history, goals, and legacy constraints.
 6.  **[Vector Art & Topology Spec](Docs/6_HunterGatherers_Vector_Art_And_Topology_Specification.md):** Detailed breakdown of asset layers and logical connectivity rules.
+7.  **[Multiplayer Architecture RFC](Docs/7_HunterGatherers_Darwin_Multiplayer_Architecture_RFC.md):** SharePlay-first transport abstraction, command log sync, resync strategy.
+8.  **[Manual QA Scripts](Docs/QATests):** Step-by-step real-device checks for high-risk scenarios (e.g. SharePlay reconnect/resync).

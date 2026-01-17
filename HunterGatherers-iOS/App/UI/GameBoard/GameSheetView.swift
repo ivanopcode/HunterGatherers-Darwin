@@ -11,6 +11,7 @@ extension UI.GameBoard {
         let multiplayerHUD: MultiplayerHUDInfo?
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
+        let onForceResync: () -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -31,6 +32,7 @@ extension UI.GameBoard {
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: onEndMatch,
                         onLeaveSession: onLeaveSession,
+                        onForceResync: onForceResync,
                         onPlaceMeeple: onPlaceMeeple,
                         onPlaceHut: onPlaceHut,
                         onPassMeepleAction: onPassMeepleAction,

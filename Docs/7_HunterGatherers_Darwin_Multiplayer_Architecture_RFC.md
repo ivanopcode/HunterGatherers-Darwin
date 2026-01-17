@@ -91,6 +91,10 @@ Examples:
 
 **Design rule:** treat draft rotation previews, hover highlights, and other “in-progress UI” as local-only state. Multiplayer replicates only the final committed move.
 
+**Implementation note (Jan 2026):** the UI may show a local-only “optimistic placement” overlay for tile placement to keep
+interaction snappy, but it is never applied to the game loop locally. It is correlated to a per-move `commandID` and is
+cleared only when the corresponding command is committed/rejected (or when the match pauses/resyncs).
+
 ### 4.2 Host-authoritative sequencing (works across all transports)
 
 We standardize on a single authority per session:
@@ -280,6 +284,14 @@ Important session scoping rules:
 - `messageID` + `seq` are used to deduplicate.
 - `commandID` allows the proposer to correlate a `commandCommitted` with their original UI intent.
 
+`commandID` also powers UI reconciliation for optimistic state:
+
+- UI creates a `commandID` when it starts optimism (e.g. optimistic tile placement overlay).
+- The engine forwards that `commandID` in `commandProposed`, and the host echoes it in `commandCommitted` or `rejectCommand`.
+- UI clears optimistic state only when it sees `commandCommitted(commandID)` / `rejectCommand(commandID)` (or on pause/resync).
+
+This prevents both “stuck optimism” and “I don’t know which move got committed after reconnect”.
+
 ### 8.4 Canonical flows (sequence diagrams)
 
 **Propose / Commit (host-authoritative)**
@@ -364,6 +376,16 @@ identifiers). v1 addresses this by being willing to **pause + rebuild** when a d
 
 **Future (v2):** if log replay becomes too large, introduce a compact “sync snapshot” DTO or `GroupSessionJournal` transfer.
 
+### 9.4 Manual recovery (Force Resync)
+
+Even with a good protocol, SharePlay can temporarily misbehave (missing/delayed participant updates, transient targeted-send
+failures during reconnect churn). v1 includes a UI-only escape hatch:
+
+- **Force Resync** button requests convergence by restarting local match state from the host’s authoritative manifest + log.
+- Host can also push a full sync snapshot to all peers as a best-effort “unstick everyone now”.
+
+Manual QA script: `Docs/QATests/SharePlay_Reconnect_Resync.md`
+
 ---
 
 ## 10. Transport Abstraction
@@ -400,6 +422,15 @@ Key design constraints:
 - Messages are “session scoped” and participants can join late.
 - Do not assume a late joiner received earlier messages; always send manifest + log on join.
 - Use reliable delivery mode for `commandCommitted` and `manifest`.
+
+Implementation notes (Jan 2026):
+
+- SharePlay can delay or miss `.peerJoined` / `.peerLeft` updates; treat `hello` as a reliable “I exist” signal and push a sync
+  snapshot from the host on `hello` (idempotent per peer to avoid feedback loops).
+- During network transitions, `GroupSession.state` can enter a transient `.waiting` state; map it to a degraded/connecting state
+  so higher layers pause input.
+- Targeted sends can temporarily fail during participant churn; fall back to broadcast for critical “unblock” messages (sync snapshot,
+  pong) when needed.
 
 ### 10.3 MultipeerConnectivity (LAN)
 
@@ -458,6 +489,12 @@ The shipped `MultiplayerEngine` actor currently owns:
 - host heartbeat + pause determination
 - desync detection via command-log digest
 - recovery hooks (`needsFullResync`, `beginFullResyncFromStart()`)
+
+Robustness additions (Jan 2026):
+
+- reconnect recovery: when a client reconnects and already has a manifest, proactively request `syncResponse(fromSeq: lastAppliedSeq + 1)`
+- host resync assist: when the host receives `hello` during an active match, send a sync snapshot to that peer (idempotent)
+- manual recovery: host can broadcast a full sync snapshot (used by the UI “Force Resync” control)
 
 ---
 

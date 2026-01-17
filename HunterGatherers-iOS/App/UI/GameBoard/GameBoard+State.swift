@@ -15,7 +15,32 @@ extension UI.GameBoard {
         case updatePlayerName(id: UUID, name: String)
         case updatePlayerColor(id: UUID, color: PlayerColor)
         case updatePlayerSymbol(id: UUID, symbol: String)
+        case setOptimisticPlacement(OptimisticPlacement)
+        case clearOptimisticPlacement(commandID: UUID)
+        case clearOptimisticPlacementAll
         case resetToSetup
+    }
+}
+
+extension UI.GameBoard {
+    /// Local-only optimistic UI overlay for a pending tile placement in multiplayer.
+    ///
+    /// This is correlated by `commandID` with the multiplayer engine's `commandCommitted` / `rejectCommand` events.
+    /// It is intentionally not applied to the game loop; it only affects rendering while waiting for host authority.
+    ///
+    /// Note: this type is intentionally not `Equatable` because it contains `TileDefinition`.
+    struct OptimisticPlacement: Sendable {
+        let commandID: UUID
+        let tile: TileDefinition
+        let coordinate: Coordinate
+        let rotation: Rotation
+
+        init(commandID: UUID, tile: TileDefinition, coordinate: Coordinate, rotation: Rotation) {
+            self.commandID = commandID
+            self.tile = tile
+            self.coordinate = coordinate
+            self.rotation = rotation
+        }
     }
 }
 
@@ -138,6 +163,11 @@ extension UI.GameBoard {
         @Published var currentTile: TileDefinition?
         @Published var draftRotation: Rotation = .degrees0
         @Published var placementMessage: String?
+        /// Local-only optimistic tile placement (multiplayer only).
+        ///
+        /// Set when the local player submits a `.placeTile` command and cleared only when that `commandID`
+        /// is committed/rejected (or when the match resets/pauses/resyncs).
+        @Published var optimisticPlacement: OptimisticPlacement?
         @Published var meepleOptions: MeeplePlacementOptions?
         @Published var meepleHighlights: MeepleHighlights = .empty
         @Published var topology: TopologySnapshot?
@@ -271,6 +301,10 @@ extension UI.GameBoard {
                 draftRotation = rotation
             case let .setPlacementMessage(message):
                 placementMessage = message
+                if message != nil {
+                    // The game loop is reporting an invalid placement or similar error; clear any local optimism.
+                    optimisticPlacement = nil
+                }
             case let .setMeepleOptions(options):
                 meepleOptions = options
             case let .setMeepleHighlights(highlights):
@@ -335,6 +369,18 @@ extension UI.GameBoard {
                 guard let index = setupPlayers.firstIndex(where: { $0.id == id }) else { return }
                 setupPlayers[index].symbol = symbol
 
+            case let .setOptimisticPlacement(placement):
+                // Set only by the container at the moment we start optimism (before submit).
+                optimisticPlacement = placement
+
+            case let .clearOptimisticPlacement(commandID):
+                // Clear only when we observe the authoritative commit/reject for the same commandID.
+                guard optimisticPlacement?.commandID == commandID else { return }
+                optimisticPlacement = nil
+
+            case .clearOptimisticPlacementAll:
+                optimisticPlacement = nil
+
             case .resetToSetup:
                 tiles = []
                 boardSnapshot = .init()
@@ -343,6 +389,7 @@ extension UI.GameBoard {
                 currentTile = nil
                 draftRotation = .degrees0
                 placementMessage = nil
+                optimisticPlacement = nil
                 meepleOptions = nil
                 meepleHighlights = .empty
                 topology = nil
@@ -369,6 +416,7 @@ extension UI.GameBoard {
             currentTile = nil
             draftRotation = .degrees0
             placementMessage = nil
+            optimisticPlacement = nil
             meepleOptions = nil
             meepleHighlights = .empty
             topology = nil

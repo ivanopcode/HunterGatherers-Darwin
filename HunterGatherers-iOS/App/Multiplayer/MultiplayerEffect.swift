@@ -11,7 +11,16 @@ enum MultiplayerEffect: Relux.Effect {
     case stop
 
     /// Sends a game command via the active multiplayer engine.
-    case submit(GameCommand)
+    ///
+    /// `commandID` must be created at the start of any optimistic UI flow so the saga can later
+    /// reconcile the optimistic state when it observes `commandCommitted(commandID)` / `rejectCommand(commandID)`.
+    case submit(commandID: UUID, command: GameCommand)
+
+    /// Forces a full resync (manual recovery escape hatch).
+    ///
+    /// - Host: broadcasts a full sync snapshot (manifest + committed log) to all peers.
+    /// - Client: restarts local match state from the manifest and requests a full resync from seq 1.
+    case forceResync
 
     /// Updates the local player's lobby info (name/color/ready) and sends it to the lobby host.
     case updateLobby(displayName: String, preferredColor: PlayerColor?, isReady: Bool)

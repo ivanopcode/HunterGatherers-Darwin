@@ -141,8 +141,18 @@ public actor SharePlayTransport: MultiplayerTransport, MultiplayerTransportSessi
 
         sessionTasks.append(Task {
             for await state in session.$state.values {
-                if case .invalidated = state {
+                switch state {
+                case .waiting:
+                    // SharePlay can enter a transient "waiting" state during network transitions.
+                    // Treat it as a degraded connection so higher layers pause input.
+                    self.eventContinuation.yield(.connecting)
+                case .joined:
+                    await self.rebuildParticipants(from: session.activeParticipants, local: session.localParticipant)
+                    self.emitConnected(peers: session.activeParticipants, local: session.localParticipant)
+                case .invalidated:
                     await self.endCurrentSession(emitDisconnected: true, reason: .init(message: "SharePlay session ended."))
+                @unknown default:
+                    break
                 }
             }
         })

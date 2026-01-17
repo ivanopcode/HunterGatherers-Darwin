@@ -31,6 +31,7 @@ extension UI.GameBoard {
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: endMatch,
                         onLeaveSession: leaveSession,
+                        onForceResync: forceResync,
                         onPlaceMeeple: placeMeeple,
                         onPlaceHut: placeHut,
                         onPassMeepleAction: passMeepleAction,
@@ -137,7 +138,10 @@ extension UI.GameBoard {
         }
 
         private var isGameInputEnabled: Bool {
+            // Multiplayer hard rule: never “play in the void”.
+            // Disable local input unless transport is connected, match is running, and it is the local player's turn.
             guard isMultiplayerMatchActive else { return true }
+            guard case .connected = multiplayerState.snapshot.connection else { return false }
             guard multiplayerState.snapshot.matchState == .inMatchRunning else { return false }
             guard let localColor = multiplayerState.localPlayerColor else { return false }
             guard state.players.indices.contains(state.activePlayerIndex) else { return false }
@@ -148,7 +152,20 @@ extension UI.GameBoard {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
                 if isMultiplayerMatchActive {
-                    await actions { MultiplayerEffect.submit(.placeTile(coordinate: request.coordinate, rotation: request.rotation)) }
+                    guard let tile = state.currentTile else { return }
+                    let commandID = UUID()
+                    // Optimistic UI: immediately show the placed tile locally (overlay only), but keep the
+                    // underlying game loop authoritative. The optimistic state is cleared only when we observe
+                    // `commandCommitted(commandID)` / `rejectCommand(commandID)` (or on pause/resync).
+                    await actions {
+                        UI.GameBoard.Action.setOptimisticPlacement(.init(
+                            commandID: commandID,
+                            tile: tile,
+                            coordinate: request.coordinate,
+                            rotation: request.rotation
+                        ))
+                        MultiplayerEffect.submit(commandID: commandID, command: .placeTile(coordinate: request.coordinate, rotation: request.rotation))
+                    }
                 } else {
                     await actions { GameEffect.placeTile(request) }
                 }
@@ -166,8 +183,9 @@ extension UI.GameBoard {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
                 if isMultiplayerMatchActive {
+                    let commandID = UUID()
                     await actions {
-                        MultiplayerEffect.submit(.placeMeeple(
+                        MultiplayerEffect.submit(commandID: commandID, command: .placeMeeple(
                             featureID: request.featureID,
                             pose: request.pose,
                             coordinate: request.coordinate,
@@ -184,8 +202,9 @@ extension UI.GameBoard {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
                 if isMultiplayerMatchActive {
+                    let commandID = UUID()
                     await actions {
-                        MultiplayerEffect.submit(.placeHut(
+                        MultiplayerEffect.submit(commandID: commandID, command: .placeHut(
                             featureID: request.featureID,
                             coordinate: request.coordinate,
                             connectionID: request.connectionID
@@ -201,7 +220,8 @@ extension UI.GameBoard {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
                 if isMultiplayerMatchActive {
-                    await actions { MultiplayerEffect.submit(.passMeepleAction) }
+                    let commandID = UUID()
+                    await actions { MultiplayerEffect.submit(commandID: commandID, command: .passMeepleAction) }
                 } else {
                     await actions { GameEffect.passMeepleAction }
                 }
@@ -212,8 +232,9 @@ extension UI.GameBoard {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
                 if isMultiplayerMatchActive {
+                    let commandID = UUID()
                     await actions {
-                        MultiplayerEffect.submit(.returnMeeple(
+                        MultiplayerEffect.submit(commandID: commandID, command: .returnMeeple(
                             featureID: target.featureID,
                             occupantIndex: target.occupantIndex,
                             player: target.player,
@@ -235,6 +256,12 @@ extension UI.GameBoard {
         private func leaveSession() {
             Task { @MainActor in
                 await actions { MultiplayerEffect.leaveSession }
+            }
+        }
+
+        private func forceResync() {
+            Task { @MainActor in
+                await actions { MultiplayerEffect.forceResync }
             }
         }
     }

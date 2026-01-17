@@ -31,6 +31,33 @@ struct MultiplayerEngineTests {
     }
 
     @Test
+    func hostSendsSyncOnHelloWhenPeerJoinEventIsMissed() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        await hub.suppressPeerJoinedNotifications(to: "aPeer")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+    }
+
+    @Test
     func clientProposesHostCommitsInOrder() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()
@@ -250,6 +277,69 @@ struct MultiplayerEngineTests {
             let hostSnapshot = await host.currentSnapshot()
             let clientSnapshot = await client2.currentSnapshot()
             return hostSnapshot.matchState == .inMatchRunning && clientSnapshot.matchState == .inMatchRunning
+        }
+    }
+
+    @Test
+    func clientSyncsOnReconnectWhenHostMissesDisconnect() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        // Simulate SharePlay missing the peer-left event for the host.
+        await hub.suppressPeerLeftNotifications(to: "aPeer")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startClient()
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.connection.isConnected && clientSnapshot.connection.isConnected
+        }
+
+        try await host.becomeHost(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        try await host.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
+        }
+
+        await clientTransport.disconnect()
+
+        // Host continues committing while the client is disconnected and misses the commit broadcast.
+        try await host.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 2
+        }
+        #expect(await client.currentSnapshot().lastAppliedSeq == 1)
+
+        // Reconnect: client should proactively request sync and catch up even if no new commits arrive.
+        try await clientTransport.connect()
+
+        try await waitUntil(timeout: 2.0) {
+            let clientSnapshot = await client.currentSnapshot()
+            return clientSnapshot.lastAppliedSeq == 2
         }
     }
 

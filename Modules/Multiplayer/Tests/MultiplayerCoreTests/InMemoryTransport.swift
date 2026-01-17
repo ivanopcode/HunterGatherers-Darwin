@@ -6,11 +6,22 @@ actor InMemoryTransportHub {
     private var dropNextCommandCommittedSeqByPeer: [PeerID: Int] = [:]
     private var dropNextSyncRequest: (from: PeerID, to: PeerID)?
     private var tamperNextPingHashPeers: Set<PeerID> = []
+    private var suppressPeerJoinedNotificationsTo: Set<PeerID> = []
+    private var suppressPeerLeftNotificationsTo: Set<PeerID> = []
+
+    func suppressPeerJoinedNotifications(to peerID: PeerID) {
+        suppressPeerJoinedNotificationsTo.insert(peerID)
+    }
+
+    func suppressPeerLeftNotifications(to peerID: PeerID) {
+        suppressPeerLeftNotificationsTo.insert(peerID)
+    }
 
     func connect(_ transport: InMemoryTransport, peerID: PeerID) async -> Set<PeerID> {
         let existingPeers = Set(transports.keys)
         transports[peerID] = transport
         for (otherPeerID, other) in transports where otherPeerID != peerID {
+            if suppressPeerJoinedNotificationsTo.contains(otherPeerID) { continue }
             await other.notifyPeerJoined(peerID)
         }
         return existingPeers
@@ -18,7 +29,8 @@ actor InMemoryTransportHub {
 
     func disconnect(peerID: PeerID) async {
         transports.removeValue(forKey: peerID)
-        for (_, other) in transports {
+        for (otherPeerID, other) in transports {
+            if suppressPeerLeftNotificationsTo.contains(otherPeerID) { continue }
             await other.notifyPeerLeft(peerID)
         }
     }

@@ -24,6 +24,7 @@ extension UI.GameBoard {
         let multiplayerHUD: MultiplayerHUDInfo?
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
+        let onForceResync: () -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
@@ -134,11 +135,22 @@ extension UI.GameBoard {
                     }
                     .buttonStyle(.bordered)
 
+                    // Manual recovery escape hatch for SharePlay delivery/participant-event glitches.
+                    Button(action: onForceResync) {
+                        Label("Force Resync", systemImage: "arrow.triangle.2.circlepath")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+
                     Text(
                         multiplayerHUD.isLocalHost
                             ? "Ends the SharePlay session for everyone."
                             : "Leaving pauses the match for other players until you reconnect or the host ends the match."
                     )
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.75))
+
+                    Text("Force Resync restarts your local match state from the host's authoritative log.")
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.75))
                 }

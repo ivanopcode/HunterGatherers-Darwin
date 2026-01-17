@@ -14,7 +14,6 @@ extension UI.GameBoard {
         @State private var boardSize: CGSize = .zero
         @State private var boardFrame: CGRect = .zero
         @State private var dragCoordinate: Coordinate?
-        @State private var pendingPlacement: (tile: TileDefinition, coordinate: Coordinate, rotation: Rotation)?
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
         @State private var isLogVisible: Bool = false
@@ -65,7 +64,7 @@ extension UI.GameBoard {
                     // Gesture handling layer (transparent)
                     BoardGestureView(zoom: $zoom, offset: $boardOffset)
                     
-                    if let pending = pendingPlacement, let size = optionalBoardSize {
+                    if let pending = resolvedOptimisticPlacement, let size = optionalBoardSize {
                         optimisticOverlay(
                             tile: pending.tile,
                             coordinate: pending.coordinate,
@@ -162,17 +161,6 @@ extension UI.GameBoard {
                 .onChange(of: state.currentTile?.id) { _, _ in
                     resetDrag()
                 }
-                .onChange(of: state.tiles) { _, newTiles in
-                    if let pending = pendingPlacement,
-                       newTiles.contains(where: { $0.coordinate == pending.coordinate }) {
-                        pendingPlacement = nil
-                    }
-                }
-                .onChange(of: state.placementMessage) { _, message in
-                    if message != nil {
-                        pendingPlacement = nil
-                    }
-                }
                 .onChange(of: state.databaseMode) { _, _ in
                     Task {
                         await EntryPoint.restartGame()
@@ -226,6 +214,12 @@ extension UI.GameBoard {
             boardSize == .zero ? nil : boardSize
         }
 
+        private var resolvedOptimisticPlacement: UI.GameBoard.OptimisticPlacement? {
+            guard let pending = state.optimisticPlacement else { return nil }
+            guard !state.tiles.contains(where: { $0.coordinate == pending.coordinate }) else { return nil }
+            return pending
+        }
+
         private var activeMeepleHighlights: MeepleHighlights? {
             let highlights = state.meepleHighlights
             return highlights.anchors.isEmpty ? nil : highlights
@@ -254,19 +248,17 @@ extension UI.GameBoard {
                     updateGhost(for: point)
                     guard let coordinate = dragCoordinate, 
                           placementIsValid,
-                          let tile = state.currentTile 
+                          state.currentTile != nil
                     else { return }
                     
                     let rotation = draftRotation
-                    // Optimistic placement: Keep the tile visible until the engine confirms it
-                    pendingPlacement = (tile: tile, coordinate: coordinate, rotation: rotation)
-                    
                     onPlaceTile(.init(coordinate: coordinate, rotation: rotation))
                 }
         }
         
         private var currentTilePreview: some View {
-            VStack(alignment: .trailing, spacing: 12) {
+            let hasOptimisticPlacement = resolvedOptimisticPlacement != nil
+            return VStack(alignment: .trailing, spacing: 12) {
                 if let tile = state.currentTile {
                     HStack {
                         // Turn Indicator
@@ -283,7 +275,7 @@ extension UI.GameBoard {
                     }
                     previewTile(for: tile)
                         .frame(width: previewSize, height: previewSize)
-                        .opacity(isDraggingTile || pendingPlacement != nil ? 0 : 1)
+                        .opacity(isDraggingTile || hasOptimisticPlacement ? 0 : 1)
                         .gesture(tileDragGesture)
                     HStack {
                         Button(action: rotateCounterClockwise) {
