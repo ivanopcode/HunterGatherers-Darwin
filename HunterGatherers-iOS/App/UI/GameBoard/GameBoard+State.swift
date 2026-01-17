@@ -147,6 +147,22 @@ extension UI.GameBoard {
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
         @Published var logs: [ActionLog.LogEntry] = []
+        @Published var lastMovesHighlights: LastMovesHighlights = .empty
+
+        // MARK: - Last Move Highlight UI (Local)
+        @Published var lastMoveHighlightMode: UI.GameBoard.LastMoveHighlightMode = .off {
+            didSet {
+                preferences.set(lastMoveHighlightMode.rawValue, for: .lastMoveHighlightMode)
+            }
+        }
+
+        @Published var hideMyLastMoveHighlights: Bool = false {
+            didSet {
+                preferences.set(hideMyLastMoveHighlights, for: .hideMyLastMoveHighlights)
+            }
+        }
+
+        @Published var acknowledgedMoveGroupIDByViewer: [PlayerColor: Int] = [:]
 
         // MARK: - Setup State
         @Published var setupPlayers: [PlayerConfig] = PlayerConfig.defaultSetup
@@ -168,25 +184,25 @@ extension UI.GameBoard {
 
         @Published var featureOverlayMode: FeatureOverlayMode = .activeTileOnly {
             didSet {
-                UserDefaults.standard.set(featureOverlayMode.rawValue, forKey: "featureOverlayMode")
+                preferences.set(featureOverlayMode.rawValue, for: .featureOverlayMode)
             }
         }
 
         @Published var showConnectionIndicators: Bool = false {
             didSet {
-                UserDefaults.standard.set(showConnectionIndicators, forKey: "showConnectionIndicators")
+                preferences.set(showConnectionIndicators, for: .showConnectionIndicators)
             }
         }
 
         @Published var renderMode: RenderMode {
             didSet {
-                UserDefaults.standard.set(renderMode.rawValue, forKey: "renderMode")
+                preferences.set(renderMode.rawValue, for: .renderMode)
             }
         }
 
         @Published var databaseMode: TileDatabaseMode {
             didSet {
-                UserDefaults.standard.set(databaseMode.rawValue, forKey: "tileDatabaseMode")
+                preferences.set(databaseMode.rawValue, for: .tileDatabaseMode)
             }
         }
 
@@ -225,26 +241,38 @@ extension UI.GameBoard {
         // MARK: - Private
         private var deltaTasks: [PlayerColor: Task<Void, Never>] = [:]
         private let sorter: any GameBoardTileSorting
+        private let preferences: any GameBoardPreferencesStoring
 
-        init(sorter: any GameBoardTileSorting = GameBoardTileSorter()) {
-            let savedRenderMode = UserDefaults.standard.string(forKey: "renderMode")
-            self.renderMode = savedRenderMode.flatMap(RenderMode.init) ?? .assets
-
-            let savedDbMode = UserDefaults.standard.string(forKey: "tileDatabaseMode")
-            self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init) ?? .new
+        init(
+            sorter: any GameBoardTileSorting = GameBoardTileSorter(),
+            preferences: any GameBoardPreferencesStoring = GameBoardPreferencesStore()
+        ) {
             self.sorter = sorter
+            self.preferences = preferences
 
-            if let savedMode = UserDefaults.standard.string(forKey: "featureOverlayMode"),
+            let savedRenderMode = preferences.string(for: .renderMode)
+            self.renderMode = savedRenderMode.flatMap(RenderMode.init(rawValue:)) ?? .assets
+
+            let savedDbMode = preferences.string(for: .tileDatabaseMode)
+            self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init(rawValue:)) ?? .new
+
+            self.lastMoveHighlightMode = preferences.integer(for: .lastMoveHighlightMode).flatMap(UI.GameBoard.LastMoveHighlightMode.init(rawValue:)) ?? .off
+            self.hideMyLastMoveHighlights = preferences.bool(for: .hideMyLastMoveHighlights) ?? false
+
+            if let savedMode = preferences.string(for: .featureOverlayMode),
                let mode = FeatureOverlayMode(rawValue: savedMode) {
                 self.featureOverlayMode = mode
-            } else if UserDefaults.standard.object(forKey: "showDebugIndicators") != nil {
+            } else if preferences.hasValue(for: .showDebugIndicatorsLegacy) {
                 // Migration path
-                let legacyBool = UserDefaults.standard.bool(forKey: "showDebugIndicators")
-                self.featureOverlayMode = legacyBool ? .alwaysVisible : .hidden
+                let legacyBool = preferences.bool(for: .showDebugIndicatorsLegacy) ?? false
+                let migratedMode: FeatureOverlayMode = legacyBool ? .alwaysVisible : .hidden
+                self.featureOverlayMode = migratedMode
+                preferences.set(migratedMode.rawValue, for: .featureOverlayMode)
+                preferences.removeValue(for: .showDebugIndicatorsLegacy)
             }
 
-            if UserDefaults.standard.object(forKey: "showConnectionIndicators") != nil {
-                self.showConnectionIndicators = UserDefaults.standard.bool(forKey: "showConnectionIndicators")
+            if preferences.hasValue(for: .showConnectionIndicators) {
+                self.showConnectionIndicators = preferences.bool(for: .showConnectionIndicators) ?? false
             }
         }
 
@@ -258,7 +286,11 @@ extension UI.GameBoard {
             // Handle GameLoop actions
             switch action as? GameAction {
             case let .setPhase(newPhase):
+                let oldPhase = phase
                 phase = newPhase
+                if oldPhase == .setup, newPhase != .setup {
+                    acknowledgedMoveGroupIDByViewer = [:]
+                }
                 if newPhase != .meepleAction {
                     meepleHighlights = .empty
                     meepleOptions = nil
@@ -271,6 +303,8 @@ extension UI.GameBoard {
                 draftRotation = rotation
             case let .setPlacementMessage(message):
                 placementMessage = message
+            case let .setLastMovesHighlights(highlights):
+                lastMovesHighlights = highlights
             case let .setMeepleOptions(options):
                 meepleOptions = options
             case let .setMeepleHighlights(highlights):
@@ -354,6 +388,8 @@ extension UI.GameBoard {
                 activePlayerIndex = 0
                 bonusStatus = nil
                 logs = []
+                lastMovesHighlights = .empty
+                acknowledgedMoveGroupIDByViewer = [:]
                 setupPlayers = PlayerConfig.defaultSetup
                 sheetDetent = .large
                 focusCoordinate = nil
@@ -380,6 +416,8 @@ extension UI.GameBoard {
             activePlayerIndex = 0
             bonusStatus = nil
             logs = []
+            lastMovesHighlights = .empty
+            acknowledgedMoveGroupIDByViewer = [:]
             setupPlayers = PlayerConfig.defaultSetup
             sheetDetent = .large
         }
@@ -433,6 +471,22 @@ extension UI.GameBoard {
                     self?.deltaTasks[player] = nil
                 }
             }
+        }
+
+        func cycleLastMoveHighlightMode() {
+            lastMoveHighlightMode = lastMoveHighlightMode.next
+        }
+
+        func acknowledgeLastMoves(for viewer: PlayerColor?) {
+            guard let viewer else { return }
+            let latest = lastMovesHighlights.latestMoveGroupID
+            guard latest > 0 else { return }
+            acknowledgedMoveGroupIDByViewer[viewer] = latest
+        }
+
+        func acknowledgedMoveGroupID(for viewer: PlayerColor?) -> Int {
+            guard let viewer else { return 0 }
+            return acknowledgedMoveGroupIDByViewer[viewer] ?? 0
         }
     }
 }
