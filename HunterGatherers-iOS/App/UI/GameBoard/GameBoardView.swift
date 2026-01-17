@@ -5,6 +5,17 @@ import ActionLog
 
 extension UI.GameBoard {
     struct BoardView: View {
+        private struct PendingTilePlacementOverlay {
+            let tile: TileDefinition
+            let coordinate: Coordinate
+            let rotation: Rotation
+        }
+
+        private struct ZoomReturnState: Equatable {
+            let zoom: CGFloat
+            let offset: CGSize
+        }
+
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
         let viewerPlayerColor: PlayerColor?
@@ -21,6 +32,15 @@ extension UI.GameBoard {
         @State private var singleModeCycleStart: Date = .now
         @State private var didAcknowledgeDuringDrag: Bool = false
         @GestureState private var isDraggingTile: Bool = false
+        @State private var autoZoomTask: Task<Void, Never>?
+        @State private var isAutoZooming: Bool = false
+        @State private var autoZoomGeneration: Int = 0
+        @State private var zoomReturnState: ZoomReturnState?
+        @State private var placementOverlay: PendingTilePlacementOverlay?
+        @State private var suppressedPreviewTileID: String?
+
+        private let minZoom: CGFloat = 0.25
+        private let maxZoom: CGFloat = 4.0
 
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
@@ -70,8 +90,9 @@ extension UI.GameBoard {
 
                     // Gesture handling layer (transparent)
                     BoardGestureView(zoom: $zoom, offset: $boardOffset)
+                        .allowsHitTesting(!isAutoZooming)
                     
-                    if let pending = resolvedOptimisticPlacement, let size = optionalBoardSize {
+                    if let pending = resolvedPlacementOverlay, let size = optionalBoardSize {
                         optimisticOverlay(
                             tile: pending.tile,
                             coordinate: pending.coordinate,
@@ -157,10 +178,12 @@ extension UI.GameBoard {
                     .padding(.top, 50)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-                    currentTilePreview
-                        .padding(.trailing)
-                        .padding(.bottom, 120)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    if !isAutoZooming {
+                        currentTilePreview
+                            .padding(.trailing)
+                            .padding(.bottom, 120)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    }
 
                     placementMessageBanner
                         .padding(.bottom, 120)
@@ -183,6 +206,7 @@ extension UI.GameBoard {
                 }
                 .onChange(of: state.currentTile?.id) { _, _ in
                     resetDrag()
+                    updateSuppressedPreviewState()
                 }
                 .onChange(of: state.lastMovesHighlights.latestMoveGroupID) { _, _ in
                     singleModeCycleStart = .now
@@ -205,45 +229,139 @@ extension UI.GameBoard {
                         await EntryPoint.restartGame()
                     }
                 }
+                .onChange(of: state.placementMessage) { _, newMessage in
+                    guard newMessage != nil else { return }
+                    clearPlacementOverlayAfterPlacementMessageIfNeeded()
+                }
+                .onChange(of: state.tiles.count) { _, _ in
+                    clearPlacementOverlayIfCommitted()
+                }
+                .onChange(of: state.phase) { _, newPhase in
+                    restoreCameraAfterTurnIfNeeded(for: newPhase)
+                }
                 .onChange(of: state.focusCoordinate) { _, coordinate in
                     guard let coordinate else { return }
-                    ensureTileVisible(at: coordinate)
+                    focusMeepleAction(on: coordinate)
                     state.focusCoordinate = nil
                 }
             }
         }
 
-        private func ensureTileVisible(at coordinate: Coordinate) {
+        private func focusMeepleAction(on coordinate: Coordinate) {
             guard boardSize != .zero else { return }
-            let tileSize: CGFloat = 100
+
+            let desiredZoom = (boardSize.width * 0.8) / tileSize
+            let targetZoom = max(zoom, min(maxZoom, max(minZoom, desiredZoom)))
+            let centeredOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
+
             let optionCount = state.meepleHighlights.anchors.count
             let sheetFraction = SheetDetent.meepleActionFraction(optionCount: optionCount)
-            let padding: CGFloat = 16
+            let targetOffset = offsetEnsuringTileVisible(
+                at: coordinate,
+                zoom: targetZoom,
+                offset: centeredOffset,
+                sheetFraction: sheetFraction,
+                padding: 16
+            )
 
-            // Board center is at screen center, offset by boardOffset
+            animateCamera(to: targetZoom, offset: targetOffset)
+        }
+
+        private func offsetCenteringTile(at coordinate: Coordinate, zoom: CGFloat) -> CGSize {
+            CGSize(
+                width: -CGFloat(coordinate.x) * tileSize * zoom,
+                height: CGFloat(coordinate.y) * tileSize * zoom
+            )
+        }
+
+        private func offsetEnsuringTileVisible(
+            at coordinate: Coordinate,
+            zoom: CGFloat,
+            offset: CGSize,
+            sheetFraction: CGFloat,
+            padding: CGFloat
+        ) -> CGSize {
+            guard boardSize != .zero else { return offset }
+
             let boardCenterY = boardSize.height / 2
-
-            // Tile Y position relative to board center (in screen points)
-            let tileRelativeY = -CGFloat(coordinate.y) * tileSize * zoom // Y is inverted
-
-            // Tile center in screen coordinates
-            let tileCenterY = boardCenterY + tileRelativeY + boardOffset.height
+            let tileRelativeY = -CGFloat(coordinate.y) * tileSize * zoom
+            let tileCenterY = boardCenterY + tileRelativeY + offset.height
             let tileBottomY = tileCenterY + (tileSize * zoom / 2)
 
-            // Sheet top edge position
             let sheetTopY = boardSize.height * (1 - sheetFraction)
-
-            // Check if tile bottom is hidden by sheet
             let overlap = tileBottomY - sheetTopY + padding
-            guard overlap > 0 else { return } // Tile is visible, no adjustment needed
+            guard overlap > 0 else { return offset }
 
-            // Move board up by exactly the overlap amount
-            let newOffset = CGSize(
-                width: boardOffset.width,
-                height: boardOffset.height - overlap
-            )
-            withAnimation(.easeInOut(duration: 0.35)) {
-                boardOffset = newOffset
+            return CGSize(width: offset.width, height: offset.height - overlap)
+        }
+
+        private func zoomToPlacedTile(at coordinate: Coordinate) {
+            guard boardSize != .zero else { return }
+
+            let desiredZoom = (boardSize.width * 0.8) / tileSize
+            let targetZoom = max(zoom, min(maxZoom, max(minZoom, desiredZoom)))
+            let targetOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
+
+            animateCamera(to: targetZoom, offset: targetOffset)
+        }
+
+        private func restoreCameraAfterTurnIfNeeded(for phase: GamePhase) {
+            guard !isAutoZooming else { return }
+            guard phase == .draft || phase == .finalScoring || phase == .setup else { return }
+            guard let zoomReturnState else { return }
+
+            self.zoomReturnState = nil
+
+            let targetZoom = max(minZoom, min(maxZoom, zoomReturnState.zoom))
+            let targetOffset = zoomReturnState.offset
+            animateCamera(to: targetZoom, offset: targetOffset)
+        }
+
+        private func animateCamera(to targetZoom: CGFloat, offset targetOffset: CGSize) {
+            let zoomDelta = abs(targetZoom - zoom)
+            let offsetDelta = hypot(targetOffset.width - boardOffset.width, targetOffset.height - boardOffset.height)
+            guard zoomDelta > 0.0001 || offsetDelta > 0.5 else { return }
+
+            autoZoomTask?.cancel()
+            autoZoomGeneration += 1
+            let generation = autoZoomGeneration
+            isAutoZooming = true
+
+            let startZoom = zoom
+            let startOffset = boardOffset
+            let duration: TimeInterval = 0.35
+            let steps = max(1, Int(duration * 60))
+            let sleepNanos = UInt64((duration / Double(steps)) * 1_000_000_000)
+
+            func easeInOut(_ t: Double) -> Double {
+                0.5 - cos(.pi * t) / 2
+            }
+
+            autoZoomTask = Task { @MainActor in
+                defer {
+                    if autoZoomGeneration == generation {
+                        isAutoZooming = false
+                        autoZoomTask = nil
+                        restoreCameraAfterTurnIfNeeded(for: state.phase)
+                    }
+                }
+
+                for step in 1...steps {
+                    guard !Task.isCancelled else { return }
+                    let t = Double(step) / Double(steps)
+                    let eased = CGFloat(easeInOut(t))
+
+                    zoom = startZoom + (targetZoom - startZoom) * eased
+                    boardOffset = CGSize(
+                        width: startOffset.width + (targetOffset.width - startOffset.width) * eased,
+                        height: startOffset.height + (targetOffset.height - startOffset.height) * eased
+                    )
+
+                    try? await Task.sleep(nanoseconds: sleepNanos)
+                }
+
+                zoom = targetZoom
+                boardOffset = targetOffset
             }
         }
 
@@ -253,10 +371,14 @@ extension UI.GameBoard {
             boardSize == .zero ? nil : boardSize
         }
 
-        private var resolvedOptimisticPlacement: UI.GameBoard.OptimisticPlacement? {
-            guard let pending = state.optimisticPlacement else { return nil }
-            guard !state.tiles.contains(where: { $0.coordinate == pending.coordinate }) else { return nil }
-            return pending
+        private var resolvedPlacementOverlay: PendingTilePlacementOverlay? {
+            if let pending = state.optimisticPlacement, !state.tiles.contains(where: { $0.coordinate == pending.coordinate }) {
+                return PendingTilePlacementOverlay(tile: pending.tile, coordinate: pending.coordinate, rotation: pending.rotation)
+            }
+            if let placementOverlay, !state.tiles.contains(where: { $0.coordinate == placementOverlay.coordinate }) {
+                return placementOverlay
+            }
+            return nil
         }
 
         private var activeMeepleHighlights: MeepleHighlights? {
@@ -436,12 +558,24 @@ extension UI.GameBoard {
                     else { return }
                     
                     let rotation = draftRotation
+                    if let tile = state.currentTile {
+                        placementOverlay = PendingTilePlacementOverlay(tile: tile, coordinate: coordinate, rotation: rotation)
+                        suppressedPreviewTileID = tile.id
+                    }
+                    zoomReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
+                    zoomToPlacedTile(at: coordinate)
                     onPlaceTile(.init(coordinate: coordinate, rotation: rotation))
                 }
         }
         
         private var currentTilePreview: some View {
-            let hasOptimisticPlacement = resolvedOptimisticPlacement != nil
+            let hasPendingPlacement = placementOverlay != nil || state.optimisticPlacement != nil
+            let isPreviewSuppressedByTileID: Bool = {
+                guard let suppressedPreviewTileID else { return false }
+                return state.currentTile?.id == suppressedPreviewTileID
+            }()
+            let shouldHidePreviewTile = isDraggingTile || hasPendingPlacement || isAutoZooming
+            let isPreviewInteractionEnabled = isInputEnabled && !hasPendingPlacement && !isAutoZooming
             return VStack(alignment: .trailing, spacing: 12) {
                 if let tile = state.currentTile {
                     HStack {
@@ -459,8 +593,9 @@ extension UI.GameBoard {
                     }
                     previewTile(for: tile)
                         .frame(width: previewSize, height: previewSize)
-                        .opacity(isDraggingTile || hasOptimisticPlacement ? 0 : 1)
+                        .opacity((shouldHidePreviewTile || isPreviewSuppressedByTileID) ? 0 : 1)
                         .gesture(tileDragGesture)
+                        .allowsHitTesting(isPreviewInteractionEnabled)
                     HStack {
                         Button(action: rotateCounterClockwise) {
                             Label("Rotate", systemImage: "rotate.left")
@@ -562,6 +697,27 @@ extension UI.GameBoard {
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
             .allowsHitTesting(false)
+        }
+
+        private func updateSuppressedPreviewState() {
+            guard let suppressedPreviewTileID else { return }
+            guard state.currentTile?.id == suppressedPreviewTileID else {
+                self.suppressedPreviewTileID = nil
+                return
+            }
+        }
+
+        private func clearPlacementOverlayIfCommitted() {
+            guard let placementOverlay else { return }
+            guard state.tiles.contains(where: { $0.coordinate == placementOverlay.coordinate }) else { return }
+            self.placementOverlay = nil
+        }
+
+        private func clearPlacementOverlayAfterPlacementMessageIfNeeded() {
+            guard let placementOverlay else { return }
+            guard state.phase == .placement else { return }
+            guard !state.tiles.contains(where: { $0.coordinate == placementOverlay.coordinate }) else { return }
+            self.placementOverlay = nil
         }
         
         private func optimisticOverlay(tile: TileDefinition, coordinate: Coordinate, rotation: Rotation, canvasSize: CGSize) -> some View {
