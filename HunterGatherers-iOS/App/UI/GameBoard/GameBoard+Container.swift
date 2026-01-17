@@ -14,20 +14,28 @@ extension UI.GameBoard {
 
         var body: some SwiftUI.View {
             let isInputEnabled = isGameInputEnabled
+            let shouldShowMeepleActions = isInputEnabled
             let multiplayerHUD = multiplayerHUDInfo
+            let viewerPlayerColor: PlayerColor? = {
+                if isMultiplayerMatchActive { return multiplayerState.localPlayerColor }
+                guard state.players.indices.contains(state.activePlayerIndex) else { return nil }
+                return state.players[state.activePlayerIndex].id
+            }()
 
             BoardView(
                 state: state,
                 isInputEnabled: isInputEnabled,
+                viewerPlayerColor: viewerPlayerColor,
                 onPlaceTile: placeTile,
                 onSetDraftRotation: setDraftRotation
             )
                 .ignoresSafeArea()
 	                .sheet(isPresented: $isSheetPresented) {
-	                    GameSheetView(
-	                        state: state,
-	                        orientation: orientationRelay.value.orientation,
-	                        isInputEnabled: isInputEnabled,
+                    GameSheetView(
+                        state: state,
+                        orientation: orientationRelay.value.orientation,
+                        isInputEnabled: isInputEnabled,
+                        shouldShowMeepleActions: shouldShowMeepleActions,
                         multiplayerHUD: multiplayerHUD,
                         onEndMatch: endMatch,
                         onLeaveSession: leaveSession,
@@ -49,6 +57,7 @@ extension UI.GameBoard {
 	                        }
 	                    }
 	                    if newPhase == .meepleAction {
+                            guard isGameInputEnabled else { return }
 	                        let optionCount = state.meepleHighlights.anchors.count
 	                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
 	                        withAnimation(.easeInOut(duration: 0.3)) {

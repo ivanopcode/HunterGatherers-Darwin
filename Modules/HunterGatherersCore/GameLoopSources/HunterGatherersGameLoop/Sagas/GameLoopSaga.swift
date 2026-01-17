@@ -18,6 +18,11 @@ public actor GameLoopSaga: Relux.Saga {
     private var lastPlacedTile: BoardTile?
     private var isBonusTurn: Bool = false
     private var menhirBonusPending: Bool = false
+    private var lastMovesHighlights: LastMovesHighlights = .empty
+    private var lastMovesSeq: Int = 0
+    private var lastMovesGroupID: Int = 0
+    private var currentTurnMoveGroupID: Int?
+    private var pendingMenhirMoveGroupID: Int?
     private var totalRegularCount: Int = 0
     private var totalMenhirCount: Int = 0
     private var placedRegularCount: Int = 0
@@ -96,6 +101,11 @@ public actor GameLoopSaga: Relux.Saga {
         lastPlacedTile = nil
         isBonusTurn = false
         menhirBonusPending = false
+        lastMovesHighlights = .empty
+        lastMovesSeq = 0
+        lastMovesGroupID = 0
+        currentTurnMoveGroupID = nil
+        pendingMenhirMoveGroupID = nil
         placedRegularCount = 0
         shouldFinalizeAfterMeeple = false
         let deduplicated = deduplicateDefinitions(setup.tileDefinitions)
@@ -144,6 +154,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setActivePlayerIndex(activeIndex)
             GameAction.setPhase(.draft)
             GameAction.setDeckState(initialDeckState)
+            GameAction.setLastMovesHighlights(.empty)
         }
 
         await drawNextTile()
@@ -182,6 +193,7 @@ public actor GameLoopSaga: Relux.Saga {
             }
             isBonusTurn = false
             menhirBonusPending = false
+            pendingMenhirMoveGroupID = nil
             await advanceTurn()
         } else {
             await actions { GameAction.setPlacementMessage("No legal moves remain. Ending game.") }
@@ -241,6 +253,49 @@ public actor GameLoopSaga: Relux.Saga {
         await logSlotNotation(for: boardTile)
         let topologySnapshot = await topologyManager.integrate(tile: boardTile, board: board)
         board.place(boardTile)
+
+        if players.indices.contains(activePlayerIndex) {
+            let player = players[activePlayerIndex].id
+            let kind: LastMoveHighlightKind = definition.deck == .menhir ? .menhir : .regular
+            let groupID: Int
+            switch kind {
+            case .regular:
+                lastMovesGroupID += 1
+                groupID = lastMovesGroupID
+                currentTurnMoveGroupID = groupID
+            case .menhir:
+                if let pending = pendingMenhirMoveGroupID {
+                    groupID = pending
+                } else {
+                    lastMovesGroupID += 1
+                    groupID = lastMovesGroupID
+                    currentTurnMoveGroupID = groupID
+                }
+            }
+
+            lastMovesSeq += 1
+            let highlight = LastMoveTileHighlight(
+                player: player,
+                coordinate: request.coordinate,
+                kind: kind,
+                moveGroupID: groupID,
+                seq: lastMovesSeq
+            )
+
+            var highlights = lastMovesHighlights.byPlayer[player, default: []]
+            switch kind {
+            case .regular:
+                highlights = [highlight]
+            case .menhir:
+                highlights = highlights.filter { $0.moveGroupID == groupID }
+                highlights.append(highlight)
+                if highlights.count > 2 { highlights = Array(highlights.suffix(2)) }
+                pendingMenhirMoveGroupID = nil
+            }
+
+            lastMovesHighlights.byPlayer[player] = highlights
+            lastMovesHighlights.latestMoveGroupID = max(lastMovesHighlights.latestMoveGroupID, groupID)
+        }
         
         // Log placement for user HUD
         if players.indices.contains(activePlayerIndex) {
@@ -261,12 +316,14 @@ public actor GameLoopSaga: Relux.Saga {
         currentRotation = .degrees0
 
         let boardCopy = board
+        let highlightsSnapshot = lastMovesHighlights
         await actions {
             GameAction.updateBoard(boardCopy)
             GameAction.updateTopology(topologySnapshot)
             GameAction.setCurrentTile(nil)
             GameAction.setDraftRotation(.degrees0)
             GameAction.setPlacementMessage(nil)
+            GameAction.setLastMovesHighlights(highlightsSnapshot)
         }
 
         pendingClosedFeatures = topologySnapshot.features.values
@@ -712,6 +769,7 @@ public actor GameLoopSaga: Relux.Saga {
         guard triggered, !(isBonusTurn || menhirBonusPending), !deck.menhirDeck.isEmpty else { return }
         isBonusTurn = true
         menhirBonusPending = true
+        pendingMenhirMoveGroupID = currentTurnMoveGroupID
         let deckState = currentDeckState()
         await actions {
             GameAction.setDeckState(deckState)

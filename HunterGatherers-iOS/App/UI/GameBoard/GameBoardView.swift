@@ -7,6 +7,7 @@ extension UI.GameBoard {
     struct BoardView: View {
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
+        let viewerPlayerColor: PlayerColor?
         let onPlaceTile: (TilePlacementRequest) -> Void
         let onSetDraftRotation: (Rotation) -> Void
         @State private var boardOffset: CGSize = .zero
@@ -17,14 +18,19 @@ extension UI.GameBoard {
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
         @State private var isLogVisible: Bool = false
+        @State private var singleModeCycleStart: Date = .now
+        @State private var didAcknowledgeDuringDrag: Bool = false
         @GestureState private var isDraggingTile: Bool = false
-        
+
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
-        
+        private let singleModeCycleInterval: TimeInterval = 1.2
+
         var body: some View {
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
+                    Color.black.opacity(0.95)
+
                     Canvas { context, size in
                         let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
                         context.drawLayer { layer in
@@ -58,9 +64,10 @@ extension UI.GameBoard {
                             }
                         }
                     }
-                    .background(Color.black.opacity(0.95))
                     .coordinateSpace(name: "boardSpace")
-                    
+
+                    lastMovesHighlightsOverlay
+
                     // Gesture handling layer (transparent)
                     BoardGestureView(zoom: $zoom, offset: $boardOffset)
                     
@@ -102,6 +109,22 @@ extension UI.GameBoard {
                     }
 
                     HStack(spacing: 12) {
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                state.cycleLastMoveHighlightMode()
+                                singleModeCycleStart = .now
+                            }
+                        }) {
+                            Image(systemName: state.lastMoveHighlightMode.systemImageName)
+                                .font(.system(size: 20))
+                                .foregroundColor(state.lastMoveHighlightMode == .off ? .white : .yellow)
+                                .padding(12)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                                .shadow(radius: 4)
+                        }
+                        .accessibilityLabel(state.lastMoveHighlightMode.accessibilityLabel)
+
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.3)) {
                                 isDebugMenuVisible.toggle()
@@ -161,6 +184,22 @@ extension UI.GameBoard {
                 .onChange(of: state.currentTile?.id) { _, _ in
                     resetDrag()
                 }
+                .onChange(of: state.lastMovesHighlights.latestMoveGroupID) { _, _ in
+                    singleModeCycleStart = .now
+                }
+                .onChange(of: state.lastMoveHighlightMode) { _, _ in
+                    singleModeCycleStart = .now
+                }
+                .onChange(of: state.hideMyLastMoveHighlights) { _, _ in
+                    singleModeCycleStart = .now
+                }
+                .onChange(of: state.acknowledgedMoveGroupIDByViewer) { _, _ in
+                    singleModeCycleStart = .now
+                }
+                .onChange(of: viewerPlayerColor) { _, _ in
+                    singleModeCycleStart = .now
+                    didAcknowledgeDuringDrag = false
+                }
                 .onChange(of: state.databaseMode) { _, _ in
                     Task {
                         await EntryPoint.restartGame()
@@ -207,7 +246,7 @@ extension UI.GameBoard {
                 boardOffset = newOffset
             }
         }
-        
+
         private var draftRotation: Rotation { state.draftRotation }
 
         private var optionalBoardSize: CGSize? {
@@ -226,6 +265,144 @@ extension UI.GameBoard {
         }
         
         private var topologySnapshot: TopologySnapshot? { state.topology }
+
+        private func acknowledgeLastMoves() {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                state.acknowledgeLastMoves(for: viewerPlayerColor)
+            }
+        }
+
+        private func visibleMoveHighlightGroupsByPlayer(for viewer: PlayerColor?) -> [PlayerColor: [LastMoveTileHighlight]] {
+            let acknowledged = state.acknowledgedMoveGroupID(for: viewer)
+            let committedTileCoordinates = Set(state.tiles.map(\.coordinate))
+            let activePlayerColor = state.players.indices.contains(state.activePlayerIndex) ? state.players[state.activePlayerIndex].id : nil
+            var result: [PlayerColor: [LastMoveTileHighlight]] = [:]
+            for (player, highlights) in state.lastMovesHighlights.byPlayer {
+                let committedHighlights = highlights.filter { committedTileCoordinates.contains($0.coordinate) }
+                guard let first = committedHighlights.first else { continue }
+                guard first.moveGroupID > acknowledged else { continue }
+                if let viewer, player == viewer, viewer == activePlayerColor { continue }
+                if state.hideMyLastMoveHighlights, let viewer, player == viewer { continue }
+                result[player] = committedHighlights
+            }
+            return result
+        }
+
+        private func lastMoveHighlightPlayerOrder() -> [PlayerColor] {
+            let colors = state.players.map(\.id)
+            guard !colors.isEmpty else { return [] }
+
+            let activeIndex = state.players.indices.contains(state.activePlayerIndex) ? state.activePlayerIndex : 0
+            let startIndex = (activeIndex - 1 + colors.count) % colors.count
+            return Array(colors[startIndex...]) + Array(colors[..<startIndex])
+        }
+
+        @ViewBuilder
+        private var lastMovesHighlightsOverlay: some View {
+            let groupsByPlayer = visibleMoveHighlightGroupsByPlayer(for: viewerPlayerColor)
+            let overlayOpacity: Double = (state.lastMoveHighlightMode == .off || groupsByPlayer.isEmpty) ? 0.0 : 1.0
+
+            TimelineView(.periodic(from: .now, by: 1 / 20)) { timeline in
+                Canvas { context, size in
+                    guard state.lastMoveHighlightMode != .off else { return }
+                    guard !groupsByPlayer.isEmpty else { return }
+
+                    let zoomValue = zoom
+                    let cycleStart = singleModeCycleStart
+                    let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
+                    let scaledTileSize = tileSize * zoomValue
+                    let scale = max(0.5, scaledTileSize / tileSize)
+                    let time = timeline.date.timeIntervalSinceReferenceDate
+
+                    let orderedPlayers = lastMoveHighlightPlayerOrder()
+                    let fallbackOrder = groupsByPlayer.keys.sorted(by: { $0.rawValue < $1.rawValue })
+                    let fullOrder = orderedPlayers.isEmpty ? fallbackOrder : orderedPlayers
+
+                    var playersToDraw: [PlayerColor] = []
+                    var alphaByPlayer: [PlayerColor: Double] = [:]
+
+                    switch state.lastMoveHighlightMode {
+                    case .all:
+                        playersToDraw = fullOrder.filter { groupsByPlayer[$0] != nil }
+                        for player in playersToDraw {
+                            alphaByPlayer[player] = 1.0
+                        }
+                    case .single:
+                        let eligible = fullOrder.filter { groupsByPlayer[$0] != nil }
+                        guard !eligible.isEmpty else { return }
+
+                        let elapsed = timeline.date.timeIntervalSince(cycleStart)
+                        let t = elapsed / singleModeCycleInterval
+                        let step = Int(t)
+                        let idx = step % eligible.count
+                        let progress = t - Double(step)
+
+                        let fadeFraction = 0.18
+                        let fadeIn = min(1.0, progress / fadeFraction)
+                        let fadeOut = min(1.0, (1.0 - progress) / fadeFraction)
+                        let alpha = min(fadeIn, fadeOut)
+
+                        let player = eligible[idx]
+                        playersToDraw = [player]
+                        alphaByPlayer[player] = alpha
+                    case .off:
+                        return
+                    }
+
+                    guard !playersToDraw.isEmpty else { return }
+
+                    func drawHighlight(_ highlight: LastMoveTileHighlight, color: Color, alpha: Double) {
+                        guard alpha > 0.001 else { return }
+
+                        let center = GameBoardLogic.point(for: highlight.coordinate, origin: origin, tileSize: tileSize, zoom: zoomValue)
+                        let rect = CGRect(
+                            x: center.x - scaledTileSize / 2,
+                            y: center.y - scaledTileSize / 2,
+                            width: scaledTileSize,
+                            height: scaledTileSize
+                        )
+                        let path = Path(rect)
+
+                        let lineWidth = 3 * scale
+                        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                        context.stroke(path, with: .color(color.opacity(0.95 * alpha)), style: style)
+
+                        guard highlight.kind == .menhir else { return }
+
+                        let pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(time * 2 * .pi / 1.4))
+                        let dashPhase = CGFloat((time * 70).truncatingRemainder(dividingBy: 240))
+                        let magicRect = rect.insetBy(dx: -2.5 * scale, dy: -2.5 * scale)
+                        let magicPath = Path(magicRect)
+                        let magicStyle = StrokeStyle(
+                            lineWidth: max(2, lineWidth),
+                            lineCap: .round,
+                            lineJoin: .round,
+                            dash: [7 * scale, 7 * scale],
+                            dashPhase: dashPhase
+                        )
+
+                        context.drawLayer { layer in
+                            var magic = layer
+                            magic.addFilter(.shadow(color: color.opacity(0.65 * alpha * pulse), radius: 7 * scale))
+                            magic.stroke(magicPath, with: .color(color.opacity(0.85 * alpha * pulse)), style: magicStyle)
+                        }
+                    }
+
+                    for player in playersToDraw {
+                        guard let highlights = groupsByPlayer[player] else { continue }
+                        let color = player.tint
+                        let alpha = alphaByPlayer[player] ?? 1.0
+
+                        for highlight in highlights {
+                            drawHighlight(highlight, color: color, alpha: alpha)
+                        }
+                    }
+                }
+            }
+            .opacity(overlayOpacity)
+            .animation(.easeInOut(duration: 0.25), value: overlayOpacity)
+            .allowsHitTesting(false)
+        }
         
         private var tileDragGesture: some Gesture {
             DragGesture(coordinateSpace: .global)
@@ -235,6 +412,10 @@ extension UI.GameBoard {
                 }
                 .onChanged { value in
                     guard isInputEnabled else { return }
+                    if !didAcknowledgeDuringDrag {
+                        acknowledgeLastMoves()
+                        didAcknowledgeDuringDrag = true
+                    }
                     guard state.currentTile != nil,
                           boardSize != .zero,
                           let point = convertToBoardSpace(value.location)
@@ -242,7 +423,10 @@ extension UI.GameBoard {
                     updateGhost(for: point)
                 }
                 .onEnded { value in
-                    defer { resetDrag() }
+                    defer {
+                        resetDrag()
+                        didAcknowledgeDuringDrag = false
+                    }
                     guard isInputEnabled else { return }
                     guard let point = convertToBoardSpace(value.location) else { return }
                     updateGhost(for: point)
@@ -296,6 +480,10 @@ extension UI.GameBoard {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded {
+                acknowledgeLastMoves()
+            })
         }
         
         private func color(for debugColor: GameBoardLogic.DebugColor) -> SwiftUI.Color {
@@ -605,11 +793,13 @@ extension UI.GameBoard {
         }
         
         private func rotateClockwise() {
+            acknowledgeLastMoves()
             let next = draftRotation.rotatedClockwise
             onSetDraftRotation(next)
         }
         
         private func rotateCounterClockwise() {
+            acknowledgeLastMoves()
             let next = draftRotation.rotatedCounterClockwise
             onSetDraftRotation(next)
         }
@@ -650,6 +840,11 @@ extension UI.GameBoard {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+
+                Toggle("Hide my highlights", isOn: $state.hideMyLastMoveHighlights)
+                    .font(.caption)
+                    .foregroundStyle(.white)
+                    .tint(.blue)
 
                 Toggle("Connection Indicators", isOn: $state.showConnectionIndicators)
                     .font(.caption)

@@ -10,6 +10,7 @@ public enum GameAction: Relux.Action {
     case setCurrentTile(TileDefinition?)
     case setDraftRotation(Rotation)
     case setPlacementMessage(String?)
+    case setLastMovesHighlights(LastMovesHighlights)
     case setMeepleOptions(MeeplePlacementOptions?)
     case setMeepleHighlights(MeepleHighlights)
     case setBonusStatus(BonusStatus?)
