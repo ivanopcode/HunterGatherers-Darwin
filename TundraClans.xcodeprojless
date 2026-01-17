@@ -36,6 +36,9 @@
     "local-darwin-relux": {
       "path": ".packages/darwin-relux/"
     },
+    "local-relux-connectionmonitor": {
+      "path": ".packages/relux-connectionmonitor/"
+    },
     "local-hapticshelper-ios": {
       "path": ".packages/hapticshelper-ios/"
     },
@@ -112,9 +115,13 @@
       "url": "git@github.com:ivalx1s/swift-ioc.git",
       "version": "1.0.1"
     },
+    "remote-relux-connectionmonitor": {
+      "url": "https://github.com/ivalx1s/relux-connectionmonitor.git",
+      "version": "3.1.0"
+    },
     "remote-swiftui-relux": {
       "url": "git@github.com:ivalx1s/swiftui-relux.git",
-      "version": "6.3.0"
+      "version": "7.2.0"
     }
   },
   "schemes": {
@@ -354,6 +361,10 @@
         {
           "package": "remote-swift-ioc",
           "product": "SwiftIoC"
+        },
+        {
+          "package": "remote-relux-connectionmonitor",
+          "product": "ConnectionMonitor"
         },
         {
           "package": "remote-darwin-logger",
