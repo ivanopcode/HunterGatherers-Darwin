@@ -16,19 +16,39 @@ import UIKit
 /// - routes committed multiplayer commands into `GameLoopSaga` by dispatching `GameEffect`s
 /// - coordinates recovery flows (full resync) when the engine reports a desync
 public actor MultiplayerSaga: Relux.Saga {
+    private enum NetworkStabilityConfig {
+        static let stabilizationDebounceSeconds: TimeInterval = 2.0
+    }
+
     private let engine: MultiplayerEngine
     private let lobbyIdentityStore: LobbyIdentityStore
+    private let networkMonitor: (any NetworkConnectionMonitoring)?
+    private let stabilizationDebounceSeconds: TimeInterval
 
     private var engineTask: Task<Void, Never>?
+    private var networkMonitorTask: Task<Void, Never>?
+    private var networkStabilizationTask: Task<Void, Never>?
     private var _injectedDispatcher: Relux.Dispatcher?
 
     private var didStartGameSessionID: UUID?
     private var bufferedCommittedCommands: [(sessionID: UUID, command: CommittedCommand)] = []
     private var didSendInitialLobbyUpdate: Bool = false
+    private var lastSnapshot: MultiplayerSnapshot?
 
-    init(engine: MultiplayerEngine, lobbyIdentityStore: LobbyIdentityStore) {
+    private var lastNetworkStatus: NetworkConnectionStatus?
+    private var isNetworkStable: Bool = true
+    private var lastReportedNetworkStabilitySessionID: UUID?
+
+    init(
+        engine: MultiplayerEngine,
+        lobbyIdentityStore: LobbyIdentityStore,
+        networkMonitor: (any NetworkConnectionMonitoring)? = nil,
+        stabilizationDebounceSeconds: TimeInterval = NetworkStabilityConfig.stabilizationDebounceSeconds
+    ) {
         self.engine = engine
         self.lobbyIdentityStore = lobbyIdentityStore
+        self.networkMonitor = networkMonitor
+        self.stabilizationDebounceSeconds = stabilizationDebounceSeconds
     }
 
     /// Injects an isolated dispatcher for testing.
@@ -55,6 +75,8 @@ public actor MultiplayerSaga: Relux.Saga {
         switch effect {
         case .startSharePlayListening:
             await startListening()
+        case let .localNetworkStabilityChanged(isStable, reason):
+            await handleLocalNetworkStabilityChanged(isStable: isStable, reason: reason)
         case .stop:
             await stop()
         case .leaveSession:
@@ -88,7 +110,11 @@ public actor MultiplayerSaga: Relux.Saga {
                 guard !Task.isCancelled else { break }
                 switch event {
                 case let .snapshot(snapshot):
+                    let previous = lastSnapshot
+                    lastSnapshot = snapshot
                     await dispatcher.actions { MultiplayerAction.setSnapshot(snapshot) }
+                    await self.maybeClearOptimisticPlacementOnPauseTransition(previous: previous, current: snapshot)
+                    await self.maybeSyncNetworkStabilityForMatchStart(previous: previous, current: snapshot)
                     await self.maybeHandleLostMatch(from: snapshot)
                     await self.maybeSendDefaultLobbyUpdate(from: snapshot)
                     await self.maybeStartGame(from: snapshot)
@@ -108,6 +134,8 @@ public actor MultiplayerSaga: Relux.Saga {
                 }
             }
         }
+
+        startNetworkMonitoring(using: dispatcher)
     }
 
     private func maybeHandleLostMatch(from snapshot: MultiplayerSnapshot) async {
@@ -152,13 +180,141 @@ public actor MultiplayerSaga: Relux.Saga {
     private func stop() async {
         engineTask?.cancel()
         engineTask = nil
+        networkMonitorTask?.cancel()
+        networkMonitorTask = nil
+        networkStabilizationTask?.cancel()
+        networkStabilizationTask = nil
+        lastReportedNetworkStabilitySessionID = nil
         await engine.stop()
         didStartGameSessionID = nil
         bufferedCommittedCommands.removeAll()
         didSendInitialLobbyUpdate = false
+        lastSnapshot = nil
 
         let dispatcher = await self.dispatcher
         await dispatcher.actions { MultiplayerAction.setLastError(nil) }
+    }
+
+    private func handleLocalNetworkStabilityChanged(isStable: Bool, reason: String?) async {
+        let dispatcher = await self.dispatcher
+
+        if !isStable {
+            await dispatcher.actions {
+                UI.GameBoard.Action.clearOptimisticPlacementAll
+            }
+        }
+
+        await engine.setLocalNetworkStability(isStable: isStable, reason: reason)
+
+        // Update state immediately (engine also emits snapshots via its event stream).
+        let snapshot = await engine.currentSnapshot()
+        await dispatcher.actions { MultiplayerAction.setSnapshot(snapshot) }
+    }
+
+    private func startNetworkMonitoring(using dispatcher: Relux.Dispatcher) {
+        guard networkMonitorTask == nil else { return }
+        guard let networkMonitor else { return }
+
+        networkMonitorTask = Task { [weak self] in
+            guard let self else { return }
+            for await status in await networkMonitor.statusUpdates() {
+                guard !Task.isCancelled else { break }
+                await self.handleNetworkStatusUpdate(status, dispatcher: dispatcher)
+            }
+        }
+    }
+
+    private func handleNetworkStatusUpdate(_ status: NetworkConnectionStatus, dispatcher: Relux.Dispatcher) async {
+        let previousStatus = lastNetworkStatus
+        guard status != previousStatus else { return }
+        lastNetworkStatus = status
+
+        // Baseline: record first status and only pause if we're already unstable.
+        if previousStatus == nil {
+            isNetworkStable = status.isConnected
+            if isMatchActive, !isNetworkStable {
+                await dispatcher.actions {
+                    MultiplayerEffect.localNetworkStabilityChanged(isStable: false, reason: "Connection lost.")
+                }
+            }
+            return
+        }
+
+        // Any network change is treated as a transient instability.
+        if isNetworkStable {
+            isNetworkStable = false
+            if isMatchActive {
+                let reason = status.isConnected ? "Connection changed." : "Connection lost."
+                await dispatcher.actions {
+                    MultiplayerEffect.localNetworkStabilityChanged(isStable: false, reason: reason)
+                }
+            }
+        }
+
+        networkStabilizationTask?.cancel()
+        networkStabilizationTask = nil
+
+        guard status.isConnected else { return }
+
+        networkStabilizationTask = Task { [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(nanoseconds: UInt64(self.stabilizationDebounceSeconds * 1_000_000_000))
+            await self.finishNetworkStabilization(expected: status, dispatcher: dispatcher)
+        }
+    }
+
+    private func finishNetworkStabilization(expected: NetworkConnectionStatus, dispatcher: Relux.Dispatcher) async {
+        guard lastNetworkStatus == expected else { return }
+        guard expected.isConnected else { return }
+        guard !isNetworkStable else { return }
+
+        isNetworkStable = true
+        if isMatchActive {
+            await dispatcher.actions {
+                MultiplayerEffect.localNetworkStabilityChanged(isStable: true, reason: nil)
+            }
+        }
+    }
+
+    private var isMatchActive: Bool {
+        lastSnapshot?.manifest != nil
+    }
+
+    private func maybeSyncNetworkStabilityForMatchStart(previous: MultiplayerSnapshot?, current: MultiplayerSnapshot) async {
+        guard let manifest = current.manifest else {
+            lastReportedNetworkStabilitySessionID = nil
+            return
+        }
+
+        guard lastReportedNetworkStabilitySessionID != manifest.sessionID else { return }
+        lastReportedNetworkStabilitySessionID = manifest.sessionID
+
+        let stable = isNetworkStable
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions {
+            MultiplayerEffect.localNetworkStabilityChanged(isStable: stable, reason: stable ? nil : "Connection unstable.")
+        }
+    }
+
+    private func maybeClearOptimisticPlacementOnPauseTransition(previous: MultiplayerSnapshot?, current: MultiplayerSnapshot) async {
+        guard let previous else { return }
+
+        let didEnterPausedState: Bool = {
+            if case .inMatchRunning = previous.matchState, case .paused = current.matchState { return true }
+            return false
+        }()
+
+        let didLoseConnection: Bool = {
+            if case .connected = previous.connection, case .disconnected = current.connection { return true }
+            return false
+        }()
+
+        guard didEnterPausedState || didLoseConnection else { return }
+
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions {
+            UI.GameBoard.Action.clearOptimisticPlacementAll
+        }
     }
 
     private func leaveSession() async {

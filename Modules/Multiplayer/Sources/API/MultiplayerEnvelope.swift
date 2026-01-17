@@ -147,6 +147,8 @@ public struct PingPayload: Codable, Sendable, Equatable {
     public let appliedCommandsHash: String?
     /// If non-`nil`, identifies the seated player whose disconnect caused the match to pause.
     public let pausedClientID: ClientID?
+    /// If non-`nil`, identifies the seated player whose network instability caused the match to pause.
+    public let pausedForNetworkUnstableClientID: ClientID?
 
     /// Creates a ping heartbeat payload.
     public init(
@@ -155,7 +157,8 @@ public struct PingPayload: Codable, Sendable, Equatable {
         activeMatchSessionID: UUID? = nil,
         lastAppliedSeq: Int,
         appliedCommandsHash: String? = nil,
-        pausedClientID: ClientID? = nil
+        pausedClientID: ClientID? = nil,
+        pausedForNetworkUnstableClientID: ClientID? = nil
     ) {
         self.nonce = nonce
         self.clientID = clientID
@@ -163,6 +166,7 @@ public struct PingPayload: Codable, Sendable, Equatable {
         self.lastAppliedSeq = lastAppliedSeq
         self.appliedCommandsHash = appliedCommandsHash
         self.pausedClientID = pausedClientID
+        self.pausedForNetworkUnstableClientID = pausedForNetworkUnstableClientID
     }
 }
 
@@ -180,6 +184,42 @@ public struct PongPayload: Codable, Sendable, Equatable {
         self.nonce = nonce
         self.clientID = clientID
         self.lastAppliedSeq = lastAppliedSeq
+    }
+}
+
+/// Indicates whether a client considers its network connection stable enough to play.
+///
+/// This is an out-of-band signal (like `hello` / `ping` / `pong`) intended to proactively pause the match
+/// during transient network changes (Wi‑Fi ↔ cellular, brief disconnects, etc.) to avoid "moves in the void".
+public struct ClientStatusPayload: Codable, Sendable, Equatable {
+    /// Stable identity of the reporting client.
+    public let clientID: ClientID
+    /// Monotonically increasing sequence number for this client status stream.
+    ///
+    /// Used to ignore out-of-order or duplicated delivery.
+    public let seq: Int
+    /// Whether the client considers the connection stable.
+    public let isStable: Bool
+    /// Optional human-readable diagnostics (not intended for gameplay logic).
+    public let reason: String?
+    /// The currently active match session, if any.
+    ///
+    /// When the client is in the lobby (no match), this is `nil`.
+    public let activeMatchSessionID: UUID?
+
+    /// Creates a client status payload.
+    public init(
+        clientID: ClientID,
+        seq: Int,
+        isStable: Bool,
+        reason: String? = nil,
+        activeMatchSessionID: UUID? = nil
+    ) {
+        self.clientID = clientID
+        self.seq = seq
+        self.isStable = isStable
+        self.reason = reason
+        self.activeMatchSessionID = activeMatchSessionID
     }
 }
 
@@ -293,6 +333,8 @@ public enum MultiplayerPayload: Codable, Sendable, Equatable {
     case ping(PingPayload)
     /// Client heartbeat response.
     case pong(PongPayload)
+    /// Client connection status update ("I'm unstable / I'm stable again").
+    case clientStatus(ClientStatusPayload)
 }
 
 /// A versioned envelope for all multiplayer messages.

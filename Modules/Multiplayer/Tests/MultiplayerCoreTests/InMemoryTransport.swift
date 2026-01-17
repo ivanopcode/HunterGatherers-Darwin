@@ -75,7 +75,8 @@ actor InMemoryTransportHub {
             activeMatchSessionID: ping.activeMatchSessionID,
             lastAppliedSeq: ping.lastAppliedSeq,
             appliedCommandsHash: "tampered",
-            pausedClientID: ping.pausedClientID
+            pausedClientID: ping.pausedClientID,
+            pausedForNetworkUnstableClientID: ping.pausedForNetworkUnstableClientID
         )
 
         return MultiplayerEnvelope(

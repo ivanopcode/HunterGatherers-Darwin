@@ -281,6 +281,96 @@ struct MultiplayerEngineTests {
     }
 
     @Test
+    func matchPausesOnClientNetworkUnstableAndResumesOnStable() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        await client.setLocalNetworkStability(isStable: false, reason: "test unstable")
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.matchState == .paused(reason: .playerNetworkUnstable(.red))
+                && clientSnapshot.matchState == .paused(reason: .playerNetworkUnstable(.red))
+        }
+
+        await client.setLocalNetworkStability(isStable: true, reason: nil)
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.matchState == .inMatchRunning && clientSnapshot.matchState == .inMatchRunning
+        }
+    }
+
+    @Test
+    func hostIgnoresStaleClientStatusSequence() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        await client.setLocalNetworkStability(isStable: false, reason: "test unstable")
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.matchState == .paused(reason: .playerNetworkUnstable(.red))
+        }
+
+        // Deliver a stale "stable" status (seq lower than the latest unstable) — host must ignore it.
+        let staleStable = ClientStatusPayload(
+            clientID: "bClient",
+            seq: 0,
+            isStable: true,
+            reason: "stale",
+            activeMatchSessionID: sessionID
+        )
+        let staleEnvelope = MultiplayerEnvelope(sessionID: sessionID, sender: "bPeer", payload: .clientStatus(staleStable))
+        try await clientTransport.broadcast(staleEnvelope)
+
+        // Host remains paused.
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let hostSnapshot = await host.currentSnapshot()
+        #expect(hostSnapshot.matchState == .paused(reason: .playerNetworkUnstable(.red)))
+    }
+
+    @Test
     func clientSyncsOnReconnectWhenHostMissesDisconnect() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()

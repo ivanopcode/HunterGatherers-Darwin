@@ -108,6 +108,14 @@ extension UI.GameBoard {
                                 detail: "Match paused — waiting for \(name) to reconnect.",
                                 isHostDisconnected: false
                             )
+                        case let .playerNetworkUnstable(color):
+                            let name = manifest.players.first(where: { $0.playerColor == color })?.displayName
+                                ?? color.rawValue.capitalized
+                            return MultiplayerPauseOverlayInfo(
+                                title: "Stabilizing connection…",
+                                detail: "Match paused — waiting for \(name)'s connection to stabilize.",
+                                isHostDisconnected: false
+                            )
                         case .resyncing:
                             return MultiplayerPauseOverlayInfo(
                                 title: "Syncing…",

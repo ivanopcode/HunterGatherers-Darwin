@@ -10,6 +10,7 @@ import HunterGatherersGameLoop
 import DeviceOrientation
 import MultiplayerCore
 import MultiplayerSharePlay
+import ConnectionMonitor
 
 
 extension HunterGatherers {
@@ -29,6 +30,7 @@ extension HunterGatherers {
             registerGameBoardModule()
             registerGameLoopModule()
             registerOrientationModule()
+            registerConnectionMonitorModule()
             registerMultiplayerModule()
             registerRelux()
         }
@@ -81,6 +83,7 @@ internal extension HunterGatherers.Registry {
                 resolve(UI.GameBoard.Module.self)
                 resolve(GameLoopModule.self)
                 resolve(OrientationModule.self)
+                resolve(ConnectionMonitorModule.self)
                 resolve(MultiplayerModule.self)
         }
     }
@@ -169,6 +172,38 @@ private extension HunterGatherers.Registry {
 
 private extension HunterGatherers.Registry {
     @MainActor
+    static func registerConnectionMonitorModule() {
+        ioc.register((any ConnectionMonitor.NetworkMonitoring).self, lifecycle: .container) {
+            ConnectionMonitor.NetworkService()
+        }
+
+        ioc.register((any ConnectionMonitor.ServiceFacade).self, lifecycle: .container) {
+            ConnectionMonitor.Service(networkService: resolve((any ConnectionMonitor.NetworkMonitoring).self))
+        }
+
+        ioc.register(ConnectionMonitor.State.self, lifecycle: .container) {
+            ConnectionMonitor.State()
+        }
+
+        ioc.register((any NetworkConnectionMonitoring).self, lifecycle: .container) {
+            ConnectionMonitorNetworkConnectionMonitor(state: resolve(ConnectionMonitor.State.self))
+        }
+
+        ioc.register(ConnectionMonitor.ConnectionMonitorSaga.self, lifecycle: .container) {
+            ConnectionMonitor.ConnectionMonitorSaga(service: resolve((any ConnectionMonitor.ServiceFacade).self))
+        }
+
+        ioc.register(ConnectionMonitorModule.self, lifecycle: .container) {
+            ConnectionMonitorModule(
+                state: resolve(ConnectionMonitor.State.self),
+                saga: resolve(ConnectionMonitor.ConnectionMonitorSaga.self)
+            )
+        }
+    }
+}
+
+private extension HunterGatherers.Registry {
+    @MainActor
     static func registerMultiplayerModule() {
         ioc.register(ClientIDProvider.self, lifecycle: .container) {
             ClientIDProvider()
@@ -194,7 +229,11 @@ private extension HunterGatherers.Registry {
         }
 
         ioc.register(MultiplayerSaga.self, lifecycle: .container) {
-            MultiplayerSaga(engine: resolve(MultiplayerEngine.self), lobbyIdentityStore: resolve(LobbyIdentityStore.self))
+            MultiplayerSaga(
+                engine: resolve(MultiplayerEngine.self),
+                lobbyIdentityStore: resolve(LobbyIdentityStore.self),
+                networkMonitor: resolve((any NetworkConnectionMonitoring).self)
+            )
         }
 
         ioc.register(MultiplayerModule.self, lifecycle: .container) {

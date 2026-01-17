@@ -52,6 +52,8 @@ public enum MultiplayerPauseReason: Sendable, Equatable {
     case hostDisconnected
     /// A seated player is disconnected.
     case playerDisconnected(PlayerColor)
+    /// A seated player reported that their network connection is unstable.
+    case playerNetworkUnstable(PlayerColor)
     /// The client is resynchronizing from the host.
     case resyncing
 }

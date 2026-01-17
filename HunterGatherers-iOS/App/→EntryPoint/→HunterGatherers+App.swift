@@ -3,6 +3,7 @@ import SwiftUIRelux
 import Relux
 import Logger
 import DeviceOrientationAPI
+import ConnectionMonitor
 
 @main
 @MainActor
@@ -46,6 +47,11 @@ struct HunterGatherers: App {
         // Start orientation monitoring
         await actions {
             OrientationEffect.startMonitoring
+        }
+
+        // Start network monitoring (NWPathMonitor) to observe connectivity changes.
+        await actions {
+            ConnectionMonitor.SideEffect.startNetworkMonitor
         }
 
         // Start listening for SharePlay sessions so invited devices join automatically.

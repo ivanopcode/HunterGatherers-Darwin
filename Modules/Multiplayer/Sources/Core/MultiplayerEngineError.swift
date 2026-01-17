@@ -23,6 +23,8 @@ public enum MultiplayerEngineError: Error, Sendable, Equatable, LocalizedError {
                 return "Match paused: waiting for the host to reconnect."
             case let .playerDisconnected(color):
                 return "Match paused: waiting for \(color.rawValue.capitalized) to reconnect."
+            case let .playerNetworkUnstable(color):
+                return "Match paused: waiting for \(color.rawValue.capitalized)'s connection to stabilize."
             case .resyncing:
                 return "Match paused: syncing…"
             }

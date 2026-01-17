@@ -7,6 +7,12 @@ enum MultiplayerEffect: Relux.Effect {
     /// Starts listening for SharePlay sessions (join automatically when a session arrives).
     case startSharePlayListening
 
+    /// Local device network stability changed.
+    ///
+    /// This effect is dispatched internally (not by UI) to proactively pause the match during
+    /// transient connection changes and to resume once the connection is stable again.
+    case localNetworkStabilityChanged(isStable: Bool, reason: String?)
+
     /// Disconnects from any active session and stops listening.
     case stop
 
