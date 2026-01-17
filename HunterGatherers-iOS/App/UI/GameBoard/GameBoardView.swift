@@ -308,146 +308,108 @@ extension UI.GameBoard {
         @ViewBuilder
         private var lastMovesHighlightsOverlay: some View {
             let groupsByPlayer = visibleMoveHighlightGroupsByPlayer(for: viewerPlayerColor)
-            if groupsByPlayer.isEmpty {
-                EmptyView()
-            } else {
-                switch state.lastMoveHighlightMode {
-                case .off:
-                    EmptyView()
-                case .all, .single:
-                    TimelineView(.periodic(from: .now, by: 1 / 20)) { timeline in
-                        Canvas { context, size in
-                            let zoomValue = zoom
-                            let cycleStart = singleModeCycleStart
-                            let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
-                            let scaledTileSize = tileSize * zoomValue
-                            let scale = max(0.5, scaledTileSize / tileSize)
-                            let time = timeline.date.timeIntervalSinceReferenceDate
+            let overlayOpacity: Double = (state.lastMoveHighlightMode == .off || groupsByPlayer.isEmpty) ? 0.0 : 1.0
 
-                            let orderedPlayers = lastMoveHighlightPlayerOrder()
-                            let fallbackOrder = groupsByPlayer.keys.sorted(by: { $0.rawValue < $1.rawValue })
-                            let fullOrder = orderedPlayers.isEmpty ? fallbackOrder : orderedPlayers
+            TimelineView(.periodic(from: .now, by: 1 / 20)) { timeline in
+                Canvas { context, size in
+                    guard state.lastMoveHighlightMode != .off else { return }
+                    guard !groupsByPlayer.isEmpty else { return }
 
-                            var playersToDraw: [PlayerColor] = []
-                            var alphaByPlayer: [PlayerColor: Double] = [:]
+                    let zoomValue = zoom
+                    let cycleStart = singleModeCycleStart
+                    let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
+                    let scaledTileSize = tileSize * zoomValue
+                    let scale = max(0.5, scaledTileSize / tileSize)
+                    let time = timeline.date.timeIntervalSinceReferenceDate
 
-                            switch state.lastMoveHighlightMode {
-                            case .all:
-                                playersToDraw = fullOrder.filter { groupsByPlayer[$0] != nil }
-                                for player in playersToDraw {
-                                    alphaByPlayer[player] = 1.0
-                                }
-                            case .single:
-                                let eligible = fullOrder.filter { groupsByPlayer[$0] != nil }
-                                guard !eligible.isEmpty else { return }
+                    let orderedPlayers = lastMoveHighlightPlayerOrder()
+                    let fallbackOrder = groupsByPlayer.keys.sorted(by: { $0.rawValue < $1.rawValue })
+                    let fullOrder = orderedPlayers.isEmpty ? fallbackOrder : orderedPlayers
 
-                                let elapsed = timeline.date.timeIntervalSince(cycleStart)
-                                let t = elapsed / singleModeCycleInterval
-                                let step = Int(t)
-                                let idx = step % eligible.count
-                                let progress = t - Double(step)
+                    var playersToDraw: [PlayerColor] = []
+                    var alphaByPlayer: [PlayerColor: Double] = [:]
 
-                                let fadeFraction = 0.18
-                                let fadeIn = min(1.0, progress / fadeFraction)
-                                let fadeOut = min(1.0, (1.0 - progress) / fadeFraction)
-                                let alpha = min(fadeIn, fadeOut)
+                    switch state.lastMoveHighlightMode {
+                    case .all:
+                        playersToDraw = fullOrder.filter { groupsByPlayer[$0] != nil }
+                        for player in playersToDraw {
+                            alphaByPlayer[player] = 1.0
+                        }
+                    case .single:
+                        let eligible = fullOrder.filter { groupsByPlayer[$0] != nil }
+                        guard !eligible.isEmpty else { return }
 
-                                let player = eligible[idx]
-                                playersToDraw = [player]
-                                alphaByPlayer[player] = alpha
-                            case .off:
-                                return
-                            }
+                        let elapsed = timeline.date.timeIntervalSince(cycleStart)
+                        let t = elapsed / singleModeCycleInterval
+                        let step = Int(t)
+                        let idx = step % eligible.count
+                        let progress = t - Double(step)
 
-                            guard !playersToDraw.isEmpty else { return }
+                        let fadeFraction = 0.18
+                        let fadeIn = min(1.0, progress / fadeFraction)
+                        let fadeOut = min(1.0, (1.0 - progress) / fadeFraction)
+                        let alpha = min(fadeIn, fadeOut)
 
-                            func drawHighlight(_ highlight: LastMoveTileHighlight, color: Color, alpha: Double) {
-                                guard alpha > 0.001 else { return }
+                        let player = eligible[idx]
+                        playersToDraw = [player]
+                        alphaByPlayer[player] = alpha
+                    case .off:
+                        return
+                    }
 
-                                let center = GameBoardLogic.point(for: highlight.coordinate, origin: origin, tileSize: tileSize, zoom: zoomValue)
-                                let rect = CGRect(
-                                    x: center.x - scaledTileSize / 2,
-                                    y: center.y - scaledTileSize / 2,
-                                    width: scaledTileSize,
-                                    height: scaledTileSize
-                                )
+                    guard !playersToDraw.isEmpty else { return }
 
-                                let inset = 10 * scale
-                                let cornerRadius = 18 * scale
-                                let baseRect = rect.insetBy(dx: inset, dy: inset)
-                                let basePath = Path(roundedRect: baseRect, cornerRadius: cornerRadius)
+                    func drawHighlight(_ highlight: LastMoveTileHighlight, color: Color, alpha: Double) {
+                        guard alpha > 0.001 else { return }
 
-                                context.drawLayer { layer in
-                                    var glow = layer
-                                    glow.blendMode = .plusLighter
-                                    glow.addFilter(.shadow(color: color.opacity(0.75 * alpha), radius: 26 * scale))
-                                    glow.addFilter(.shadow(color: color.opacity(0.35 * alpha), radius: 60 * scale))
-                                    glow.fill(basePath, with: .color(color.opacity(0.16 * alpha)))
-                                }
+                        let center = GameBoardLogic.point(for: highlight.coordinate, origin: origin, tileSize: tileSize, zoom: zoomValue)
+                        let rect = CGRect(
+                            x: center.x - scaledTileSize / 2,
+                            y: center.y - scaledTileSize / 2,
+                            width: scaledTileSize,
+                            height: scaledTileSize
+                        )
+                        let path = Path(rect)
 
-                                guard highlight.kind == .menhir else { return }
+                        let lineWidth = 3 * scale
+                        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                        context.stroke(path, with: .color(color.opacity(0.95 * alpha)), style: style)
 
-                                let pulse = 0.65 + 0.35 * (0.5 + 0.5 * sin(time * 2 * .pi / 1.4))
-                                let auraRect = rect.insetBy(dx: -6 * scale, dy: -6 * scale)
-                                let auraPath = Path(roundedRect: auraRect, cornerRadius: cornerRadius + 10 * scale)
+                        guard highlight.kind == .menhir else { return }
 
-                                context.drawLayer { layer in
-                                    var aura = layer
-                                    aura.blendMode = .plusLighter
-                                    aura.addFilter(.shadow(color: color.opacity(0.85 * alpha * pulse), radius: 44 * scale))
-                                    aura.addFilter(.shadow(color: color.opacity(0.22 * alpha * pulse), radius: 90 * scale))
-                                    aura.fill(auraPath, with: .color(color.opacity(0.10 * alpha * pulse)))
-                                }
+                        let pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(time * 2 * .pi / 1.4))
+                        let dashPhase = CGFloat((time * 70).truncatingRemainder(dividingBy: 240))
+                        let magicRect = rect.insetBy(dx: -2.5 * scale, dy: -2.5 * scale)
+                        let magicPath = Path(magicRect)
+                        let magicStyle = StrokeStyle(
+                            lineWidth: max(2, lineWidth),
+                            lineCap: .round,
+                            lineJoin: .round,
+                            dash: [7 * scale, 7 * scale],
+                            dashPhase: dashPhase
+                        )
 
-                                let sparkleCount = 10
-                                let ringRadius = (scaledTileSize / 2) + (14 * scale)
-                                let rotation = time * 0.9
-
-                                context.drawLayer { layer in
-                                    var sparkles = layer
-                                    sparkles.blendMode = .plusLighter
-                                    sparkles.addFilter(.shadow(color: color.opacity(0.95 * alpha), radius: 12 * scale))
-
-                                    for i in 0..<sparkleCount {
-                                        let phase = Double(i) / Double(sparkleCount)
-                                        let angle = (2 * .pi * phase) + rotation
-                                        let wobble = 2.5 * sin(time * 2.1 + phase * 2 * .pi) * scale
-
-                                        let x = center.x + cos(angle) * (ringRadius + wobble)
-                                        let y = center.y + sin(angle) * (ringRadius + wobble)
-
-                                        let dotPulse = 0.35 + 0.65 * (0.5 + 0.5 * sin(time * 2.4 + phase * 2 * .pi))
-                                        let dotRadius = (2.2 + 1.4 * dotPulse) * scale
-                                        let dotAlpha = min(1.0, dotPulse * 0.85 * alpha)
-
-                                        let dotRect = CGRect(
-                                            x: x - dotRadius,
-                                            y: y - dotRadius,
-                                            width: dotRadius * 2,
-                                            height: dotRadius * 2
-                                        )
-                                        let dotPath = Path(ellipseIn: dotRect)
-                                        sparkles.fill(dotPath, with: .color(color.opacity(dotAlpha)))
-                                    }
-                                }
-                            }
-
-                            for player in playersToDraw {
-                                guard let highlights = groupsByPlayer[player] else { continue }
-                                let color = player.tint
-                                let alpha = alphaByPlayer[player] ?? 1.0
-
-                                for highlight in highlights {
-                                    drawHighlight(highlight, color: color, alpha: alpha)
-                                }
-                            }
+                        context.drawLayer { layer in
+                            var magic = layer
+                            magic.addFilter(.shadow(color: color.opacity(0.65 * alpha * pulse), radius: 7 * scale))
+                            magic.stroke(magicPath, with: .color(color.opacity(0.85 * alpha * pulse)), style: magicStyle)
                         }
                     }
-                    .id(state.lastMoveHighlightMode)
-                    .transition(.opacity)
-                    .allowsHitTesting(false)
+
+                    for player in playersToDraw {
+                        guard let highlights = groupsByPlayer[player] else { continue }
+                        let color = player.tint
+                        let alpha = alphaByPlayer[player] ?? 1.0
+
+                        for highlight in highlights {
+                            drawHighlight(highlight, color: color, alpha: alpha)
+                        }
+                    }
                 }
             }
+            .opacity(overlayOpacity)
+            .animation(.easeInOut(duration: 0.25), value: overlayOpacity)
+            .allowsHitTesting(false)
         }
         
         private var tileDragGesture: some Gesture {
