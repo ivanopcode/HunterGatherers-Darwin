@@ -24,6 +24,15 @@ extension UI.GameBoard {
             let offset: CGSize
         }
 
+        private struct CameraAnimation: Equatable {
+            var startTime: CFTimeInterval
+            let duration: CFTimeInterval
+            let fromZoom: CGFloat
+            let toZoom: CGFloat
+            let fromOffset: CGSize
+            let toOffset: CGSize
+        }
+
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
         let viewerPlayerColor: PlayerColor?
@@ -40,13 +49,8 @@ extension UI.GameBoard {
         @State private var singleModeCycleStart: Date = .now
         @State private var didAcknowledgeDuringDrag: Bool = false
         @GestureState private var isDraggingTile: Bool = false
-        /// In-flight camera tween. Cancelled and replaced whenever a new auto-zoom starts.
-        @State private var autoZoomTask: Task<Void, Never>?
-        /// While true, board gestures and the in-hand tile preview are suppressed to avoid fighting the camera.
-        @State private var isAutoZooming: Bool = false
-        /// Monotonic token that prevents a cancelled tween task from clearing auto-zoom state
-        /// after a newer tween has already started (fixes end-of-zoom “snap” corrections).
-        @State private var autoZoomGeneration: Int = 0
+        /// Active camera animation driven by `CADisplayLink` (`DisplayLinkView`).
+        @State private var cameraAnimation: CameraAnimation?
         /// Camera to restore once the turn advances back to the “observe the board” phases.
         @State private var zoomReturnState: ZoomReturnState?
         /// Local overlay used to keep the dropped tile visible until the authoritative state commits it.
@@ -62,6 +66,7 @@ extension UI.GameBoard {
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
         private let singleModeCycleInterval: TimeInterval = 1.2
+        private let cameraAnimationDuration: TimeInterval = 0.35
 
         var body: some View {
             GeometryReader { proxy in
@@ -107,7 +112,13 @@ extension UI.GameBoard {
 
                     // Gesture handling layer (transparent)
                     BoardGestureView(zoom: $zoom, offset: $boardOffset)
-                        .allowsHitTesting(!isAutoZooming)
+                        .allowsHitTesting(!isCameraAnimating)
+                    
+                    DisplayLinkView(isActive: isCameraAnimating) { timestamp in
+                        updateCameraAnimation(at: timestamp)
+                    }
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
                     
                     if let pending = resolvedPlacementOverlay, let size = optionalBoardSize {
                         optimisticOverlay(
@@ -195,7 +206,7 @@ extension UI.GameBoard {
                     .padding(.top, 50)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-                    if !isAutoZooming {
+                    if shouldShowCurrentTilePreview {
                         currentTilePreview
                             .padding(.trailing)
                             .padding(.bottom, 120)
@@ -289,6 +300,19 @@ extension UI.GameBoard {
             animateCamera(to: targetZoom, offset: targetOffset)
         }
 
+        private var isCameraAnimating: Bool {
+            cameraAnimation != nil
+        }
+
+        private var shouldShowCurrentTilePreview: Bool {
+            // Hide the in-hand / deck UI while the camera is in the “zoomed-in move” context.
+            //
+            // `zoomReturnState != nil` means we haven't restored back to the user's previous camera yet.
+            // This avoids layout jitter and prevents the deck UI from popping back in between chained
+            // zoom-in → zoom-out animations.
+            !isCameraAnimating && zoomReturnState == nil
+        }
+
         /// Returns the `boardOffset` that centers a tile coordinate in the viewport at a given zoom.
         ///
         /// Note: `Coordinate.y` is inverted in screen-space (`+y` is up on the board, but down in pixels).
@@ -339,7 +363,7 @@ extension UI.GameBoard {
 
         /// Restores the pre-drop camera after the move completes and the game advances to a new turn.
         private func restoreCameraAfterTurnIfNeeded(for phase: GamePhase) {
-            guard !isAutoZooming else { return }
+            guard !isCameraAnimating else { return }
             guard phase == .draft || phase == .finalScoring || phase == .setup else { return }
             guard let zoomReturnState else { return }
 
@@ -352,54 +376,63 @@ extension UI.GameBoard {
 
         /// Manual camera tween for `zoom` and `boardOffset` (Canvas immediate-mode).
         ///
-        /// Uses a fixed-step (~60fps) cosine ease-in-out curve. Supports cancellation/retargeting; a
-        /// generation token ensures a cancelled task can’t clear state for a newer animation.
+        /// Uses `CADisplayLink` (via `DisplayLinkView`) to drive a cosine ease-in-out curve at refresh rate.
+        /// This matches the smoothness of UIKit-driven gesture zoom/pan and avoids `Task.sleep` jitter.
         private func animateCamera(to targetZoom: CGFloat, offset targetOffset: CGSize) {
             let zoomDelta = abs(targetZoom - zoom)
             let offsetDelta = hypot(targetOffset.width - boardOffset.width, targetOffset.height - boardOffset.height)
             guard zoomDelta > 0.0001 || offsetDelta > 0.5 else { return }
 
-            autoZoomTask?.cancel()
-            autoZoomGeneration += 1
-            let generation = autoZoomGeneration
-            isAutoZooming = true
+            cameraAnimation = CameraAnimation(
+                startTime: 0,
+                duration: cameraAnimationDuration,
+                fromZoom: zoom,
+                toZoom: targetZoom,
+                fromOffset: boardOffset,
+                toOffset: targetOffset
+            )
+        }
 
-            let startZoom = zoom
-            let startOffset = boardOffset
-            let duration: TimeInterval = 0.35
-            let steps = max(1, Int(duration * 60))
-            let sleepNanos = UInt64((duration / Double(steps)) * 1_000_000_000)
-
-            func easeInOut(_ t: Double) -> Double {
-                0.5 - cos(.pi * t) / 2
+        private func updateCameraAnimation(at timestamp: CFTimeInterval) {
+            guard var animation = cameraAnimation else { return }
+            if animation.startTime == 0 {
+                animation.startTime = timestamp
+                cameraAnimation = animation
             }
 
-            autoZoomTask = Task { @MainActor in
-                defer {
-                    if autoZoomGeneration == generation {
-                        isAutoZooming = false
-                        autoZoomTask = nil
-                        restoreCameraAfterTurnIfNeeded(for: state.phase)
-                    }
-                }
+            let elapsed = max(0, timestamp - animation.startTime)
+            let progress = min(1, elapsed / max(0.0001, animation.duration))
+            let eased = CGFloat(0.5 - cos(.pi * progress) / 2)
 
-                for step in 1...steps {
-                    guard !Task.isCancelled else { return }
-                    let t = Double(step) / Double(steps)
-                    let eased = CGFloat(easeInOut(t))
+            zoom = animation.fromZoom + (animation.toZoom - animation.fromZoom) * eased
+            boardOffset = CGSize(
+                width: animation.fromOffset.width + (animation.toOffset.width - animation.fromOffset.width) * eased,
+                height: animation.fromOffset.height + (animation.toOffset.height - animation.fromOffset.height) * eased
+            )
 
-                    zoom = startZoom + (targetZoom - startZoom) * eased
-                    boardOffset = CGSize(
-                        width: startOffset.width + (targetOffset.width - startOffset.width) * eased,
-                        height: startOffset.height + (targetOffset.height - startOffset.height) * eased
-                    )
+            guard progress >= 1 else { return }
 
-                    try? await Task.sleep(nanoseconds: sleepNanos)
-                }
+            zoom = animation.toZoom
+            boardOffset = animation.toOffset
 
-                zoom = targetZoom
-                boardOffset = targetOffset
+            if let zoomReturnState,
+               state.phase == .draft || state.phase == .finalScoring || state.phase == .setup
+            {
+                let targetZoom = max(minZoom, min(maxZoom, zoomReturnState.zoom))
+                let targetOffset = zoomReturnState.offset
+                self.zoomReturnState = nil
+                cameraAnimation = CameraAnimation(
+                    startTime: 0,
+                    duration: cameraAnimationDuration,
+                    fromZoom: zoom,
+                    toZoom: targetZoom,
+                    fromOffset: boardOffset,
+                    toOffset: targetOffset
+                )
+                return
             }
+
+            cameraAnimation = nil
         }
 
         private var draftRotation: Rotation { state.draftRotation }
@@ -622,8 +655,8 @@ extension UI.GameBoard {
             }()
             // Keep the preview out of the hierarchy while auto-zooming to prevent layout jitter and to ensure
             // the “next tile” doesn't reappear until the camera has fully restored.
-            let shouldHidePreviewTile = isDraggingTile || hasPendingPlacement || isAutoZooming
-            let isPreviewInteractionEnabled = isInputEnabled && !hasPendingPlacement && !isAutoZooming
+            let shouldHidePreviewTile = isDraggingTile || hasPendingPlacement || isCameraAnimating
+            let isPreviewInteractionEnabled = isInputEnabled && !hasPendingPlacement && !isCameraAnimating
             return VStack(alignment: .trailing, spacing: 12) {
                 if let tile = state.currentTile {
                     HStack {

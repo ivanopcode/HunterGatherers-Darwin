@@ -50,11 +50,12 @@ To prevent visual glitches during commit:
 - `placementOverlay`: draws the dropped tile above the Canvas while the authoritative placement is being committed (or while a multiplayer command is in-flight).
 - `suppressedPreviewTileID`: hides the in-hand “current tile” preview until the game advances to the next tile (prevents a brief “tile appears both on board and in-hand” flash).
 
-### Auto‑Zoom Task Safety
+### Auto‑Zoom Driver
 
-Auto-zoom is driven by a `Task` which updates `zoom` and `boardOffset` over time. Cancelling and restarting mid-flight is common (e.g. zoom to the placed tile, then retarget when meeple-action sheet appears).
+Auto-zoom is driven by `CADisplayLink` (via `DisplayLinkView`) updating `zoom` and `boardOffset` at refresh rate.
 
-- `autoZoomGeneration` is a monotonic token that prevents a cancelled task from resetting `isAutoZooming` / `autoZoomTask` after a newer auto-zoom has already started.
+- The active animation is stored in `cameraAnimation` (from/to zoom+offset + start time).
+- Retargeting mid-flight (e.g. zoom-to-drop → sheet-aware focus) replaces `cameraAnimation` with a new one starting from the current camera values.
 
 ## Lifecycle / Timeline
 
@@ -89,20 +90,19 @@ When the placed tile appears in `state.tiles`, `BoardView` clears `placementOver
 When `state.phase` transitions back to the “observe the board” phases (`.draft`, `.setup`, `.finalScoring`):
 
 - `restoreCameraAfterTurnIfNeeded(for:)` animates back to `zoomReturnState` and clears it.
-- The in-hand preview becomes eligible to show again once auto-zoom has completed and `state.currentTile.id` no longer matches `suppressedPreviewTileID`.
+- The in-hand preview becomes eligible to show again once the camera has restored (i.e. `zoomReturnState` is cleared and no camera animation is running).
 
 ## Why Manual Tweening (Instead of `withAnimation`)
 
-The board is rendered via immediate-mode `Canvas`. We use a simple fixed-step tween loop (`~60fps`) to:
+The board is rendered via immediate-mode `Canvas`, and camera values are consumed directly in drawing/coordinate math. We drive our own tween to:
 
 - Guarantee visible animation for `zoom` + `boardOffset` changes,
 - Support cancellation/retargeting deterministically,
-- Avoid SwiftUI animation timing quirks that previously caused snaps and jiggling.
+- Match UIKit gesture smoothness by ticking at refresh rate via `CADisplayLink`.
 
 ## Debugging Checklist
 
 If the camera snaps at the end of zoom-in:
 
 - Ensure there is no “post-zoom” `boardOffset` adjustment running separately; the sheet-aware offset should be baked into the zoom target (`focusMeepleAction`).
-- Verify `autoZoomGeneration` gates teardown so a cancelled task can’t clear auto-zoom state for a newer task.
-
+- Verify the focus retarget updates the *final* zoom target (no second correction pass after the zoom completes).
