@@ -44,6 +44,14 @@ struct DisplayLinkView: UIViewRepresentable {
         private func start() {
             guard displayLink == nil else { return }
             let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+            // ProMotion note:
+            // UIKit-driven gestures tend to ramp the display to 120Hz automatically, but passive animations
+            // can remain at 60Hz unless we explicitly request a higher cadence.
+            if #available(iOS 15.0, *) {
+                link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+            } else {
+                link.preferredFramesPerSecond = 60
+            }
             link.add(to: .main, forMode: .common)
             displayLink = link
         }
@@ -62,4 +70,3 @@ struct DisplayLinkView: UIViewRepresentable {
         }
     }
 }
-

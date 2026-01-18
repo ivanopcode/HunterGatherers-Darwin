@@ -404,16 +404,22 @@ extension UI.GameBoard {
             let progress = min(1, elapsed / max(0.0001, animation.duration))
             let eased = CGFloat(0.5 - cos(.pi * progress) / 2)
 
-            zoom = animation.fromZoom + (animation.toZoom - animation.fromZoom) * eased
-            boardOffset = CGSize(
-                width: animation.fromOffset.width + (animation.toOffset.width - animation.fromOffset.width) * eased,
-                height: animation.fromOffset.height + (animation.toOffset.height - animation.fromOffset.height) * eased
-            )
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                zoom = animation.fromZoom + (animation.toZoom - animation.fromZoom) * eased
+                boardOffset = CGSize(
+                    width: animation.fromOffset.width + (animation.toOffset.width - animation.fromOffset.width) * eased,
+                    height: animation.fromOffset.height + (animation.toOffset.height - animation.fromOffset.height) * eased
+                )
+            }
 
             guard progress >= 1 else { return }
 
-            zoom = animation.toZoom
-            boardOffset = animation.toOffset
+            withTransaction(transaction) {
+                zoom = animation.toZoom
+                boardOffset = animation.toOffset
+            }
 
             if let zoomReturnState,
                state.phase == .draft || state.phase == .finalScoring || state.phase == .setup
