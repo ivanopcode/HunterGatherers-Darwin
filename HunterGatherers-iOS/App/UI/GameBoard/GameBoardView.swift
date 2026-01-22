@@ -53,6 +53,12 @@ extension UI.GameBoard {
         @State private var cameraAnimation: CameraAnimation?
         /// Camera to restore once the turn advances back to the “observe the board” phases.
         @State private var zoomReturnState: ZoomReturnState?
+        /// Set when the turn advances while a camera animation is still running.
+        ///
+        /// Without this, the game can briefly enter `.draft` during a zoom-in animation and immediately
+        /// advance again to `.placement` before the animation completes. The return camera would never
+        /// be restored and the in-hand preview stays hidden (`zoomReturnState != nil`).
+        @State private var isCameraReturnQueued: Bool = false
         /// Local overlay used to keep the dropped tile visible until the authoritative state commits it.
         @State private var placementOverlay: PendingTilePlacementOverlay?
         /// The tile ID that should be hidden in the in-hand preview while a placement is committing.
@@ -363,9 +369,12 @@ extension UI.GameBoard {
 
         /// Restores the pre-drop camera after the move completes and the game advances to a new turn.
         private func restoreCameraAfterTurnIfNeeded(for phase: GamePhase) {
-            guard !isCameraAnimating else { return }
             guard phase == .draft || phase == .finalScoring || phase == .setup else { return }
             guard let zoomReturnState else { return }
+            guard !isCameraAnimating else {
+                isCameraReturnQueued = true
+                return
+            }
 
             self.zoomReturnState = nil
 
@@ -421,11 +430,16 @@ extension UI.GameBoard {
                 boardOffset = animation.toOffset
             }
 
-            if let zoomReturnState,
-               state.phase == .draft || state.phase == .finalScoring || state.phase == .setup
-            {
+            let shouldRestoreQueuedCamera: Bool = {
+                guard zoomReturnState != nil else { return false }
+                if isCameraReturnQueued { return true }
+                return state.phase == .draft || state.phase == .finalScoring || state.phase == .setup
+            }()
+
+            if let zoomReturnState, shouldRestoreQueuedCamera {
                 let targetZoom = max(minZoom, min(maxZoom, zoomReturnState.zoom))
                 let targetOffset = zoomReturnState.offset
+                isCameraReturnQueued = false
                 self.zoomReturnState = nil
                 cameraAnimation = CameraAnimation(
                     startTime: 0,
@@ -436,6 +450,10 @@ extension UI.GameBoard {
                     toOffset: targetOffset
                 )
                 return
+            }
+
+            if zoomReturnState == nil {
+                isCameraReturnQueued = false
             }
 
             cameraAnimation = nil
