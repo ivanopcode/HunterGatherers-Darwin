@@ -28,8 +28,8 @@
     },
     {
       "target" : {
-        "containerPath" : "container:HunterGatherers.xcodeproj",
-        "identifier" : "8B44A99D625763F59C46C323",
+        "containerPath" : "container:TundraClans.xcodeproj",
+        "identifier" : "2DB40F5643816C4C47A70562",
         "name" : "app-ios-tests"
       }
     }

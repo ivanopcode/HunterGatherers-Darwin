@@ -369,7 +369,7 @@ extension UI.GameBoard {
 
         /// Restores the pre-drop camera after the move completes and the game advances to a new turn.
         private func restoreCameraAfterTurnIfNeeded(for phase: GamePhase) {
-            guard phase == .draft || phase == .finalScoring || phase == .setup else { return }
+            guard GameBoardCameraReturnLogic.isRestorePhase(phase) else { return }
             guard let zoomReturnState else { return }
             guard !isCameraAnimating else {
                 isCameraReturnQueued = true
@@ -430,11 +430,11 @@ extension UI.GameBoard {
                 boardOffset = animation.toOffset
             }
 
-            let shouldRestoreQueuedCamera: Bool = {
-                guard zoomReturnState != nil else { return false }
-                if isCameraReturnQueued { return true }
-                return state.phase == .draft || state.phase == .finalScoring || state.phase == .setup
-            }()
+            let shouldRestoreQueuedCamera = GameBoardCameraReturnLogic.shouldRestoreAfterAnimation(
+                phase: state.phase,
+                hasZoomReturnState: zoomReturnState != nil,
+                isReturnQueued: isCameraReturnQueued
+            )
 
             if let zoomReturnState, shouldRestoreQueuedCamera {
                 let targetZoom = max(minZoom, min(maxZoom, zoomReturnState.zoom))
