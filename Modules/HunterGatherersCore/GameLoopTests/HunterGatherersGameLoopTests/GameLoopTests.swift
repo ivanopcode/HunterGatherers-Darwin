@@ -234,6 +234,77 @@ struct GameLoopSagaTests {
     }
 
     @Test
+    func keepsHutOnRiverSystemAfterFishermanScores() async throws {
+        let relux = try await makeRelux()
+        let setup = makeHutPersistsAfterRiverScoringSetup()
+
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+
+        // Yellow: place the middle river tile above the start tile and place a hut.
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        let hutAnchor = try #require(snapshot.meepleHighlights.anchors.first(where: {
+            if case .hut = $0.kind, $0.featureType.isRiver { return true }
+            return false
+        }))
+        let hutTileCoordinate = snapshot.meepleHighlights.tileCoordinate
+
+        await relux.dispatcher.actions {
+            GameEffect.placeHut(.init(
+                featureID: hutAnchor.featureID,
+                coordinate: hutTileCoordinate,
+                connectionID: hutAnchor.connectionID
+            ))
+        }
+
+        // Red: place the closing river cap above and drop a fisherman to score the river.
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 2), rotation: .degrees0))
+        }
+
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+        let fishermanAnchor = try #require(snapshot.meepleHighlights.anchors.first(where: {
+            guard $0.featureType.isRiver else { return false }
+            if case let .meeple(pose) = $0.kind { return pose == .standing }
+            return false
+        }))
+        let fishermanTileCoordinate = snapshot.meepleHighlights.tileCoordinate
+
+        await relux.dispatcher.actions {
+            GameEffect.placeMeeple(.init(
+                featureID: fishermanAnchor.featureID,
+                pose: .standing,
+                coordinate: fishermanTileCoordinate,
+                connectionID: fishermanAnchor.connectionID
+            ))
+        }
+
+        let updated = await MainActor.run { relux.store.getState(GameState.self) }
+        let updatedSnapshot = await updated.snapshot()
+
+        // Meeple should return after scoring; hut must persist for final scoring.
+        let yellow = try #require(updatedSnapshot.players.first(where: { $0.id == .yellow }))
+        let red = try #require(updatedSnapshot.players.first(where: { $0.id == .red }))
+
+        #expect(yellow.inventory.hutCount == 2)
+        #expect(red.inventory.meepleCount == 5)
+
+        let riverFeatures = updatedSnapshot.topology?.features.values.filter { $0.type.isRiver } ?? []
+        let huts = riverFeatures
+            .flatMap(\.occupants)
+            .filter { if case .hut = $0.piece { return true } else { return false } }
+
+        #expect(huts.count == 1)
+        #expect(huts.first?.player == .yellow)
+        #expect(huts.first?.piece == .hut)
+    }
+
+    @Test
     func preventsPhantomPlacementOnOldTiles() async throws {
         let relux = try await makeRelux()
         
@@ -515,6 +586,46 @@ private func makeHutHighlightSetup() -> GameSetup {
             menhirDeck: []
         ),
         players: [Player(color: .yellow)]
+    )
+}
+
+private func makeHutPersistsAfterRiverScoringSetup() -> GameSetup {
+    let start = TileDefinition(
+        id: "START_RIVER_CAP",
+        deck: .start,
+        edges: [.north: .river, .east: .grass, .south: .grass, .west: .grass],
+        connections: [TileConnection(id: 0, from: .north, to: .center, featureType: .riverSegment)]
+    )
+
+    let middle = TileDefinition(
+        id: "RIVER_MID",
+        deck: .regular,
+        edges: [.north: .river, .east: .grass, .south: .river, .west: .grass],
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment)]
+    )
+
+    let end = TileDefinition(
+        id: "RIVER_END",
+        deck: .regular,
+        edges: [.north: .grass, .east: .grass, .south: .river, .west: .grass],
+        connections: [TileConnection(id: 0, from: .south, to: .center, featureType: .riverSegment)]
+    )
+
+    let filler = TileDefinition(
+        id: "FILLER",
+        deck: .regular,
+        edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+        connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
+    )
+
+    return GameSetup(
+        tileDefinitions: [start, middle, end, filler],
+        decks: TileDeckSet(
+            startTileID: "START_RIVER_CAP",
+            regularDeck: ["RIVER_MID", "RIVER_END", "FILLER"],
+            menhirDeck: []
+        ),
+        players: [Player(color: .yellow), Player(color: .red)]
     )
 }
 

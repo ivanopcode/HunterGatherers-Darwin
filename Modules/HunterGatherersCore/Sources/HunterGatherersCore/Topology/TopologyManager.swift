@@ -162,6 +162,25 @@ public actor TopologyManager {
         return snapshot()
     }
 
+    /// Removes only `Piece.tribeMember` occupants from the feature, leaving huts in place.
+    ///
+    /// In *Hunters & Gatherers*, huts persist on a river system for final scoring and should not be returned
+    /// when a closed river segment is scored during play.
+    @discardableResult
+    public func clearTribeMembers(feature featureID: FeatureID) -> TopologySnapshot {
+        let root = find(featureID)
+        guard var data = featureData[root] else { return snapshot() }
+        let originalCount = data.occupants.count
+        guard originalCount > 0 else { return snapshot() }
+        data.occupants.removeAll { occupant in
+            if case .tribeMember = occupant.piece { return true }
+            return false
+        }
+        guard data.occupants.count != originalCount else { return snapshot() }
+        featureData[root] = data
+        return snapshot()
+    }
+
     @discardableResult
     public func removeOccupant(feature featureID: FeatureID, at index: Int) -> TopologySnapshot {
         let root = find(featureID)

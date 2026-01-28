@@ -535,19 +535,19 @@ public actor GameLoopSaga: Relux.Saga {
                     ))
                 }
 
-                if outcome.shouldReturnMeeples, !feature.occupants.isEmpty {
-                    for occupant in feature.occupants {
-                        guard let idx = players.firstIndex(where: { $0.id == occupant.player }) else { continue }
-                        switch occupant.piece {
-                        case .tribeMember:
+                if outcome.shouldReturnMeeples {
+                    let returnableMeeples = feature.occupants.filter { occupant in
+                        if case .tribeMember = occupant.piece { return true }
+                        return false
+                    }
+                    if !returnableMeeples.isEmpty {
+                        for occupant in returnableMeeples {
+                            guard let idx = players.firstIndex(where: { $0.id == occupant.player }) else { continue }
                             players[idx].inventory.meepleCount += 1
                             inventoryChanged = true
-                        case .hut:
-                            players[idx].inventory.hutCount += 1
-                            inventoryChanged = true
                         }
+                        latestTopologySnapshot = await topologyManager.clearTribeMembers(feature: feature.id)
                     }
-                    latestTopologySnapshot = await topologyManager.clearOccupants(feature: feature.id)
                 }
                 
                 // Show info message only if we participated in the scoring but didn't get a Menhir
