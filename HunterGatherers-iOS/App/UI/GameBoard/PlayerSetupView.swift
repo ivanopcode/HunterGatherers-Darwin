@@ -22,6 +22,7 @@ extension UI.GameBoard {
 
         @ObservedObject var state: GameBoardState
         let orientation: DeviceOrientation
+        let onRequestSheetDetent: (PresentationDetent) -> Void
         @EnvironmentObject private var multiplayerState: MultiplayerState
         @StateObject private var groupStateObserver = GroupStateObserver()
         @State private var sharePlaySessionID: UUID = UUID()
@@ -151,9 +152,7 @@ extension UI.GameBoard {
         private func startGame() {
             guard state.canStartGame else { return }
             let configs = state.setupPlayers
-            withAnimation(.easeInOut(duration: 0.3)) {
-                state.sheetDetent = .medium
-            }
+            onRequestSheetDetent(.medium)
             Task {
                 await EntryPoint.startGame(with: configs)
             }
@@ -183,9 +182,7 @@ extension UI.GameBoard {
         private func startSharePlayMatch() {
             guard multiplayerState.isInSession else { return }
             let sessionID = UUID()
-            withAnimation(.easeInOut(duration: 0.3)) {
-                state.sheetDetent = .medium
-            }
+            onRequestSheetDetent(.medium)
             Task {
                 await actions { MultiplayerEffect.hostSharePlayMatch(sessionID: sessionID) }
             }

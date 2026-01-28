@@ -30,6 +30,7 @@ extension UI.GameBoard {
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
+        let onFoldSheet: () -> Void
 
         var body: some View {
             ScrollView {
@@ -353,9 +354,7 @@ extension UI.GameBoard {
         }
 
         private func foldSheet() {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                state.sheetDetent = .fraction(SheetDetent.peekFraction)
-            }
+            onFoldSheet()
         }
 
         // MARK: - Scoreboard Section

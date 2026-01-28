@@ -196,7 +196,6 @@ extension UI.GameBoard {
 
         // MARK: - Setup State
         @Published var setupPlayers: [PlayerConfig] = PlayerConfig.defaultSetup
-        @Published var sheetDetent: PresentationDetent = .large
 
         // MARK: - Board Focus
         /// When set, the board should animate to center on this coordinate
@@ -438,7 +437,6 @@ extension UI.GameBoard {
                 lastMovesHighlights = .empty
                 acknowledgedMoveGroupIDByViewer = [:]
                 setupPlayers = PlayerConfig.defaultSetup
-                sheetDetent = .large
                 focusCoordinate = nil
                 isHUDVisible = false
             }
@@ -467,7 +465,6 @@ extension UI.GameBoard {
             lastMovesHighlights = .empty
             acknowledgedMoveGroupIDByViewer = [:]
             setupPlayers = PlayerConfig.defaultSetup
-            sheetDetent = .large
         }
 
         private func rebuildTiles(from map: [Coordinate: BoardTile]) async {

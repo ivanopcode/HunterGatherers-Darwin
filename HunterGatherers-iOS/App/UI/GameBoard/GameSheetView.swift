@@ -17,6 +17,8 @@ extension UI.GameBoard {
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
+        let onFoldSheet: () -> Void
+        let onRequestSheetDetent: (PresentationDetent) -> Void
 
         var body: some View {
             VStack(spacing: 0) {
@@ -25,7 +27,11 @@ extension UI.GameBoard {
                     .padding(.bottom, 4)
 
                 if state.isSetupPhase {
-                    PlayerSetupContainer(state: state, orientation: orientation)
+                    PlayerSetupContainer(
+                        state: state,
+                        orientation: orientation,
+                        onRequestSheetDetent: onRequestSheetDetent
+                    )
                 } else {
                     GameHUDView(
                         state: state,
@@ -38,7 +44,8 @@ extension UI.GameBoard {
                         onPlaceMeeple: onPlaceMeeple,
                         onPlaceHut: onPlaceHut,
                         onPassMeepleAction: onPassMeepleAction,
-                        onReturnMeeple: onReturnMeeple
+                        onReturnMeeple: onReturnMeeple,
+                        onFoldSheet: onFoldSheet
                     )
                 }
             }

@@ -10,7 +10,6 @@ extension UI.GameBoard {
         @EnvironmentObject private var state: GameBoardState
         @EnvironmentObject private var orientationRelay: OrientationRelay
         @EnvironmentObject private var multiplayerState: MultiplayerState
-        @State private var isSheetPresented: Bool = true
 
         var body: some SwiftUI.View {
             let isInputEnabled = isGameInputEnabled
@@ -22,53 +21,41 @@ extension UI.GameBoard {
                 return state.players[state.activePlayerIndex].id
             }()
 
-            BoardView(
-                state: state,
-                isInputEnabled: isInputEnabled,
-                viewerPlayerColor: viewerPlayerColor,
-                onPlaceTile: placeTile,
-                onSetDraftRotation: setDraftRotation
-            )
-                .ignoresSafeArea()
-                .sheet(isPresented: $isSheetPresented) {
-                    GameSheetView(
-                        state: state,
-                        orientation: orientationRelay.value.orientation,
-                        isInputEnabled: isInputEnabled,
-                        shouldShowMeepleActions: shouldShowMeepleActions,
-                        multiplayerHUD: multiplayerHUD,
-                        onEndMatch: endMatch,
-                        onLeaveSession: leaveSession,
-                        onForceResync: forceResync,
-                        onPlaceMeeple: placeMeeple,
-                        onPlaceHut: placeHut,
-                        onPassMeepleAction: passMeepleAction,
-                        onReturnMeeple: returnMeeple
-                    )
-                        .presentationDetents(state.availableDetents, selection: $state.sheetDetent)
-                        .presentationDragIndicator(.hidden)
-                        .presentationBackgroundInteraction(.enabled)
-                        .interactiveDismissDisabled(true)
-                }
-                .onChange(of: state.phase) { oldPhase, newPhase in
-                    if oldPhase == .setup && newPhase != .setup {
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            state.sheetDetent = .fraction(SheetDetent.peekFraction)
-                        }
-                    }
-                    if newPhase == .meepleAction {
-                        // Active local turn only:
-                        // - Expand the sheet to show meeple actions.
-                        // - Request the board camera to focus the active tile (handled by `BoardView`).
-                        guard isGameInputEnabled else { return }
-                        let optionCount = state.meepleHighlights.anchors.count
-                        let detent = PresentationDetent.fraction(SheetDetent.meepleActionFraction(optionCount: optionCount))
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            state.sheetDetent = detent
-                            state.focusCoordinate = state.meepleHighlights.tileCoordinate
-                        }
+            ZStack {
+                BoardView(
+                    state: state,
+                    isInputEnabled: isInputEnabled,
+                    viewerPlayerColor: viewerPlayerColor,
+                    onPlaceTile: placeTile,
+                    onSetDraftRotation: setDraftRotation
+                )
+                    .ignoresSafeArea()
+
+                SheetPresenter(
+                    state: state,
+                    orientation: orientationRelay.value.orientation,
+                    isInputEnabled: isInputEnabled,
+                    shouldShowMeepleActions: shouldShowMeepleActions,
+                    multiplayerHUD: multiplayerHUD,
+                    onEndMatch: endMatch,
+                    onLeaveSession: leaveSession,
+                    onForceResync: forceResync,
+                    onPlaceMeeple: placeMeeple,
+                    onPlaceHut: placeHut,
+                    onPassMeepleAction: passMeepleAction,
+                    onReturnMeeple: returnMeeple
+                )
+            }
+            .onChange(of: state.phase) { _, newPhase in
+                if newPhase == .meepleAction {
+                    // Active local turn only:
+                    // - Request the board camera to focus the active tile (handled by `BoardView`).
+                    guard isGameInputEnabled else { return }
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        state.focusCoordinate = state.meepleHighlights.tileCoordinate
                     }
                 }
+            }
         }
 
         private var isMultiplayerMatchActive: Bool {
@@ -282,6 +269,117 @@ extension UI.GameBoard {
         private func forceResync() {
             Task { @MainActor in
                 await actions { MultiplayerEffect.forceResync }
+            }
+        }
+    }
+}
+
+extension UI.GameBoard.Container {
+    /// Owns the sheet detent as local UI state.
+    ///
+    /// Keeping detent selection out of `GameBoardState` avoids triggering full-board Canvas redraws while the
+    /// user drags between detents (a late-game performance + memory hazard).
+    struct SheetPresenter: View {
+        @ObservedObject var state: UI.GameBoard.GameBoardState
+        let orientation: DeviceOrientation
+        let isInputEnabled: Bool
+        let shouldShowMeepleActions: Bool
+        let multiplayerHUD: UI.GameBoard.MultiplayerHUDInfo?
+        let onEndMatch: () -> Void
+        let onLeaveSession: () -> Void
+        let onForceResync: () -> Void
+        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
+        let onPlaceHut: (HutPlacementRequest) -> Void
+        let onPassMeepleAction: () -> Void
+        let onReturnMeeple: (ShamanTarget) -> Void
+
+        @State private var isSheetPresented: Bool = true
+        @State private var sheetDetent: PresentationDetent = .large
+
+        var body: some View {
+            Color.clear
+                .allowsHitTesting(false)
+                .sheet(isPresented: $isSheetPresented) {
+                    UI.GameBoard.GameSheetView(
+                        state: state,
+                        orientation: orientation,
+                        isInputEnabled: isInputEnabled,
+                        shouldShowMeepleActions: shouldShowMeepleActions,
+                        multiplayerHUD: multiplayerHUD,
+                        onEndMatch: onEndMatch,
+                        onLeaveSession: onLeaveSession,
+                        onForceResync: onForceResync,
+                        onPlaceMeeple: onPlaceMeeple,
+                        onPlaceHut: onPlaceHut,
+                        onPassMeepleAction: onPassMeepleAction,
+                        onReturnMeeple: onReturnMeeple,
+                        onFoldSheet: foldSheet,
+                        onRequestSheetDetent: setSheetDetent
+                    )
+                        .presentationDetents(state.availableDetents, selection: $sheetDetent)
+                        .presentationDragIndicator(.hidden)
+                        .presentationBackgroundInteraction(.enabled)
+                        .interactiveDismissDisabled(true)
+                }
+                .onAppear {
+                    initializeDetentIfNeeded()
+                    normalizeDetent(in: state.availableDetents)
+                }
+                .onChange(of: state.availableDetents) { _, newDetents in
+                    normalizeDetent(in: newDetents)
+                }
+                .onChange(of: state.phase) { oldPhase, newPhase in
+                    if newPhase == .setup {
+                        setSheetDetent(.large)
+                        return
+                    }
+
+                    if oldPhase == .setup && newPhase != .setup {
+                        setSheetDetent(.fraction(UI.GameBoard.SheetDetent.peekFraction))
+                    }
+
+                    if newPhase == .meepleAction {
+                        guard isInputEnabled else { return }
+                        let optionCount = state.meepleHighlights.anchors.count
+                        let detent = PresentationDetent.fraction(UI.GameBoard.SheetDetent.meepleActionFraction(optionCount: optionCount))
+                        setSheetDetent(detent)
+                    }
+                }
+        }
+
+        private func initializeDetentIfNeeded() {
+            if state.phase == .setup {
+                sheetDetent = .large
+                return
+            }
+
+            if state.phase == .meepleAction, isInputEnabled {
+                let optionCount = state.meepleHighlights.anchors.count
+                sheetDetent = PresentationDetent.fraction(UI.GameBoard.SheetDetent.meepleActionFraction(optionCount: optionCount))
+                return
+            }
+
+            sheetDetent = .fraction(UI.GameBoard.SheetDetent.peekFraction)
+        }
+
+        private func foldSheet() {
+            setSheetDetent(.fraction(UI.GameBoard.SheetDetent.peekFraction))
+        }
+
+        private func setSheetDetent(_ detent: PresentationDetent) {
+            withAnimation(.easeInOut(duration: 0.3)) {
+                sheetDetent = detent
+            }
+        }
+
+        private func normalizeDetent(in detents: Set<PresentationDetent>) {
+            guard !detents.contains(sheetDetent) else { return }
+            if detents.contains(.large) {
+                sheetDetent = .large
+            } else if detents.contains(.medium) {
+                sheetDetent = .medium
+            } else if let first = detents.first {
+                sheetDetent = first
             }
         }
     }
