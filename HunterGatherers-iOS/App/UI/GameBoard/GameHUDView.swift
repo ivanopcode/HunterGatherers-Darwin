@@ -26,8 +26,6 @@ extension UI.GameBoard {
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
         let onForceResync: () -> Void
-        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
-        let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
         let onFoldSheet: () -> Void
@@ -171,10 +169,6 @@ extension UI.GameBoard {
                     inventoryBadges(options: options)
                 }
 
-                if !state.meepleHighlights.anchors.isEmpty {
-                    placementOptions
-                }
-
                 actionButtons(options: options)
             }
             .padding(12)
@@ -196,38 +190,6 @@ extension UI.GameBoard {
                 Label("\(options.inventory.hutCount)", systemImage: "house.fill")
                     .font(.caption)
                     .foregroundColor(options.inventory.hutCount > 0 ? .white : .white.opacity(0.5))
-            }
-        }
-
-        private var placementOptions: some View {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(state.meepleHighlights.anchors, id: \.id) { highlight in
-                    placementRow(for: highlight)
-                }
-            }
-        }
-
-        private func placementRow(for highlight: MeepleHighlights.AnchorHighlight) -> some View {
-            let enabled = isHighlightEnabled(highlight)
-            return HStack(spacing: 8) {
-                Image(systemName: iconName(for: highlight))
-                    .frame(width: 20)
-                Text(label(for: highlight))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.white.opacity(0.5))
-            }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 12)
-            .background(backgroundColor(for: highlight))
-            .foregroundColor(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .opacity(enabled ? 1.0 : 0.5)
-            .contentShape(RoundedRectangle(cornerRadius: 8))
-            .onTapGesture {
-                guard enabled else { return }
-                handleHighlightTap(highlight)
             }
         }
 
@@ -259,87 +221,6 @@ extension UI.GameBoard {
         }
 
         // MARK: - Meeple Action Helpers
-
-        private func iconName(for highlight: MeepleHighlights.AnchorHighlight) -> String {
-            switch highlight.kind {
-            case .hut: return "house.fill"
-            case let .meeple(pose):
-                switch pose {
-                case .standing: return "person.fill"
-                case .lying: return "figure.hunting"
-                }
-            }
-        }
-
-        private func backgroundColor(for highlight: MeepleHighlights.AnchorHighlight) -> Color {
-            switch highlight.featureType {
-            case .forest: return Color.green.opacity(0.7)
-            case .grassland: return Color.yellow.opacity(0.6)
-            case .riverSegment, .riverSystem: return Color.blue.opacity(0.7)
-            case .lake: return Color.cyan.opacity(0.7)
-            }
-        }
-
-        private func label(for highlight: MeepleHighlights.AnchorHighlight) -> String {
-            let base: String
-            switch highlight.featureType {
-            case .forest: base = "Forest"
-            case .grassland: base = "Field"
-            case .riverSegment, .riverSystem: base = "River"
-            case .lake: base = "Lake"
-            }
-            let typeLabel: String
-            switch highlight.kind {
-            case .hut: typeLabel = "\(base) - Hut"
-            case let .meeple(pose):
-                switch pose {
-                case .standing:
-                    let role = (highlight.featureType == .riverSegment || highlight.featureType == .riverSystem) ? "Fisherman" : "Meeple"
-                    typeLabel = "\(base) - \(role)"
-                case .lying: typeLabel = "\(base) - Hunter"
-                }
-            }
-            
-            let showDebug = state.featureOverlayMode == .alwaysVisible ||
-                            state.featureOverlayMode == .activeTileOnly
-            
-            if showDebug {
-                return "\(typeLabel) [F\(highlight.featureID.rawValue)]"
-            }
-            return typeLabel
-        }
-
-        private func isHighlightEnabled(_ highlight: MeepleHighlights.AnchorHighlight) -> Bool {
-            guard isInputEnabled else { return false }
-            guard let options = state.meepleOptions else { return false }
-            switch highlight.kind {
-            case .hut: return options.inventory.hutCount > 0
-            case .meeple: return options.inventory.meepleCount > 0
-            }
-        }
-
-        private func handleHighlightTap(_ highlight: MeepleHighlights.AnchorHighlight) {
-            guard isInputEnabled else { return }
-            guard state.phase == .meepleAction else { return }
-            guard state.meepleHighlights.anchors.contains(where: { $0.id == highlight.id }) else { return }
-            let coordinate = state.meepleHighlights.tileCoordinate
-            foldSheet()
-            switch highlight.kind {
-            case let .meeple(pose):
-                onPlaceMeeple(.init(
-                    featureID: highlight.featureID,
-                    pose: pose,
-                    coordinate: coordinate,
-                    connectionID: highlight.connectionID
-                ))
-            case .hut:
-                onPlaceHut(.init(
-                    featureID: highlight.featureID,
-                    coordinate: coordinate,
-                    connectionID: highlight.connectionID
-                ))
-            }
-        }
 
         private func passAction() {
             guard isInputEnabled else { return }

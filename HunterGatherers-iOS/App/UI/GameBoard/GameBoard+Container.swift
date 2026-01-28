@@ -27,7 +27,9 @@ extension UI.GameBoard {
                     isInputEnabled: isInputEnabled,
                     viewerPlayerColor: viewerPlayerColor,
                     onPlaceTile: placeTile,
-                    onSetDraftRotation: setDraftRotation
+                    onSetDraftRotation: setDraftRotation,
+                    onPlaceMeeple: placeMeeple,
+                    onPlaceHut: placeHut
                 )
                     .ignoresSafeArea()
 
@@ -40,8 +42,6 @@ extension UI.GameBoard {
                     onEndMatch: endMatch,
                     onLeaveSession: leaveSession,
                     onForceResync: forceResync,
-                    onPlaceMeeple: placeMeeple,
-                    onPlaceHut: placeHut,
                     onPassMeepleAction: passMeepleAction,
                     onReturnMeeple: returnMeeple
                 )
@@ -288,8 +288,6 @@ extension UI.GameBoard.Container {
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
         let onForceResync: () -> Void
-        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
-        let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
 
@@ -309,8 +307,6 @@ extension UI.GameBoard.Container {
                         onEndMatch: onEndMatch,
                         onLeaveSession: onLeaveSession,
                         onForceResync: onForceResync,
-                        onPlaceMeeple: onPlaceMeeple,
-                        onPlaceHut: onPlaceHut,
                         onPassMeepleAction: onPassMeepleAction,
                         onReturnMeeple: onReturnMeeple,
                         onFoldSheet: foldSheet,
@@ -340,9 +336,12 @@ extension UI.GameBoard.Container {
 
                     if newPhase == .meepleAction {
                         guard isInputEnabled else { return }
-                        let optionCount = state.meepleHighlights.anchors.count
-                        let detent = PresentationDetent.fraction(UI.GameBoard.SheetDetent.meepleActionFraction(optionCount: optionCount))
-                        setSheetDetent(detent)
+                        setSheetDetent(.fraction(UI.GameBoard.SheetDetent.meepleActionFraction))
+                        return
+                    }
+
+                    if oldPhase == .meepleAction && newPhase != .meepleAction {
+                        setSheetDetent(.fraction(UI.GameBoard.SheetDetent.peekFraction))
                     }
                 }
         }
@@ -354,8 +353,7 @@ extension UI.GameBoard.Container {
             }
 
             if state.phase == .meepleAction, isInputEnabled {
-                let optionCount = state.meepleHighlights.anchors.count
-                sheetDetent = PresentationDetent.fraction(UI.GameBoard.SheetDetent.meepleActionFraction(optionCount: optionCount))
+                sheetDetent = PresentationDetent.fraction(UI.GameBoard.SheetDetent.meepleActionFraction)
                 return
             }
 

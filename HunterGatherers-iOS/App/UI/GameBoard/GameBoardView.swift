@@ -38,6 +38,8 @@ extension UI.GameBoard {
         let viewerPlayerColor: PlayerColor?
         let onPlaceTile: (TilePlacementRequest) -> Void
         let onSetDraftRotation: (Rotation) -> Void
+        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
+        let onPlaceHut: (HutPlacementRequest) -> Void
         @State private var boardOffset: CGSize = .zero
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
@@ -88,13 +90,20 @@ extension UI.GameBoard {
                                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                                 draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)
                                 
-                                let shouldDrawDebug: Bool
+                                var shouldDrawDebug: Bool
                                 switch state.featureOverlayMode {
                                 case .hidden: shouldDrawDebug = false
                                 case .alwaysVisible: shouldDrawDebug = true
                                 case .activeTileOnly:
                                     shouldDrawDebug = (state.phase == .meepleAction) &&
                                     (coordinate == state.meepleHighlights.tileCoordinate)
+                                }
+
+                                if isInputEnabled,
+                                   state.phase == .meepleAction,
+                                   coordinate == state.meepleHighlights.tileCoordinate {
+                                    // The active tile's feature IDs are rendered as SwiftUI menus.
+                                    shouldDrawDebug = false
                                 }
                                 
                                 if shouldDrawDebug, let topologySnapshot {
@@ -141,6 +150,25 @@ extension UI.GameBoard {
                         ghostOverlay(tile: tile,
                                      coordinate: coordinate,
                                      canvasSize: size)
+                    }
+
+                    if state.phase == .meepleAction,
+                       isInputEnabled,
+                       !isCameraAnimating,
+                       !state.meepleHighlights.anchors.isEmpty,
+                       let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
+                        MeepleActionMenusOverlay(
+                            highlights: state.meepleHighlights,
+                            tile: tile,
+                            topology: topologySnapshot,
+                            zoom: zoom,
+                            boardOffset: boardOffset,
+                            boardSize: proxy.size,
+                            tileSize: tileSize,
+                            inventory: state.meepleOptions?.inventory,
+                            onPlaceMeeple: onPlaceMeeple,
+                            onPlaceHut: onPlaceHut
+                        )
                     }
                     
                     if isDebugMenuVisible {
@@ -293,8 +321,7 @@ extension UI.GameBoard {
             let targetZoom = max(zoom, min(maxZoom, max(minZoom, desiredZoom)))
             let centeredOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
 
-            let optionCount = state.meepleHighlights.anchors.count
-            let sheetFraction = SheetDetent.meepleActionFraction(optionCount: optionCount)
+            let sheetFraction = SheetDetent.meepleActionFraction
             let targetOffset = offsetEnsuringTileVisible(
                 at: coordinate,
                 zoom: targetZoom,

@@ -13,8 +13,6 @@ extension UI.GameBoard {
         let onEndMatch: () -> Void
         let onLeaveSession: () -> Void
         let onForceResync: () -> Void
-        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
-        let onPlaceHut: (HutPlacementRequest) -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
         let onFoldSheet: () -> Void
@@ -41,8 +39,6 @@ extension UI.GameBoard {
                         onEndMatch: onEndMatch,
                         onLeaveSession: onLeaveSession,
                         onForceResync: onForceResync,
-                        onPlaceMeeple: onPlaceMeeple,
-                        onPlaceHut: onPlaceHut,
                         onPassMeepleAction: onPassMeepleAction,
                         onReturnMeeple: onReturnMeeple,
                         onFoldSheet: onFoldSheet

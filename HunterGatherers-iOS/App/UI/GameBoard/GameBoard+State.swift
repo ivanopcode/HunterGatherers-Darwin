@@ -106,20 +106,17 @@ extension UI.GameBoard {
 
         static var peekFraction: CGFloat { 0.08 }
 
-        /// Calculate the fraction needed to show the meeple action HUD based on option count
-        static func meepleActionFraction(optionCount: Int) -> CGFloat {
+        /// Detent sized to show the Meeple Action controls (inventory + pass + specials).
+        static var meepleActionFraction: CGFloat {
             // Approximate heights (in points):
             // - Sheet handle: ~17pt
             // - Header row: ~30pt
-            // - Each option row: ~50pt (44pt content + 6pt spacing)
             // - Action buttons: ~50pt
             // - Section padding: ~36pt
             let baseHeight: CGFloat = 17 + 30 + 50 + 36
-            let perOptionHeight: CGFloat = 50
-            let totalHeight = baseHeight + CGFloat(max(0, optionCount)) * perOptionHeight
 
             // Assume average screen height ~850pt, clamp fraction between 0.15 and 0.75
-            let fraction = totalHeight / 850.0
+            let fraction = baseHeight / 850.0
             return min(0.75, max(0.15, fraction))
         }
 
@@ -127,10 +124,10 @@ extension UI.GameBoard {
             [PresentationDetent.large, PresentationDetent.medium]
         }
 
-        static func gameDetents(meepleOptionCount: Int) -> Set<PresentationDetent> {
+        static var gameDetents: Set<PresentationDetent> {
             [
                 PresentationDetent.fraction(peekFraction),
-                PresentationDetent.fraction(meepleActionFraction(optionCount: meepleOptionCount)),
+                PresentationDetent.fraction(meepleActionFraction),
                 PresentationDetent.medium,
                 PresentationDetent.large
             ]
@@ -241,7 +238,7 @@ extension UI.GameBoard {
         }
 
         var availableDetents: Set<PresentationDetent> {
-            isSetupPhase ? SheetDetent.setupDetents : SheetDetent.gameDetents(meepleOptionCount: meepleHighlights.anchors.count)
+            isSetupPhase ? SheetDetent.setupDetents : SheetDetent.gameDetents
         }
 
         var canStartGame: Bool {
