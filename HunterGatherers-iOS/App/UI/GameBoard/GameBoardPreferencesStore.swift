@@ -63,6 +63,7 @@ enum GameBoardPreferenceKey: String {
     case lastMoveHighlightMode
     case hideMyLastMoveHighlights
     case autoZoomEnabled
+    case keepScreenAwakeEnabled
     case turnHapticsEnabled
     case turnSoundsEnabled
     case turnBackgroundNotificationsEnabled

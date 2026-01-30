@@ -5,12 +5,17 @@ import HunterGatherersGameLoop
 import DeviceOrientation
 import SwiftUIRelux
 
+#if canImport(UIKit)
+import UIKit
+#endif
+
 extension UI.GameBoard {
     @MainActor
     struct Container: Relux.UI.Container {
         @EnvironmentObject private var state: GameBoardState
         @EnvironmentObject private var orientationState: OrientationState
         @EnvironmentObject private var multiplayerState: MultiplayerState
+        @Environment(\.scenePhase) private var scenePhase
 
         private struct TurnStartSignature: Equatable {
             let sessionID: UUID
@@ -57,7 +62,23 @@ extension UI.GameBoard {
                     onUndo: undo
                 )
             }
-            .onChange(of: state.phase) { _, newPhase in
+            .onAppear {
+                updateIdleTimer()
+                if state.phase != .setup {
+                    Task { await StdIOCaptureService.shared.startNewMatchCapture() }
+                }
+            }
+            .onDisappear {
+                restoreDefaultIdleTimer()
+                Task { await StdIOCaptureService.shared.stopCapture() }
+            }
+            .onChange(of: state.phase) { oldPhase, newPhase in
+                updateIdleTimer()
+                if oldPhase == .setup, newPhase != .setup {
+                    Task { await StdIOCaptureService.shared.startNewMatchCapture() }
+                } else if oldPhase != .setup, newPhase == .setup {
+                    Task { await StdIOCaptureService.shared.stopCapture() }
+                }
                 if newPhase == .meepleAction {
                     // Active local turn only:
                     // - Request the board camera to focus the active tile (handled by `BoardView`).
@@ -67,6 +88,10 @@ extension UI.GameBoard {
                         state.focusCoordinate = state.meepleHighlights.tileCoordinate
                     }
                 }
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
+                updateIdleTimer()
             }
             .onChange(of: multiplayerState.snapshot.manifest?.sessionID) { _, sessionID in
                 guard let sessionID else {
@@ -78,19 +103,9 @@ extension UI.GameBoard {
                 if lastSignaledTurnStart?.sessionID != sessionID {
                     lastSignaledTurnStart = nil
                 }
-
-                Task { @MainActor in
-                    await TurnFeedbackService.requestNotificationPermissionIfNeeded(
-                        isEnabled: state.turnBackgroundNotificationsEnabled
-                    )
-                }
             }
-            .onChange(of: state.turnBackgroundNotificationsEnabled) { _, enabled in
-                guard enabled else { return }
-                guard isMultiplayerMatchActive else { return }
-                Task { @MainActor in
-                    await TurnFeedbackService.requestNotificationPermissionIfNeeded(isEnabled: true)
-                }
+            .onChange(of: state.keepScreenAwakeEnabled) { _, _ in
+                updateIdleTimer()
             }
             .onChange(of: state.activePlayerIndex) { _, _ in
                 signalLocalTurnIfNeeded()
@@ -234,6 +249,18 @@ extension UI.GameBoard {
             guard let localColor = multiplayerState.localPlayerColor else { return false }
             guard state.players.indices.contains(state.activePlayerIndex) else { return false }
             return state.players[state.activePlayerIndex].id == localColor
+        }
+
+        private func updateIdleTimer() {
+#if canImport(UIKit)
+            UIApplication.shared.isIdleTimerDisabled = state.keepScreenAwakeEnabled && state.phase != .setup
+#endif
+        }
+
+        private func restoreDefaultIdleTimer() {
+#if canImport(UIKit)
+            UIApplication.shared.isIdleTimerDisabled = false
+#endif
         }
 
         private func placeTile(_ request: TilePlacementRequest) {

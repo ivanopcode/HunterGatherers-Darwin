@@ -222,6 +222,12 @@ extension UI.GameBoard {
             }
         }
 
+        @Published var keepScreenAwakeEnabled: Bool = true {
+            didSet {
+                preferences.set(keepScreenAwakeEnabled, for: .keepScreenAwakeEnabled)
+            }
+        }
+
         @Published var turnHapticsEnabled: Bool = true {
             didSet {
                 preferences.set(turnHapticsEnabled, for: .turnHapticsEnabled)
@@ -234,7 +240,7 @@ extension UI.GameBoard {
             }
         }
 
-        @Published var turnBackgroundNotificationsEnabled: Bool = true {
+        @Published var turnBackgroundNotificationsEnabled: Bool = false {
             didSet {
                 preferences.set(turnBackgroundNotificationsEnabled, for: .turnBackgroundNotificationsEnabled)
             }
@@ -341,9 +347,10 @@ extension UI.GameBoard {
             }
 
             self.autoZoomEnabled = preferences.bool(for: .autoZoomEnabled) ?? true
+            self.keepScreenAwakeEnabled = preferences.bool(for: .keepScreenAwakeEnabled) ?? true
             self.turnHapticsEnabled = preferences.bool(for: .turnHapticsEnabled) ?? true
             self.turnSoundsEnabled = preferences.bool(for: .turnSoundsEnabled) ?? true
-            self.turnBackgroundNotificationsEnabled = preferences.bool(for: .turnBackgroundNotificationsEnabled) ?? true
+            self.turnBackgroundNotificationsEnabled = preferences.bool(for: .turnBackgroundNotificationsEnabled) ?? false
         }
 
         func reduce(with action: any Relux.Action) async {
@@ -417,6 +424,7 @@ extension UI.GameBoard {
                     category: mapCategory(event.category),
                     message: event.message,
                     detail: event.detail,
+                    relatedPlayer: event.relatedPlayer?.rawValue,
                     accentColor: mapColor(event.relatedPlayer)
                 )
                 logs.append(entry)

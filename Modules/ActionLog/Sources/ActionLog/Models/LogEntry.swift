@@ -7,6 +7,7 @@ public struct LogEntry: Identifiable, Equatable, Sendable {
     public let category: LogCategory
     public let message: String
     public let detail: String?
+    public let relatedPlayer: String?
     public let accentColor: Color
     
     public init(
@@ -15,6 +16,7 @@ public struct LogEntry: Identifiable, Equatable, Sendable {
         category: LogCategory,
         message: String,
         detail: String? = nil,
+        relatedPlayer: String? = nil,
         accentColor: Color = .gray
     ) {
         self.id = id
@@ -22,6 +24,7 @@ public struct LogEntry: Identifiable, Equatable, Sendable {
         self.category = category
         self.message = message
         self.detail = detail
+        self.relatedPlayer = relatedPlayer
         self.accentColor = accentColor
     }
     

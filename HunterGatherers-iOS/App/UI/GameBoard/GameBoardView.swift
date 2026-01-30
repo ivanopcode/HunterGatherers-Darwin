@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import HunterGatherersCore
 import HunterGatherersGameLoop
@@ -33,6 +34,11 @@ extension UI.GameBoard {
             let toOffset: CGSize
         }
 
+        private struct ExportAlert: Identifiable {
+            let id = UUID()
+            let message: String
+        }
+
         private struct HighlightCycleSignature: Equatable {
             var latestMoveGroupID: Int
             var lastMoveHighlightMode: UI.GameBoard.LastMoveHighlightMode
@@ -41,15 +47,193 @@ extension UI.GameBoard {
             var viewerPlayerColor: PlayerColor?
         }
 
-        private struct OpponentFollowCancellationSignature: Equatable {
-            var isInputEnabled: Bool
-            var autoZoomEnabled: Bool
+	        private struct OpponentFollowCancellationSignature: Equatable {
+	            var isInputEnabled: Bool
+	            var autoZoomEnabled: Bool
+	        }
+
+	        private struct BoardLayerStack: View {
+	            let boardCanvas: AnyView
+	            let lastMovesHighlightsOverlay: AnyView
+	            let gestureLayer: AnyView
+	            let displayLinkLayer: AnyView
+	            let optimisticPlacementOverlayView: AnyView
+	            let dragGhostOverlayView: AnyView
+	            let shamanSelectionMenusOverlay: AnyView
+	            let meepleActionMenusOverlay: AnyView
+	            let meepleZoomHintBanner: AnyView
+	            let shamanZoomHintBanner: AnyView
+	            let debugPanelOverlayView: AnyView
+	            let actionLogOverlayView: AnyView
+	            let topControls: AnyView
+	            let topBanners: AnyView
+	            let currentTilePreviewOverlayView: AnyView
+	            let placementMessageBanner: AnyView
+	            let finalScoringBanner: AnyView
+
+	            var body: some View {
+	                ZStack(alignment: .topLeading) {
+	                    Color(.systemBackground)
+
+	                    boardCanvas
+
+	                    lastMovesHighlightsOverlay
+
+	                    gestureLayer
+
+	                    displayLinkLayer
+
+	                    optimisticPlacementOverlayView
+
+	                    dragGhostOverlayView
+
+	                    shamanSelectionMenusOverlay
+
+	                    meepleActionMenusOverlay
+
+	                    meepleZoomHintBanner
+
+	                    shamanZoomHintBanner
+
+	                    debugPanelOverlayView
+
+	                    actionLogOverlayView
+
+	                    topControls
+
+	                    topBanners
+	                        .padding(.top, 110)
+	                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+	                    currentTilePreviewOverlayView
+
+	                    placementMessageBanner
+	                        .padding(.bottom, 120)
+	                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+
+	                    finalScoringBanner
+	                        .padding(.top)
+	                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+	                }
+	            }
+	        }
+
+        private struct DebugPanelView: View {
+            @ObservedObject var state: GameBoardState
+            let turnNotificationsToggleBinding: Binding<Bool>
+            let turnNotificationsAuthorization: TurnFeedbackService.NotificationAuthorization
+            let isTurnNotificationsAuthorizationRequestInFlight: Bool
+            let onOpenTurnNotificationsSettings: () -> Void
+
+            var body: some View {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Phase: \(state.phase.label)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("Current tile: \(state.currentTile?.id ?? "–")")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+
+                    Picker("Mode", selection: $state.renderMode) {
+                        ForEach(RenderMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    Picker("DB", selection: $state.databaseMode) {
+                        ForEach(TileDatabaseMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    Picker("Overlay", selection: $state.featureOverlayMode) {
+                        ForEach(UI.GameBoard.GameBoardState.FeatureOverlayMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    Toggle("Hide my highlights", isOn: $state.hideMyLastMoveHighlights)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
+
+                    Toggle("Auto-zoom on placement", isOn: $state.autoZoomEnabled)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Keep screen awake", isOn: $state.keepScreenAwakeEnabled)
+                            .font(.caption)
+                            .foregroundStyle(.primary)
+                            .tint(.blue)
+
+                        Text("Prevents dimming/auto-lock during a match.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Toggle("Turn haptics", isOn: $state.turnHapticsEnabled)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
+
+                    Toggle("Turn sounds", isOn: $state.turnSoundsEnabled)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Turn notifications", isOn: turnNotificationsToggleBinding)
+                            .font(.caption)
+                            .foregroundStyle(.primary)
+                            .tint(.blue)
+                            .disabled(isTurnNotificationsAuthorizationRequestInFlight || turnNotificationsAuthorization == .denied)
+
+                        Text("Get notified when it’s your turn while the app is in the background.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        if turnNotificationsAuthorization == .denied {
+                            HStack(spacing: 8) {
+                                Text("Disabled in Settings.")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+
+                                Button("Open Settings", action: onOpenTurnNotificationsSettings)
+                                    .font(.caption2)
+                            }
+                        }
+                    }
+
+                    Toggle("Connection Indicators", isOn: $state.showConnectionIndicators)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
+                }
+                .padding(12)
+                .background(.ultraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
         }
 
-        @ObservedObject var state: GameBoardState
-        let isInputEnabled: Bool
-        let viewerPlayerColor: PlayerColor?
-        let displayNameOverrides: [PlayerColor: String]
+	        @Environment(\.scenePhase) private var scenePhase
+	        @ObservedObject var state: GameBoardState
+	        let isInputEnabled: Bool
+	        let viewerPlayerColor: PlayerColor?
+	        let displayNameOverrides: [PlayerColor: String]
         let onPlaceTile: (TilePlacementRequest) -> Void
         let onSetDraftRotation: (Rotation) -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
@@ -63,6 +247,10 @@ extension UI.GameBoard {
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
         @State private var isLogVisible: Bool = false
+        @State private var shareSheetItem: ShareableURL?
+        @State private var exportAlert: ExportAlert?
+        @State private var turnNotificationsAuthorization: TurnFeedbackService.NotificationAuthorization = .notDetermined
+        @State private var isTurnNotificationsAuthorizationRequestInFlight: Bool = false
         @State private var singleModeCycleStart: Date = .now
         @State private var didAcknowledgeDuringDrag: Bool = false
         @State private var moveSummaryText: String?
@@ -118,179 +306,197 @@ extension UI.GameBoard {
             )
         }
 
-        var body: some View {
-            GeometryReader { proxy in
-                let content = ZStack(alignment: .topLeading) {
-                    Color(.systemBackground)
+	        var body: some View {
+	            GeometryReader { proxy in
+	                boardContent(proxy: proxy)
+	            }
+	        }
 
-                    boardCanvas
+	        private func boardContent(proxy: GeometryProxy) -> AnyView {
+	            let stack = BoardLayerStack(
+	                boardCanvas: AnyView(boardCanvas),
+	                lastMovesHighlightsOverlay: AnyView(lastMovesHighlightsOverlay),
+	                gestureLayer: AnyView(gestureLayer),
+	                displayLinkLayer: AnyView(displayLinkLayer),
+	                optimisticPlacementOverlayView: AnyView(optimisticPlacementOverlayView),
+	                dragGhostOverlayView: AnyView(dragGhostOverlayView),
+	                shamanSelectionMenusOverlay: AnyView(shamanSelectionMenusOverlay(boardSize: proxy.size)),
+	                meepleActionMenusOverlay: AnyView(meepleActionMenusOverlay(boardSize: proxy.size)),
+	                meepleZoomHintBanner: AnyView(meepleZoomHintBanner),
+	                shamanZoomHintBanner: AnyView(shamanZoomHintBanner),
+	                debugPanelOverlayView: AnyView(debugPanelOverlayView),
+	                actionLogOverlayView: AnyView(actionLogOverlayView),
+	                topControls: AnyView(topControls),
+	                topBanners: AnyView(topBanners),
+	                currentTilePreviewOverlayView: AnyView(currentTilePreviewOverlayView),
+	                placementMessageBanner: AnyView(placementMessageBanner),
+	                finalScoringBanner: AnyView(finalScoringBanner)
+	            )
 
-                    lastMovesHighlightsOverlay
+	            var view: AnyView = AnyView(stack)
 
-                    gestureLayer
+	            view = AnyView(view.onAppear {
+	                boardSize = proxy.size
+	                boardFrame = proxy.frame(in: .global)
+	                refreshTurnNotificationsAuthorization()
+	            })
 
-                    displayLinkLayer
+	            view = AnyView(view.onDisappear {
+	                moveSummaryDismissTask?.cancel()
+	                moveSummaryDismissTask = nil
+	                huntingTrapDismissTask?.cancel()
+	                huntingTrapDismissTask = nil
+	            })
 
-                    optimisticPlacementOverlayView
+	            view = AnyView(view.onChange(of: isDebugMenuVisible) { _, isVisible in
+	                guard isVisible else { return }
+	                refreshTurnNotificationsAuthorization()
+	            })
 
-                    dragGhostOverlayView
+	            view = AnyView(view.onChange(of: scenePhase) { _, newPhase in
+	                guard newPhase == .active else { return }
+	                refreshTurnNotificationsAuthorization()
+	            })
 
-                    shamanSelectionMenusOverlay(boardSize: proxy.size)
+	            view = AnyView(view.onChange(of: proxy.size) { _, newSize in
+	                boardSize = newSize
+	                boardFrame = proxy.frame(in: .global)
+	            })
 
-                    meepleActionMenusOverlay(boardSize: proxy.size)
+	            view = AnyView(view.onChange(of: proxy.frame(in: .global)) { _, newFrame in
+	                boardFrame = newFrame
+	            })
 
-                    meepleZoomHintBanner
-                    
-                    shamanZoomHintBanner
+	            view = AnyView(view.onChange(of: state.currentTile?.id) { _, _ in
+	                resetDrag()
+	                updateSuppressedPreviewState()
+	                if state.phase == .placement, state.currentTile != nil {
+	                    placementOverlay = nil
+	                    suppressedPreviewTileID = nil
+	                }
+	            })
 
-                    debugPanelOverlayView
+	            view = AnyView(view.onChange(of: highlightCycleSignature) { oldValue, newValue in
+	                singleModeCycleStart = .now
+	                if newValue.latestMoveGroupID != oldValue.latestMoveGroupID {
+	                    maybeFollowOpponentMove(for: newValue.latestMoveGroupID)
+	                }
+	                if newValue.viewerPlayerColor != oldValue.viewerPlayerColor {
+	                    didAcknowledgeDuringDrag = false
+	                }
+	            })
 
-                    actionLogOverlayView
+	            view = AnyView(view.onChange(of: opponentFollowCancellationSignature) { _, newValue in
+	                if newValue.isInputEnabled || !newValue.autoZoomEnabled {
+	                    cancelOpponentFollow()
+	                }
+	            })
 
-                    topControls
+	            view = AnyView(view.onChange(of: state.databaseMode) { _, _ in
+	                Task {
+	                    await EntryPoint.restartGame()
+	                }
+	            })
 
-                    topBanners
-                        .padding(.top, 110)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+	            view = AnyView(view.onChange(of: state.placementMessage) { _, newMessage in
+	                guard newMessage != nil else { return }
+	                clearPlacementOverlayAfterPlacementMessageIfNeeded()
+	            })
 
-                    currentTilePreviewOverlayView
+	            view = AnyView(view.onChange(of: state.lastMoveDescription?.id) { _, _ in
+	                guard !state.isHotseatRestoreInProgress else { return }
+	                guard state.phase != .setup else { return }
+	                guard let description = state.lastMoveDescription else { return }
 
-                    placementMessageBanner
-                        .padding(.bottom, 120)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    
-                    finalScoringBanner
-                        .padding(.top)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                }
+	                moveSummaryDismissTask?.cancel()
 
-                content
-                    .onAppear {
-                        boardSize = proxy.size
-                        boardFrame = proxy.frame(in: .global)
-                    }
-                    .onDisappear {
-                        moveSummaryDismissTask?.cancel()
-                        moveSummaryDismissTask = nil
-                        huntingTrapDismissTask?.cancel()
-                        huntingTrapDismissTask = nil
-                    }
-                    .onChange(of: proxy.size) { _, newSize in
-                        boardSize = newSize
-                        boardFrame = proxy.frame(in: .global)
-                    }
-                    .onChange(of: proxy.frame(in: .global)) { _, newFrame in
-                        boardFrame = newFrame
-                    }
-                    .onChange(of: state.currentTile?.id) { _, _ in
-                        resetDrag()
-                        updateSuppressedPreviewState()
-                        if state.phase == .placement, state.currentTile != nil {
-                            placementOverlay = nil
-                            suppressedPreviewTileID = nil
-                        }
-                    }
-                    .onChange(of: highlightCycleSignature) { oldValue, newValue in
-                        singleModeCycleStart = .now
-                        if newValue.latestMoveGroupID != oldValue.latestMoveGroupID {
-                            maybeFollowOpponentMove(for: newValue.latestMoveGroupID)
-                        }
-                        if newValue.viewerPlayerColor != oldValue.viewerPlayerColor {
-                            didAcknowledgeDuringDrag = false
-                        }
-                    }
-                    .onChange(of: opponentFollowCancellationSignature) { _, newValue in
-                        if newValue.isInputEnabled || !newValue.autoZoomEnabled {
-                            cancelOpponentFollow()
-                        }
-                    }
-                    .onChange(of: state.databaseMode) { _, _ in
-                        Task {
-                            await EntryPoint.restartGame()
-                        }
-                    }
-                    .onChange(of: state.placementMessage) { _, newMessage in
-                        guard newMessage != nil else { return }
-                        clearPlacementOverlayAfterPlacementMessageIfNeeded()
-                    }
-                    .onChange(of: state.lastMoveDescription?.id) { _, _ in
-                        guard !state.isHotseatRestoreInProgress else { return }
-                        guard state.phase != .setup else { return }
-                        guard let description = state.lastMoveDescription else { return }
+	                let message = GameBoardLogic.moveSummary(description, displayNameOverrides: displayNameOverrides)
+	                withAnimation(.easeInOut(duration: 0.2)) {
+	                    moveSummaryText = message
+	                }
 
-                        moveSummaryDismissTask?.cancel()
+	                let currentID = description.id
+	                moveSummaryDismissTask = Task { [currentID] in
+	                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+	                    guard !Task.isCancelled else { return }
+	                    await MainActor.run {
+	                        guard state.lastMoveDescription?.id == currentID else { return }
+	                        withAnimation(.easeInOut(duration: 0.2)) {
+	                            moveSummaryText = nil
+	                        }
+	                    }
+	                }
+	            })
 
-                        let message = GameBoardLogic.moveSummary(description, displayNameOverrides: displayNameOverrides)
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            moveSummaryText = message
-                        }
+	            view = AnyView(view.onChange(of: state.lastHuntingTrapSummary?.id) { _, _ in
+	                guard !state.isHotseatRestoreInProgress else { return }
+	                guard state.phase != .setup else { return }
+	                guard let summary = state.lastHuntingTrapSummary else { return }
 
-                        let currentID = description.id
-                        moveSummaryDismissTask = Task { [currentID] in
-                            try? await Task.sleep(nanoseconds: 3_000_000_000)
-                            guard !Task.isCancelled else { return }
-                            await MainActor.run {
-                                guard state.lastMoveDescription?.id == currentID else { return }
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    moveSummaryText = nil
-                                }
-                            }
-                        }
-                    }
-                    .onChange(of: state.lastHuntingTrapSummary?.id) { _, _ in
-                        guard !state.isHotseatRestoreInProgress else { return }
-                        guard state.phase != .setup else { return }
-                        guard let summary = state.lastHuntingTrapSummary else { return }
+	                huntingTrapDismissTask?.cancel()
 
-                        huntingTrapDismissTask?.cancel()
+	                withAnimation(.easeInOut(duration: 0.2)) {
+	                    huntingTrapSummary = summary
+	                }
 
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            huntingTrapSummary = summary
-                        }
+	                let currentID = summary.id
+	                huntingTrapDismissTask = Task { [currentID] in
+	                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+	                    guard !Task.isCancelled else { return }
+	                    await MainActor.run {
+	                        guard state.lastHuntingTrapSummary?.id == currentID else { return }
+	                        withAnimation(.easeInOut(duration: 0.2)) {
+	                            huntingTrapSummary = nil
+	                        }
+	                    }
+	                }
+	            })
 
-                        let currentID = summary.id
-                        huntingTrapDismissTask = Task { [currentID] in
-                            try? await Task.sleep(nanoseconds: 4_000_000_000)
-                            guard !Task.isCancelled else { return }
-                            await MainActor.run {
-                                guard state.lastHuntingTrapSummary?.id == currentID else { return }
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    huntingTrapSummary = nil
-                                }
-                            }
-                        }
-                    }
-                    .onChange(of: state.isHotseatRestoreInProgress) { _, inProgress in
-                        guard inProgress else { return }
-                        moveSummaryDismissTask?.cancel()
-                        moveSummaryDismissTask = nil
-                        huntingTrapDismissTask?.cancel()
-                        huntingTrapDismissTask = nil
-                        cancelOpponentFollow()
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            moveSummaryText = nil
-                            huntingTrapSummary = nil
-                        }
-                    }
-                    .onChange(of: state.tiles.count) { _, _ in
-                        clearPlacementOverlayIfCommitted()
-                    }
-                    .onChange(of: state.phase) { _, newPhase in
-                        restoreCameraAfterTurnIfNeeded(for: newPhase)
-                        restoreCameraAfterUndoIfNeeded(for: newPhase)
-                    }
-                    .onChange(of: state.focusCoordinate) { _, coordinate in
-                        guard let coordinate else { return }
-                        if state.autoZoomEnabled {
-                            // `focusCoordinate` is set by the container when meeple actions begin. We bake the
-                            // sheet-aware offset into the auto-zoom target so we land in the correct final position
-                            // (avoids a “late correction” animation at the end of zoom-in).
-                            focusMeepleAction(on: coordinate)
-                        }
-                        state.focusCoordinate = nil
-                    }
-            }
-        }
+	            view = AnyView(view.onChange(of: state.isHotseatRestoreInProgress) { _, inProgress in
+	                guard inProgress else { return }
+	                moveSummaryDismissTask?.cancel()
+	                moveSummaryDismissTask = nil
+	                huntingTrapDismissTask?.cancel()
+	                huntingTrapDismissTask = nil
+	                cancelOpponentFollow()
+	                withAnimation(.easeInOut(duration: 0.2)) {
+	                    moveSummaryText = nil
+	                    huntingTrapSummary = nil
+	                }
+	            })
+
+	            view = AnyView(view.onChange(of: state.tiles.count) { _, _ in
+	                clearPlacementOverlayIfCommitted()
+	            })
+
+	            view = AnyView(view.onChange(of: state.phase) { _, newPhase in
+	                restoreCameraAfterTurnIfNeeded(for: newPhase)
+	                restoreCameraAfterUndoIfNeeded(for: newPhase)
+	            })
+
+	            view = AnyView(view.onChange(of: state.focusCoordinate) { _, coordinate in
+	                guard let coordinate else { return }
+	                if state.autoZoomEnabled {
+	                    // `focusCoordinate` is set by the container when meeple actions begin. We bake the
+	                    // sheet-aware offset into the auto-zoom target so we land in the correct final position
+	                    // (avoids a “late correction” animation at the end of zoom-in).
+	                    focusMeepleAction(on: coordinate)
+	                }
+	                state.focusCoordinate = nil
+	            })
+
+	            view = AnyView(view.presentShareSheet(item: $shareSheetItem))
+
+	            view = AnyView(view.alert(item: $exportAlert) { alert in
+	                Alert(
+	                    title: Text("Export Failed"),
+	                    message: Text(alert.message),
+	                    dismissButton: .default(Text("OK"))
+	                )
+	            })
+
+	            return view
+	        }
 
         private var boardCanvas: some View {
             Canvas { context, size in
@@ -490,12 +696,69 @@ extension UI.GameBoard {
         private var actionLogOverlayView: some View {
             if isLogVisible {
                 ActionLogView(logs: state.logs)
+                    .overlay(alignment: .topTrailing) {
+                        Menu {
+                            Button("Export Minimal") {
+                                exportMinimalActionLog()
+                            }
+
+                            Button("Export Full (stdout/stderr)") {
+                                exportFullDiagnosticsLog()
+                            }
+                            .disabled(state.phase == .setup)
+                        } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .padding(8)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                                .shadow(radius: 4, y: 2)
+                                .accessibilityLabel("Export logs")
+                        }
+                        .padding(8)
+                    }
                     .frame(maxWidth: 320, maxHeight: 400)
                     .padding(.leading)
                     .padding(.top, 230)
                     .transition(.move(edge: .leading).combined(with: .opacity))
                     .zIndex(102)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+
+        private func exportMinimalActionLog() {
+            do {
+                let url = try ActionLogExportService.exportMinimal(logs: state.logs)
+                shareSheetItem = ShareableURL(url: url)
+            } catch {
+                exportAlert = ExportAlert(message: "Could not export minimal log: \(error)")
+            }
+        }
+
+        private func exportFullDiagnosticsLog() {
+            Task {
+                do {
+                    let url = try await StdIOCaptureService.shared.makeExportCopy()
+                    await MainActor.run {
+                        shareSheetItem = ShareableURL(url: url)
+                    }
+                } catch let error as StdIOCaptureService.ExportError {
+                    let message: String
+                    switch error {
+                    case .noCaptureAvailable:
+                        message = "No stdout/stderr capture is available yet. Start a match and try again."
+                    case .failedToCreateCaptureFile:
+                        message = "Could not create stdout/stderr capture file."
+                    }
+                    await MainActor.run {
+                        exportAlert = ExportAlert(message: message)
+                    }
+                } catch {
+                    await MainActor.run {
+                        exportAlert = ExportAlert(message: "Could not export full log: \(error)")
+                    }
+                }
             }
         }
 
@@ -1510,75 +1773,68 @@ extension UI.GameBoard {
         }
         
         private var debugPanel: some View {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Phase: \(state.phase.label)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("Current tile: \(state.currentTile?.id ?? "–")")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+            DebugPanelView(
+                state: state,
+                turnNotificationsToggleBinding: turnNotificationsToggleBinding,
+                turnNotificationsAuthorization: turnNotificationsAuthorization,
+                isTurnNotificationsAuthorizationRequestInFlight: isTurnNotificationsAuthorizationRequestInFlight,
+                onOpenTurnNotificationsSettings: TurnFeedbackService.openNotificationSettings
+            )
+        }
+
+        private var turnNotificationsToggleBinding: Binding<Bool> {
+            Binding(
+                get: {
+                    guard turnNotificationsAuthorization != .denied else { return false }
+                    return state.turnBackgroundNotificationsEnabled
+                },
+                set: { isEnabled in
+                    handleTurnNotificationsToggled(isEnabled)
                 }
-                
-                Picker("Mode", selection: $state.renderMode) {
-                    ForEach(RenderMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                
-                Picker("DB", selection: $state.databaseMode) {
-                    ForEach(TileDatabaseMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                
-                Picker("Overlay", selection: $state.featureOverlayMode) {
-                    ForEach(UI.GameBoard.GameBoardState.FeatureOverlayMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+            )
+        }
 
-                Toggle("Hide my highlights", isOn: $state.hideMyLastMoveHighlights)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .tint(.blue)
-
-                Toggle("Auto-zoom on placement", isOn: $state.autoZoomEnabled)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .tint(.blue)
-
-                Toggle("Turn haptics", isOn: $state.turnHapticsEnabled)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .tint(.blue)
-
-                Toggle("Turn sounds", isOn: $state.turnSoundsEnabled)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .tint(.blue)
-
-                Toggle("Turn notifications", isOn: $state.turnBackgroundNotificationsEnabled)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .tint(.blue)
-
-                Toggle("Connection Indicators", isOn: $state.showConnectionIndicators)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .tint(.blue)
+        private func handleTurnNotificationsToggled(_ isEnabled: Bool) {
+            guard isEnabled else {
+                state.turnBackgroundNotificationsEnabled = false
+                return
             }
-            .padding(12)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            guard turnNotificationsAuthorization != .denied else {
+                state.turnBackgroundNotificationsEnabled = false
+                return
+            }
+
+            state.turnBackgroundNotificationsEnabled = true
+            isTurnNotificationsAuthorizationRequestInFlight = true
+            Task { @MainActor in
+                defer { isTurnNotificationsAuthorizationRequestInFlight = false }
+
+                let authorization = await TurnFeedbackService.requestNotificationAuthorizationIfNeeded()
+                turnNotificationsAuthorization = authorization
+
+                let canEnable: Bool = {
+                    switch authorization {
+                    case .authorized, .provisional, .ephemeral:
+                        return true
+                    case .notSupported, .notDetermined, .denied:
+                        return false
+                    }
+                }()
+
+                state.turnBackgroundNotificationsEnabled = canEnable
+            }
+        }
+
+        private func refreshTurnNotificationsAuthorization() {
+            Task { @MainActor in
+                let authorization = await TurnFeedbackService.notificationAuthorization()
+                turnNotificationsAuthorization = authorization
+
+                if authorization == .denied || authorization == .notSupported {
+                    state.turnBackgroundNotificationsEnabled = false
+                }
+            }
         }
 
         private var finalScoringBanner: some View {

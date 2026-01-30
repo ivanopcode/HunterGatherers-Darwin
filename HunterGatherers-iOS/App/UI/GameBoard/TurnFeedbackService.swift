@@ -14,23 +14,59 @@ import UserNotifications
 
 @MainActor
 enum TurnFeedbackService {
-    private static let didRequestNotificationsKey = "turnFeedback.didRequestNotifications"
+    enum NotificationAuthorization: Equatable, Sendable {
+        case notSupported
+        case notDetermined
+        case denied
+        case authorized
+        case provisional
+        case ephemeral
+    }
 
-    static func requestNotificationPermissionIfNeeded(isEnabled: Bool) async {
-        guard isEnabled else { return }
-
+    static func notificationAuthorization() async -> NotificationAuthorization {
 #if canImport(UserNotifications)
-        guard !UserDefaults.standard.bool(forKey: didRequestNotificationsKey) else { return }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        return map(settings.authorizationStatus)
+#else
+        return .notSupported
+#endif
+    }
+
+    static func requestNotificationAuthorizationIfNeeded() async -> NotificationAuthorization {
+#if canImport(UserNotifications)
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+
+        guard settings.authorizationStatus == .notDetermined else {
+            return map(settings.authorizationStatus)
+        }
 
         do {
-            _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
         } catch {
             // Ignore — user can manage permissions in system settings.
         }
 
-        UserDefaults.standard.set(true, forKey: didRequestNotificationsKey)
+        let updatedSettings = await center.notificationSettings()
+        return map(updatedSettings.authorizationStatus)
+#else
+        return .notSupported
 #endif
     }
+
+#if canImport(UIKit)
+    static func openNotificationSettings() {
+        let urlString: String
+        if #available(iOS 16.0, *) {
+            urlString = UIApplication.openNotificationSettingsURLString
+        } else {
+            urlString = UIApplication.openSettingsURLString
+        }
+
+        guard let url = URL(string: urlString) else { return }
+        UIApplication.shared.open(url)
+    }
+#endif
 
     static func signalLocalTurnStart(
         hapticsEnabled: Bool,
@@ -80,7 +116,8 @@ enum TurnFeedbackService {
 #if canImport(UserNotifications)
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        let status = settings.authorizationStatus
+        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
 
         let trimmedBody = body?.trimmingCharacters(in: .whitespacesAndNewlines)
         let content = UNMutableNotificationContent()
@@ -101,6 +138,25 @@ enum TurnFeedbackService {
             // Ignore scheduling errors.
         }
 #endif
+    }
+#endif
+
+#if canImport(UserNotifications)
+    private static func map(_ status: UNAuthorizationStatus) -> NotificationAuthorization {
+        switch status {
+        case .notDetermined:
+            return .notDetermined
+        case .denied:
+            return .denied
+        case .authorized:
+            return .authorized
+        case .provisional:
+            return .provisional
+        case .ephemeral:
+            return .ephemeral
+        @unknown default:
+            return .denied
+        }
     }
 #endif
 }

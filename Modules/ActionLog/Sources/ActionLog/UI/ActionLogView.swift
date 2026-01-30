@@ -6,30 +6,55 @@ public struct ActionLogView: View {
     public init(logs: [LogEntry]) {
         self.logs = logs
     }
+
+    @State private var isPinnedToTop: Bool = true
+    
+    private enum ScrollAnchor {
+        static let top = "ActionLogView.scroll.top"
+    }
+    
+    private struct ScrollOffsetPreferenceKey: PreferenceKey {
+        static var defaultValue: CGFloat { 0 }
+        
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+            value = nextValue()
+        }
+    }
     
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
+                GeometryReader { geometry in
+                    Color.clear
+                        .preference(
+                            key: ScrollOffsetPreferenceKey.self,
+                            value: geometry.frame(in: .named("ActionLogView.scroll")).minY
+                        )
+                }
+                .frame(height: 0)
+                .id(ScrollAnchor.top)
+                
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(logs) { log in
+                    ForEach(logs.reversed()) { log in
                         LogEntryRow(log: log)
                             .id(log.id)
                     }
                 }
                 .padding(12)
             }
+            .coordinateSpace(name: "ActionLogView.scroll")
             .background(.ultraThinMaterial)
             .cornerRadius(16)
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(Color.white.opacity(0.2), lineWidth: 1)
             )
-            .onChange(of: logs) { newLogs in
-                if let last = newLogs.last {
-                    withAnimation {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
-                }
+            .onPreferenceChange(ScrollOffsetPreferenceKey.self) { offset in
+                isPinnedToTop = offset >= -1
+            }
+            .onChange(of: logs.last?.id) { _ in
+                guard isPinnedToTop else { return }
+                proxy.scrollTo(ScrollAnchor.top, anchor: .top)
             }
         }
     }
