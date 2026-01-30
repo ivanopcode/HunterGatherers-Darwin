@@ -1,5 +1,5 @@
 ## Status
-open
+done
 
 ## Assigned To
 (none)
@@ -8,7 +8,7 @@ open
 2026-01-30T16:32:37Z
 
 ## Last Update
-2026-01-30T16:52:32Z
+2026-01-30T18:48:37Z
 
 ## Blocked By
 - (none)
@@ -20,3 +20,4 @@ open
 (empty)
 
 ## Notes
+Implemented newest-first rendering + pinned-to-top auto-scroll (no yank when user scrolls). Verified via: cd Modules/ActionLog && swift test.

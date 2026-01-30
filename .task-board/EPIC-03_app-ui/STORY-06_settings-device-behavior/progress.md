@@ -1,14 +1,14 @@
 ## Status
-open
+done
 
 ## Assigned To
-(none)
+agent-settings
 
 ## Created
 2026-01-30T16:31:41Z
 
 ## Last Update
-2026-01-30T16:31:41Z
+2026-01-30T18:21:17Z
 
 ## Blocked By
 - (none)
