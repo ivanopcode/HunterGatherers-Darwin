@@ -33,6 +33,11 @@ extension UI.GameBoard.BoardView {
                 height: scaledTileSize
             )
 
+            let visualAnchorsByConnectionID: [Int: VisualAnchor] = {
+                guard let anchors = tile.definition.visualAnchors?.features else { return [:] }
+                return Dictionary(uniqueKeysWithValues: anchors.map { ($0.connectionID, $0) })
+            }()
+
             let highlightsByFeature = Dictionary(grouping: highlights.anchors, by: \.featureID)
 
             var seenFeatures: Set<FeatureID> = []
@@ -48,8 +53,8 @@ extension UI.GameBoard.BoardView {
                     ForEach(menuBadges) { badge in
                         if let connection = tile.definition.connections.first(where: { $0.id == badge.connectionID }),
                            let actions = highlightsByFeature[badge.featureID] {
-                            let anchor = GameBoardLogic.fallbackVisualAnchor(for: connection)
-                            let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: baseRect, rotation: tile.instance.rotation)
+                            let anchor = visualAnchorsByConnectionID[badge.connectionID] ?? GameBoardLogic.fallbackVisualAnchor(for: connection)
+                            let point = resolvedMenuPoint(anchor: anchor, rect: baseRect)
                             FeatureIDMenu(
                                 featureID: badge.featureID,
                                 connectionID: badge.connectionID,
@@ -67,6 +72,26 @@ extension UI.GameBoard.BoardView {
                 }
                 .frame(width: boardSize.width, height: boardSize.height, alignment: .topLeading)
             )
+        }
+
+        private func resolvedMenuPoint(anchor: VisualAnchor, rect: CGRect) -> CGPoint {
+            var point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+
+            let hasImportantTileSymbol: Bool = {
+                if tile.definition.special != .none { return true }
+                return tile.definition.connections.contains(where: { $0.assets.menhir })
+            }()
+
+            let isNearCenter = abs(anchor.x - 0.5) < 0.14 && abs(anchor.y - 0.5) < 0.14
+            if hasImportantTileSymbol, isNearCenter {
+                let scale = max(0.5, min(4.0, zoom))
+                let offset = 18 * scale
+                // Nudge away from center so badges don't cover Menhirs / special markers.
+                point.x += offset
+                point.y -= offset
+            }
+
+            return point
         }
 
         private struct MenuBadge: Identifiable {

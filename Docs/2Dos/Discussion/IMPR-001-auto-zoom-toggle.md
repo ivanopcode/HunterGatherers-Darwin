@@ -5,7 +5,7 @@
 | **ID** | IMPR-001 |
 | **Type** | Improvement |
 | **Priority** | Medium |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-camera-system` (`feat/camera-system`) |
 | **Created** | 2026-01-30 |
 

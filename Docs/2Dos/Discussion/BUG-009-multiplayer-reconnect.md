@@ -5,7 +5,7 @@
 | **ID** | BUG-009 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-multiplayer-sync` (`fix/multiplayer-sync`) |
 | **Created** | 2026-01-30 |
 
@@ -19,7 +19,11 @@ Unclear what happens if a move wasn't delivered to all players before disconnect
 
 ## Current Behavior
 
-Unknown — needs investigation.
+Reconnects converge without permanent desync.
+
+- If a client misses a `commandCommitted` broadcast (disconnect/reconnect churn), it requests `syncResponse(fromSeq: lastAppliedSeq + 1)` on reconnect and replays missed commands.
+- If a client receives out-of-order commits, it detects the gap (`seq > lastAppliedSeq + 1`) and requests sync from the host.
+- If a commit is silently missed while still connected, the host heartbeat advertises `lastAppliedSeq`; the client requests sync when it detects it is behind.
 
 ---
 
@@ -72,3 +76,19 @@ Unknown — needs investigation.
 ## Notes
 
 Network edge cases need thorough testing.
+
+---
+
+## Root Cause
+
+When a client misses a `commandCommitted` broadcast while disconnected (or during reconnect churn), it can be behind the host even if no further commits arrive to trigger “gap detection”.
+
+## Fix
+
+Clients proactively request sync on reconnect when they already have a match manifest, and also request sync when host heartbeat indicates they are behind.
+
+## Coverage
+
+- `Modules/Multiplayer/Tests/MultiplayerCoreTests/MultiplayerEngineTests.swift`
+  - `clientSyncsOnReconnectWhenHostMissesDisconnect`
+  - `clientRetriesSyncRequestWhenFirstRequestIsDropped`

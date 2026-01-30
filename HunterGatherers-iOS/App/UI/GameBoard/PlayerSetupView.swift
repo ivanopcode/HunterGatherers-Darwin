@@ -26,6 +26,9 @@ extension UI.GameBoard {
         @EnvironmentObject private var multiplayerState: MultiplayerState
         @StateObject private var groupStateObserver = GroupStateObserver()
         @State private var sharePlaySessionID: UUID = UUID()
+        @State private var hasSavedHotseatGame: Bool = false
+        @State private var didPresentHotseatRestorePrompt: Bool = false
+        @State private var isHotseatRestorePromptPresented: Bool = false
 
         var body: some View {
             let mpSnapshot = multiplayerState.snapshot
@@ -121,6 +124,32 @@ extension UI.GameBoard {
                 onUpdateLobbyColor: { submitLobbyUpdate(preferredColor: $0) },
                 onUpdateLobbyReady: { submitLobbyUpdate(isReady: $0) }
             )
+            .task(id: isSharePlayConnected) {
+                guard !isSharePlayConnected else { return }
+                let hasSave = await EntryPoint.hasSavedHotseatGame()
+                if hasSave && !didPresentHotseatRestorePrompt {
+                    didPresentHotseatRestorePrompt = true
+                    hasSavedHotseatGame = true
+                    isHotseatRestorePromptPresented = true
+                } else {
+                    hasSavedHotseatGame = hasSave
+                }
+            }
+            .confirmationDialog(
+                "Saved game found",
+                isPresented: $isHotseatRestorePromptPresented,
+                titleVisibility: .visible
+            ) {
+                Button("Continue Saved Game") {
+                    continueSavedHotseatGame()
+                }
+                Button("Discard Saved Game", role: .destructive) {
+                    discardSavedHotseatGame()
+                }
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("Continue your saved local game, or discard it and start a new one?")
+            }
         }
 
         // MARK: - Actions
@@ -155,6 +184,22 @@ extension UI.GameBoard {
             onRequestSheetDetent(.medium)
             Task {
                 await EntryPoint.startGame(with: configs)
+            }
+        }
+
+        private func continueSavedHotseatGame() {
+            onRequestSheetDetent(.medium)
+            Task {
+                await EntryPoint.continueSavedHotseatGame()
+            }
+        }
+
+        private func discardSavedHotseatGame() {
+            Task {
+                await EntryPoint.discardSavedHotseatGame()
+                await MainActor.run {
+                    hasSavedHotseatGame = false
+                }
             }
         }
 

@@ -5,7 +5,7 @@
 | **ID** | FEAT-003 |
 | **Type** | Feature |
 | **Priority** | Medium |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-game-persistence` (`feat/game-persistence`) |
 | **Created** | 2026-01-30 |
 

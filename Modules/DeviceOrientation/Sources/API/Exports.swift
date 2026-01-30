@@ -3,12 +3,12 @@
 //
 // This module contains:
 // - DeviceOrientation (enum): Physical orientation values
-// - OrientationSnapshot: Immutable state snapshot (conforms to Relux.StateSnapshot)
-// - OrientationStateProtocol: Observable state interface (extends SnapshotProviding)
+// - OrientationSnapshot: Immutable state snapshot
+// - OrientationStateProtocol: Observable state interface
 // - OrientationServiceProtocol: Orientation detection service interface
 // - OrientationAction: State mutation actions
 // - OrientationEffect: Saga trigger effects
-// - OrientationRelay: SwiftUI state relay (typealias to Relux.UI.StateRelay<OrientationSnapshot>)
+// - OrientationRelay: SwiftUI-friendly snapshot relay
 //
 // Consumers should depend on this module only.
 // The Impl module should only be imported at the composition root.

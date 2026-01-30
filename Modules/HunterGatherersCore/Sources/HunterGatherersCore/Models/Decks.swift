@@ -1,6 +1,6 @@
 import Foundation
 
-public struct TileDeckSet: Sendable {
+public struct TileDeckSet: Codable, Sendable {
     public let startTileID: TileDefinition.ID
     public var regularDeck: [TileDefinition.ID]
     public var menhirDeck: [TileDefinition.ID]

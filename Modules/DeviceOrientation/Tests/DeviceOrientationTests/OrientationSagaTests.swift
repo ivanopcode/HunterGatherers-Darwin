@@ -10,11 +10,11 @@ struct OrientationSagaTests {
 
     @MainActor
     private func makeRelux(mockService: MockOrientationService) async -> (Relux, OrientationState, OrientationSaga) {
+        Relux.shared = nil
         let relux = await Relux(
             logger: Relux.Testing.Logger(),
             appStore: Relux.Store(),
-            rootSaga: Relux.RootSaga(),
-            bindToShared: false
+            rootSaga: Relux.RootSaga()
         )
 
         let state = OrientationState()

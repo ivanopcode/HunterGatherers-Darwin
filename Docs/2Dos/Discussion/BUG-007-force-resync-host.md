@@ -5,7 +5,7 @@
 | **ID** | BUG-007 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-multiplayer-sync` (`fix/multiplayer-sync`) |
 | **Created** | 2026-01-30 |
 
@@ -19,7 +19,7 @@ Force resync functionality doesn't work when triggered by the host player.
 
 ## Current Behavior
 
-When host triggers force resync, nothing happens.
+When the host triggers force resync, peers may receive a sync snapshot, but the host’s own local game loop state is not rebuilt.
 
 ---
 
@@ -69,3 +69,26 @@ If by design, host should have alternative way to recover from corrupted state.
 ## Notes
 
 Need to determine intended behavior before fixing.
+
+---
+
+## Root Cause
+
+`MultiplayerSaga.forceResync()` treated the host as “source of truth” and only called `engine.pushFullSyncToPeers()`. It returned early without restarting the local match or replaying the committed command log.
+
+---
+
+## Fix
+
+Host force resync now:
+
+1. Restarts the local game from the current manifest (`GameEffect.startGame`).
+2. Replays the host’s committed command log from seq 1 by re-emitting `.readyToApply` events (`MultiplayerEngine.replayCommittedCommandsFromStart()`).
+3. Still pushes a full sync snapshot to peers as a best-effort recovery aid.
+
+---
+
+## Coverage
+
+- `Modules/Multiplayer/Tests/MultiplayerCoreTests/MultiplayerEngineTests.swift`
+  - `hostReplaysCommittedCommandsFromStart`

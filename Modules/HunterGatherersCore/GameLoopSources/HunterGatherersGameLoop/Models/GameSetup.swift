@@ -1,7 +1,7 @@
 import Foundation
 import HunterGatherersCore
 
-public struct GameSetup: Sendable {
+public struct GameSetup: Codable, Sendable {
     public let tileDefinitions: [TileDefinition]
     public let decks: TileDeckSet
     public let players: [Player]
@@ -87,7 +87,7 @@ public struct HutPlacementRequest: Sendable {
     }
 }
 
-public struct DeckState: Equatable, Sendable {
+public struct DeckState: Codable, Equatable, Sendable {
     public var regularDeckCount: Int
     public var menhirDeckCount: Int
     public var regularTotalCount: Int

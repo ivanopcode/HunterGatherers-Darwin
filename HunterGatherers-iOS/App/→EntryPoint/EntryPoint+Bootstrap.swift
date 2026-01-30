@@ -21,6 +21,7 @@ extension EntryPoint {
     static func startGame(with playerConfigs: [UI.GameBoard.PlayerConfig]) async {
         do {
             let setup = try await GameDataLoader.shared.makeSetup(players: playerConfigs.map { $0.toPlayer() })
+            await HotseatGameStore.shared.startNewGame(setup: setup)
             await actions {
                 GameEffect.startGame(setup)
             }
@@ -40,11 +41,65 @@ extension EntryPoint {
                 Player(color: .red),
                 Player(color: .blue)
             ])
+            await HotseatGameStore.shared.startNewGame(setup: setup)
             await actions {
                 GameEffect.startGame(setup)
             }
         } catch {
             print("[GameDataLoader] restartGame failed: \(error)")
+        }
+    }
+
+    @MainActor
+    static func hasSavedHotseatGame() async -> Bool {
+        await HotseatGameStore.shared.hasSave()
+    }
+
+    @MainActor
+    static func continueSavedHotseatGame() async {
+        guard let save = await HotseatGameStore.shared.load() else { return }
+        await restoreHotseatGame(save)
+    }
+
+    @MainActor
+    static func discardSavedHotseatGame() async {
+        await HotseatGameStore.shared.clear()
+    }
+
+    @MainActor
+    static func recordHotseatMove(_ move: HotseatMove) async {
+        await HotseatGameStore.shared.appendMove(move)
+    }
+
+    @MainActor
+    static func undoLastHotseatMove() async {
+        guard let save = await HotseatGameStore.shared.popLastMove() else { return }
+        await restoreHotseatGame(save)
+    }
+
+    @MainActor
+    private static func restoreHotseatGame(_ save: HotseatSave) async {
+        await actions { GameEffect.startGame(save.setup) }
+
+        for move in save.moves {
+            await actions { makeEffect(for: move) }
+        }
+    }
+
+    private static func makeEffect(for move: HotseatMove) -> GameEffect {
+        switch move {
+        case let .setDraftRotation(rotation):
+            return .setDraftRotation(rotation)
+        case let .placeTile(coordinate, rotation):
+            return .placeTile(.init(coordinate: coordinate, rotation: rotation))
+        case let .placeMeeple(featureID, pose, coordinate, connectionID):
+            return .placeMeeple(.init(featureID: featureID, pose: pose, coordinate: coordinate, connectionID: connectionID))
+        case let .placeHut(featureID, coordinate, connectionID):
+            return .placeHut(.init(featureID: featureID, coordinate: coordinate, connectionID: connectionID))
+        case .passMeepleAction:
+            return .passMeepleAction
+        case let .returnMeeple(featureID, occupantIndex, player, piece):
+            return .returnMeeple(.init(featureID: featureID, occupantIndex: occupantIndex, player: player, piece: piece))
         }
     }
 }

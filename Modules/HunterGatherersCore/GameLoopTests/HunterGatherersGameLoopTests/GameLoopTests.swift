@@ -198,6 +198,40 @@ struct GameLoopSagaTests {
     }
 
     @Test
+    func logboatScoresAllLakesInRiverSystem() async throws {
+        let relux = try await makeRelux()
+        let setup = makeLogboatScoringSetup()
+
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+
+        // Build a single river system containing 4 lakes (including the logboat lake).
+        //
+        // (0,0) START_LAKE
+        // (0,1) RIVER_NS
+        // (0,2) LAKE_NS (2-arm)
+        // (0,3) RIVER_NS
+        // (0,4) LAKE_NS (2-arm)
+        // (0,5) RIVER_NS
+        // (0,6) LOGBOAT_LAKE (3-arm + lake)
+        for y in [1, 2, 3, 4, 5] {
+            await relux.dispatcher.actions {
+                GameEffect.placeTile(.init(coordinate: .init(x: 0, y: y), rotation: .degrees0))
+            }
+            await relux.dispatcher.actions { GameEffect.passMeepleAction }
+        }
+
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 6), rotation: .degrees0))
+        }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+
+        // 2 points per unique lake connected to the river system.
+        #expect(snapshot.players.first?.score == 8)
+    }
+
+    @Test
     func placeHutUsesCorrectHighlightWhenMeepleAlsoAvailable() async throws {
         let relux = try await makeRelux()
         let setup = makeHutHighlightSetup()
@@ -231,6 +265,43 @@ struct GameLoopSagaTests {
 
         #expect(feature.occupants.contains { if case .hut = $0.piece { return true } else { return false } })
         #expect(updatedSnapshot.players.first?.inventory.hutCount == 2)
+    }
+
+    @Test
+    func hutIndicatorsAppearOnAllRiverArmsSharingSystemID() async throws {
+        let relux = try await makeRelux()
+        let setup = makeHutIndicatorsOnLakeSetup()
+
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+
+        // Place a 3-arm lake tile above the start river tile.
+        let coordinate = Coordinate(x: 0, y: 1)
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: coordinate, rotation: .degrees0))
+        }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+        let topology = try #require(snapshot.topology)
+
+        let connectionMap = try #require(topology.tileFeatures[coordinate])
+        let riverFeaturesOnTile: [Feature] = connectionMap.values.compactMap { featureID in
+            topology.features[featureID]
+        }.filter { feature in
+            feature.type.isRiver && feature.memberTiles.contains(coordinate)
+        }
+
+        let riverFeatureIDsOnTile = Set(riverFeaturesOnTile.map(\.id))
+        #expect(riverFeatureIDsOnTile.count == 3)
+
+        let systemIDs = Set(riverFeaturesOnTile.compactMap(\.systemID))
+        #expect(systemIDs.count == 1)
+
+        let hutFeatureIDs: Set<FeatureID> = Set(snapshot.meepleHighlights.anchors.compactMap { highlight in
+            guard case .hut = highlight.kind else { return nil }
+            return highlight.featureID
+        })
+        #expect(hutFeatureIDs == riverFeatureIDsOnTile)
     }
 
     @Test
@@ -479,6 +550,149 @@ struct GameLoopSagaTests {
         #expect(snapshot.phase != .finalScoring, "Should not be in final scoring")
         #expect(snapshot.currentTile?.id == "BONUS_TILE", "Should have drawn the bonus tile")
     }
+
+    @Test
+    func finalScoringScoresGrasslandAndReturnsMeeple() async throws {
+        let relux = try await makeRelux()
+
+        let start = TileDefinition(
+            id: "START_FINAL_GRASS",
+            deck: .start,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [TileConnection(id: 0, from: .center, to: .center, featureType: .grassland)]
+        )
+
+        let grass = TileDefinition(
+            id: "GRASS_FINAL_SCORE",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .grass, .west: .grass],
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .center,
+                    to: .center,
+                    featureType: .grassland,
+                    assets: TileAssets(fish: 0, animals: [.mammoth], mushrooms: 0, menhir: false)
+                )
+            ]
+        )
+
+        let setup = GameSetup(
+            tileDefinitions: [start, grass],
+            decks: TileDeckSet(startTileID: "START_FINAL_GRASS", regularDeck: ["GRASS_FINAL_SCORE"], menhirDeck: []),
+            players: [Player(color: .yellow)]
+        )
+
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        #expect(snapshot.phase == .meepleAction)
+
+        let meepleAnchor = try #require(snapshot.meepleHighlights.anchors.first(where: { anchor in
+            if case let .meeple(pose) = anchor.kind { return pose == .lying }
+            return false
+        }))
+
+        let tileCoordinate = snapshot.meepleHighlights.tileCoordinate
+        await relux.dispatcher.actions {
+            GameEffect.placeMeeple(.init(
+                featureID: meepleAnchor.featureID,
+                pose: .lying,
+                coordinate: tileCoordinate,
+                connectionID: meepleAnchor.connectionID
+            ))
+        }
+
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+
+        #expect(snapshot.phase == .finalScoring)
+        #expect(snapshot.players.first?.score == 3)
+        #expect(snapshot.players.first?.inventory.meepleCount == 5)
+
+        let topology = try #require(snapshot.topology)
+        #expect(topology.features.values.allSatisfy { $0.occupants.isEmpty })
+    }
+
+    @Test
+    func finalScoringScoresHutAndReturnsHut() async throws {
+        let relux = try await makeRelux()
+
+        let start = TileDefinition(
+            id: "START_FINAL_RIVER",
+            deck: .start,
+            edges: [.north: .river, .east: .grass, .south: .grass, .west: .grass],
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .north,
+                    to: .north,
+                    featureType: .riverSegment,
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+                )
+            ]
+        )
+
+        let river = TileDefinition(
+            id: "RIVER_FINAL_SCORE",
+            deck: .regular,
+            edges: [.north: .grass, .east: .grass, .south: .river, .west: .grass],
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .south,
+                    to: .south,
+                    featureType: .riverSegment,
+                    assets: TileAssets(fish: 2, animals: [], mushrooms: 0, menhir: false)
+                )
+            ]
+        )
+
+        let setup = GameSetup(
+            tileDefinitions: [start, river],
+            decks: TileDeckSet(startTileID: "START_FINAL_RIVER", regularDeck: ["RIVER_FINAL_SCORE"], menhirDeck: []),
+            players: [Player(color: .yellow)]
+        )
+
+        await relux.dispatcher.actions { GameEffect.startGame(setup) }
+
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        #expect(snapshot.phase == .meepleAction)
+
+        let hutAnchor = try #require(snapshot.meepleHighlights.anchors.first(where: { anchor in
+            if case .hut = anchor.kind { return true }
+            return false
+        }))
+
+        let tileCoordinate = snapshot.meepleHighlights.tileCoordinate
+        await relux.dispatcher.actions {
+            GameEffect.placeHut(.init(
+                featureID: hutAnchor.featureID,
+                coordinate: tileCoordinate,
+                connectionID: hutAnchor.connectionID
+            ))
+        }
+
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+
+        #expect(snapshot.phase == .finalScoring)
+        #expect(snapshot.players.first?.score == 2)
+        #expect(snapshot.players.first?.inventory.hutCount == 3)
+
+        let topology = try #require(snapshot.topology)
+        #expect(topology.features.values.allSatisfy { $0.occupants.isEmpty })
+    }
 }
 
 private func makeSetup() -> GameSetup {
@@ -554,6 +768,69 @@ private func makeMenhirTestSetup(menhirDeck: [String], regularDeck: [String]) ->
     )
 }
 
+private func makeLogboatScoringSetup() -> GameSetup {
+    let startLake = TileDefinition(
+        id: "START_LAKE",
+        deck: .start,
+        edges: [.north: .river, .east: .grass, .south: .grass, .west: .grass],
+        connections: [
+            TileConnection(id: 0, from: .north, to: .center, featureType: .riverSegment),
+            TileConnection(id: 1, from: .center, to: .center, featureType: .lake)
+        ],
+        hasLake: true
+    )
+
+    let river = TileDefinition(
+        id: "RIVER_NS",
+        deck: .regular,
+        edges: [.north: .river, .east: .grass, .south: .river, .west: .grass],
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .riverSegment)]
+    )
+
+    let lake = TileDefinition(
+        id: "LAKE_NS",
+        deck: .regular,
+        edges: [.north: .river, .east: .grass, .south: .river, .west: .grass],
+        connections: [
+            TileConnection(id: 0, from: .north, to: .center, featureType: .riverSegment),
+            TileConnection(id: 1, from: .south, to: .center, featureType: .riverSegment),
+            TileConnection(id: 2, from: .center, to: .center, featureType: .lake)
+        ],
+        hasLake: true
+    )
+
+    let logboat = TileDefinition(
+        id: "LOGBOAT_LAKE",
+        deck: .regular,
+        edges: [.north: .river, .east: .grass, .south: .river, .west: .river],
+        connections: [
+            TileConnection(id: 0, from: .north, to: .center, featureType: .riverSegment),
+            TileConnection(id: 1, from: .west, to: .center, featureType: .riverSegment),
+            TileConnection(id: 2, from: .south, to: .center, featureType: .riverSegment),
+            TileConnection(id: 3, from: .center, to: .center, featureType: .lake)
+        ],
+        hasLake: true,
+        special: .logboat
+    )
+
+    return GameSetup(
+        tileDefinitions: [startLake, river, lake, logboat],
+        decks: TileDeckSet(
+            startTileID: "START_LAKE",
+            regularDeck: [
+                "RIVER_NS",
+                "LAKE_NS",
+                "RIVER_NS",
+                "LAKE_NS",
+                "RIVER_NS",
+                "LOGBOAT_LAKE"
+            ],
+            menhirDeck: []
+        ),
+        players: [Player(color: .yellow)]
+    )
+}
+
 private func makeHutHighlightSetup() -> GameSetup {
     let start = TileDefinition(
         id: "START_RIVER_HUT",
@@ -578,11 +855,45 @@ private func makeHutHighlightSetup() -> GameSetup {
         hasLake: true
     )
 
+	    return GameSetup(
+	        tileDefinitions: [start, riverSystemTile],
+	        decks: TileDeckSet(
+	            startTileID: "START_RIVER_HUT",
+	            // Keep at least one additional tile so the game doesn't immediately enter final scoring,
+	            // which now returns huts/meeples as part of end-of-game cleanup.
+	            regularDeck: ["RIVER_SYSTEM_HUT", "RIVER_SYSTEM_HUT"],
+	            menhirDeck: []
+	        ),
+	        players: [Player(color: .yellow)]
+	    )
+	}
+
+private func makeHutIndicatorsOnLakeSetup() -> GameSetup {
+    let start = TileDefinition(
+        id: "START_RIVER_N",
+        deck: .start,
+        edges: [.north: .river, .east: .grass, .south: .grass, .west: .grass],
+        connections: [TileConnection(id: 0, from: .north, to: .center, featureType: .riverSegment)]
+    )
+
+    let lake3Arm = TileDefinition(
+        id: "LAKE_3_ARM",
+        deck: .regular,
+        edges: [.north: .river, .east: .grass, .south: .river, .west: .river],
+        connections: [
+            TileConnection(id: 0, from: .north, to: .center, featureType: .riverSegment),
+            TileConnection(id: 1, from: .west, to: .center, featureType: .riverSegment),
+            TileConnection(id: 2, from: .south, to: .center, featureType: .riverSegment),
+            TileConnection(id: 3, from: .center, to: .center, featureType: .lake)
+        ],
+        hasLake: true
+    )
+
     return GameSetup(
-        tileDefinitions: [start, riverSystemTile],
+        tileDefinitions: [start, lake3Arm],
         decks: TileDeckSet(
-            startTileID: "START_RIVER_HUT",
-            regularDeck: ["RIVER_SYSTEM_HUT"],
+            startTileID: "START_RIVER_N",
+            regularDeck: ["LAKE_3_ARM"],
             menhirDeck: []
         ),
         players: [Player(color: .yellow)]
@@ -652,12 +963,12 @@ private func makeScoringSetup() -> GameSetup {
 
 @MainActor
 private func makeRelux() async throws -> Relux {
+    Relux.shared = nil
     // Create isolated Relux instance for testing
     let relux = await Relux(
         logger: Relux.Testing.Logger(),
         appStore: Relux.Store(),
-        rootSaga: Relux.RootSaga(),
-        bindToShared: false
+        rootSaga: Relux.RootSaga()
     )
     let module = GameLoopModule()
     _ = await relux.register { module }

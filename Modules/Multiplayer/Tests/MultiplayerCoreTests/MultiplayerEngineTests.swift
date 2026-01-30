@@ -625,6 +625,73 @@ struct MultiplayerEngineTests {
         }
     }
 
+    @Test
+    func hostReplaysCommittedCommandsFromStart() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
+
+        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        defer {
+            Task { await host.stop() }
+        }
+
+        let probe = EventProbe()
+        let eventsTask = Task {
+            for await event in await host.events {
+                guard !Task.isCancelled else { break }
+                await probe.record(event)
+            }
+        }
+        defer { eventsTask.cancel() }
+
+        try await host.startHosting(manifest: manifest)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await host.currentSnapshot()
+            return snapshot.connection.isConnected
+        }
+
+        try await host.submit(.passMeepleAction)
+        try await host.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) {
+            await probe.readyToApplyCount() == 2
+        }
+
+        await host.replayCommittedCommandsFromStart()
+
+        try await waitUntil(timeout: 2.0) {
+            await probe.readyToApplyCount() == 4
+        }
+
+        #expect(await probe.didObserveResyncPause())
+    }
+
+    private actor EventProbe {
+        private var readyToApplyCount: Int = 0
+        private var didObserveResyncPause: Bool = false
+
+        func record(_ event: MultiplayerEngineEvent) {
+            switch event {
+            case let .snapshot(snapshot):
+                if snapshot.matchState == .paused(reason: .resyncing) {
+                    didObserveResyncPause = true
+                }
+            case .readyToApply:
+                readyToApplyCount += 1
+            case .rejected, .needsFullResync, .matchEnded:
+                break
+            }
+        }
+
+        func readyToApplyCount() -> Int { readyToApplyCount }
+
+        func didObserveResyncPause() -> Bool { didObserveResyncPause }
+    }
+
     private func makeManifest(sessionID: UUID, hostClient: ClientID, clientClient: ClientID) -> SessionManifest {
         let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
         let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])

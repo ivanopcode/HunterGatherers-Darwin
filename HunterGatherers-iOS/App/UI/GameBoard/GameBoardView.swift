@@ -33,13 +33,28 @@ extension UI.GameBoard {
             let toOffset: CGSize
         }
 
+        private struct HighlightCycleSignature: Equatable {
+            var latestMoveGroupID: Int
+            var lastMoveHighlightMode: UI.GameBoard.LastMoveHighlightMode
+            var hideMyLastMoveHighlights: Bool
+            var acknowledgedMoveGroupIDByViewer: [PlayerColor: Int]
+            var viewerPlayerColor: PlayerColor?
+        }
+
+        private struct OpponentFollowCancellationSignature: Equatable {
+            var isInputEnabled: Bool
+            var autoZoomEnabled: Bool
+        }
+
         @ObservedObject var state: GameBoardState
         let isInputEnabled: Bool
         let viewerPlayerColor: PlayerColor?
+        let displayNameOverrides: [PlayerColor: String]
         let onPlaceTile: (TilePlacementRequest) -> Void
         let onSetDraftRotation: (Rotation) -> Void
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
+        let onReturnMeeple: (ShamanTarget) -> Void
         @State private var boardOffset: CGSize = .zero
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
@@ -50,11 +65,19 @@ extension UI.GameBoard {
         @State private var isLogVisible: Bool = false
         @State private var singleModeCycleStart: Date = .now
         @State private var didAcknowledgeDuringDrag: Bool = false
+        @State private var moveSummaryText: String?
+        @State private var moveSummaryDismissTask: Task<Void, Never>?
+        @State private var huntingTrapSummary: HuntingTrapSummary?
+        @State private var huntingTrapDismissTask: Task<Void, Never>?
         @GestureState private var isDraggingTile: Bool = false
         /// Active camera animation driven by `CADisplayLink` (`DisplayLinkView`).
         @State private var cameraAnimation: CameraAnimation?
         /// Camera to restore once the turn advances back to the “observe the board” phases.
         @State private var zoomReturnState: ZoomReturnState?
+        /// Snapshot of the camera immediately before following an opponent move.
+        @State private var opponentFollowReturnState: ZoomReturnState?
+        @State private var opponentFollowTask: Task<Void, Never>?
+        @State private var lastFollowedMoveGroupID: Int = 0
         /// Set when the turn advances while a camera animation is still running.
         ///
         /// Without this, the game can briefly enter `.draft` during a zoom-in animation and immediately
@@ -70,182 +93,67 @@ extension UI.GameBoard {
 
         private let minZoom: CGFloat = 0.25
         private let maxZoom: CGFloat = 4.0
+        private let minZoomForMeepleMenus: CGFloat = 0.5
 
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
         private let singleModeCycleInterval: TimeInterval = 1.2
         private let cameraAnimationDuration: TimeInterval = 0.35
+        private let opponentFollowPauseDuration: TimeInterval = 1.2
+        
+        private var highlightCycleSignature: HighlightCycleSignature {
+            HighlightCycleSignature(
+                latestMoveGroupID: state.lastMovesHighlights.latestMoveGroupID,
+                lastMoveHighlightMode: state.lastMoveHighlightMode,
+                hideMyLastMoveHighlights: state.hideMyLastMoveHighlights,
+                acknowledgedMoveGroupIDByViewer: state.acknowledgedMoveGroupIDByViewer,
+                viewerPlayerColor: viewerPlayerColor
+            )
+        }
+
+        private var opponentFollowCancellationSignature: OpponentFollowCancellationSignature {
+            OpponentFollowCancellationSignature(
+                isInputEnabled: isInputEnabled,
+                autoZoomEnabled: state.autoZoomEnabled
+            )
+        }
 
         var body: some View {
             GeometryReader { proxy in
-                ZStack(alignment: .topLeading) {
-                    Color.black.opacity(0.95)
+                let content = ZStack(alignment: .topLeading) {
+                    Color(.systemBackground)
 
-                    Canvas { context, size in
-                        let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
-                        context.drawLayer { layer in
-                            for renderable in state.tiles {
-                                let coordinate = renderable.coordinate
-                                let tile = renderable.tile
-                                let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                                draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)
-                                
-                                var shouldDrawDebug: Bool
-                                switch state.featureOverlayMode {
-                                case .hidden: shouldDrawDebug = false
-                                case .alwaysVisible: shouldDrawDebug = true
-                                case .activeTileOnly:
-                                    shouldDrawDebug = (state.phase == .meepleAction) &&
-                                    (coordinate == state.meepleHighlights.tileCoordinate)
-                                }
-
-                                if isInputEnabled,
-                                   state.phase == .meepleAction,
-                                   coordinate == state.meepleHighlights.tileCoordinate {
-                                    // The active tile's feature IDs are rendered as SwiftUI menus.
-                                    shouldDrawDebug = false
-                                }
-                                
-                                if shouldDrawDebug, let topologySnapshot {
-                                    GameBoardDebugRenderer.renderDebugFeatureInfo(
-                                        tile: tile,
-                                        topology: topologySnapshot,
-                                        connectionLookup: renderable.connectionLookup,
-                                        coordinate: coordinate,
-                                        tileSize: tileSize * zoom,
-                                        origin: origin,
-                                        context: &layer,
-                                        showConnectionIndicators: state.showConnectionIndicators
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    .coordinateSpace(name: "boardSpace")
+                    boardCanvas
 
                     lastMovesHighlightsOverlay
 
-                    // Gesture handling layer (transparent)
-                    BoardGestureView(zoom: $zoom, offset: $boardOffset)
-                        .allowsHitTesting(!isCameraAnimating)
+                    gestureLayer
+
+                    displayLinkLayer
+
+                    optimisticPlacementOverlayView
+
+                    dragGhostOverlayView
+
+                    shamanSelectionMenusOverlay(boardSize: proxy.size)
+
+                    meepleActionMenusOverlay(boardSize: proxy.size)
+
+                    meepleZoomHintBanner
                     
-                    DisplayLinkView(isActive: isCameraAnimating) { timestamp in
-                        updateCameraAnimation(at: timestamp)
-                    }
-                    .frame(width: 0, height: 0)
-                    .allowsHitTesting(false)
-                    
-                    if let pending = resolvedPlacementOverlay, let size = optionalBoardSize {
-                        optimisticOverlay(
-                            tile: pending.tile,
-                            coordinate: pending.coordinate,
-                            rotation: pending.rotation,
-                            canvasSize: size
-                        )
-                    }
-                    
-                    if let coordinate = dragCoordinate,
-                       let tile = state.currentTile,
-                       let size = optionalBoardSize {
-                        ghostOverlay(tile: tile,
-                                     coordinate: coordinate,
-                                     canvasSize: size)
-                    }
+                    shamanZoomHintBanner
 
-                    if state.phase == .meepleAction,
-                       isInputEnabled,
-                       !isCameraAnimating,
-                       !state.meepleHighlights.anchors.isEmpty,
-                       let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
-                        MeepleActionMenusOverlay(
-                            highlights: state.meepleHighlights,
-                            tile: tile,
-                            topology: topologySnapshot,
-                            zoom: zoom,
-                            boardOffset: boardOffset,
-                            boardSize: proxy.size,
-                            tileSize: tileSize,
-                            inventory: state.meepleOptions?.inventory,
-                            onPlaceMeeple: onPlaceMeeple,
-                            onPlaceHut: onPlaceHut
-                        )
-                    }
-                    
-                    if isDebugMenuVisible {
-                        debugPanel
-                            .frame(maxWidth: 340, alignment: .leading)
-                            .padding(.leading)
-                            .padding(.top, 110)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .transition(.move(edge: .leading).combined(with: .opacity))
-                            .zIndex(101)
-                    }
+                    debugPanelOverlayView
 
-                    if isLogVisible {
-                        ActionLogView(logs: state.logs)
-                            .frame(maxWidth: 320, maxHeight: 400)
-                            .padding(.leading)
-                            .padding(.top, 230)
-                            .transition(.move(edge: .leading).combined(with: .opacity))
-                            .zIndex(102)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    }
+                    actionLogOverlayView
 
-                    HStack(spacing: 12) {
-                        Button(action: {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                state.cycleLastMoveHighlightMode()
-                                singleModeCycleStart = .now
-                            }
-                        }) {
-                            Image(systemName: state.lastMoveHighlightMode.systemImageName)
-                                .font(.system(size: 20))
-                                .foregroundColor(state.lastMoveHighlightMode == .off ? .white : .yellow)
-                                .padding(12)
-                                .background(.ultraThinMaterial)
-                                .clipShape(Circle())
-                                .shadow(radius: 4)
-                        }
-                        .accessibilityLabel(state.lastMoveHighlightMode.accessibilityLabel)
+                    topControls
 
-                        Button(action: {
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                isDebugMenuVisible.toggle()
-                            }
-                        }) {
-                            Image(systemName: "gearshape.fill")
-                                .font(.system(size: 20))
-                                .foregroundColor(isDebugMenuVisible ? .yellow : .white)
-                                .padding(12)
-                                .background(.ultraThinMaterial)
-                                .clipShape(Circle())
-                                .shadow(radius: 4)
-                        }
+                    topBanners
+                        .padding(.top, 110)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                        Button(action: {
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                isLogVisible.toggle()
-                            }
-                        }) {
-                            Image(systemName: isLogVisible ? "list.bullet.rectangle.portrait.fill" : "list.bullet.rectangle.portrait")
-                                .font(.system(size: 20))
-                                .foregroundColor(isLogVisible ? .yellow : .white)
-                                .padding(12)
-                                .background(.ultraThinMaterial)
-                                .clipShape(Circle())
-                                .shadow(radius: 4)
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.top, 50)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-                    if shouldShowCurrentTilePreview {
-                        currentTilePreview
-                            .padding(.trailing)
-                            .padding(.bottom, 120)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    }
+                    currentTilePreviewOverlayView
 
                     placementMessageBanner
                         .padding(.bottom, 120)
@@ -255,61 +163,457 @@ extension UI.GameBoard {
                         .padding(.top)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
-                .onAppear {
-                    boardSize = proxy.size
-                    boardFrame = proxy.frame(in: .global)
-                }
-                .onChange(of: proxy.size) { _, newSize in
-                    boardSize = newSize
-                    boardFrame = proxy.frame(in: .global)
-                }
-                .onChange(of: proxy.frame(in: .global)) { _, newFrame in
-                    boardFrame = newFrame
-                }
-                .onChange(of: state.currentTile?.id) { _, _ in
-                    resetDrag()
-                    updateSuppressedPreviewState()
-                }
-                .onChange(of: state.lastMovesHighlights.latestMoveGroupID) { _, _ in
-                    singleModeCycleStart = .now
-                }
-                .onChange(of: state.lastMoveHighlightMode) { _, _ in
-                    singleModeCycleStart = .now
-                }
-                .onChange(of: state.hideMyLastMoveHighlights) { _, _ in
-                    singleModeCycleStart = .now
-                }
-                .onChange(of: state.acknowledgedMoveGroupIDByViewer) { _, _ in
-                    singleModeCycleStart = .now
-                }
-                .onChange(of: viewerPlayerColor) { _, _ in
-                    singleModeCycleStart = .now
-                    didAcknowledgeDuringDrag = false
-                }
-                .onChange(of: state.databaseMode) { _, _ in
-                    Task {
-                        await EntryPoint.restartGame()
+
+                content
+                    .onAppear {
+                        boardSize = proxy.size
+                        boardFrame = proxy.frame(in: .global)
+                    }
+                    .onDisappear {
+                        moveSummaryDismissTask?.cancel()
+                        moveSummaryDismissTask = nil
+                        huntingTrapDismissTask?.cancel()
+                        huntingTrapDismissTask = nil
+                    }
+                    .onChange(of: proxy.size) { _, newSize in
+                        boardSize = newSize
+                        boardFrame = proxy.frame(in: .global)
+                    }
+                    .onChange(of: proxy.frame(in: .global)) { _, newFrame in
+                        boardFrame = newFrame
+                    }
+                    .onChange(of: state.currentTile?.id) { _, _ in
+                        resetDrag()
+                        updateSuppressedPreviewState()
+                    }
+                    .onChange(of: highlightCycleSignature) { oldValue, newValue in
+                        singleModeCycleStart = .now
+                        if newValue.latestMoveGroupID != oldValue.latestMoveGroupID {
+                            maybeFollowOpponentMove(for: newValue.latestMoveGroupID)
+                        }
+                        if newValue.viewerPlayerColor != oldValue.viewerPlayerColor {
+                            didAcknowledgeDuringDrag = false
+                        }
+                    }
+                    .onChange(of: opponentFollowCancellationSignature) { _, newValue in
+                        if newValue.isInputEnabled || !newValue.autoZoomEnabled {
+                            cancelOpponentFollow()
+                        }
+                    }
+                    .onChange(of: state.databaseMode) { _, _ in
+                        Task {
+                            await EntryPoint.restartGame()
+                        }
+                    }
+                    .onChange(of: state.placementMessage) { _, newMessage in
+                        guard newMessage != nil else { return }
+                        clearPlacementOverlayAfterPlacementMessageIfNeeded()
+                    }
+                    .onChange(of: state.lastMoveDescription?.id) { _, _ in
+                        guard state.phase != .setup else { return }
+                        guard let description = state.lastMoveDescription else { return }
+
+                        moveSummaryDismissTask?.cancel()
+
+                        let message = GameBoardLogic.moveSummary(description, displayNameOverrides: displayNameOverrides)
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            moveSummaryText = message
+                        }
+
+                        let currentID = description.id
+                        moveSummaryDismissTask = Task { [currentID] in
+                            try? await Task.sleep(nanoseconds: 3_000_000_000)
+                            guard !Task.isCancelled else { return }
+                            await MainActor.run {
+                                guard state.lastMoveDescription?.id == currentID else { return }
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    moveSummaryText = nil
+                                }
+                            }
+                        }
+                    }
+                    .onChange(of: state.lastHuntingTrapSummary?.id) { _, _ in
+                        guard state.phase != .setup else { return }
+                        guard let summary = state.lastHuntingTrapSummary else { return }
+
+                        huntingTrapDismissTask?.cancel()
+
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            huntingTrapSummary = summary
+                        }
+
+                        let currentID = summary.id
+                        huntingTrapDismissTask = Task { [currentID] in
+                            try? await Task.sleep(nanoseconds: 4_000_000_000)
+                            guard !Task.isCancelled else { return }
+                            await MainActor.run {
+                                guard state.lastHuntingTrapSummary?.id == currentID else { return }
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    huntingTrapSummary = nil
+                                }
+                            }
+                        }
+                    }
+                    .onChange(of: state.tiles.count) { _, _ in
+                        clearPlacementOverlayIfCommitted()
+                    }
+                    .onChange(of: state.phase) { _, newPhase in
+                        restoreCameraAfterTurnIfNeeded(for: newPhase)
+                        restoreCameraAfterUndoIfNeeded(for: newPhase)
+                    }
+                    .onChange(of: state.focusCoordinate) { _, coordinate in
+                        guard let coordinate else { return }
+                        if state.autoZoomEnabled {
+                            // `focusCoordinate` is set by the container when meeple actions begin. We bake the
+                            // sheet-aware offset into the auto-zoom target so we land in the correct final position
+                            // (avoids a “late correction” animation at the end of zoom-in).
+                            focusMeepleAction(on: coordinate)
+                        }
+                        state.focusCoordinate = nil
+                    }
+            }
+        }
+
+        private var boardCanvas: some View {
+            Canvas { context, size in
+                let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
+                context.drawLayer { layer in
+                    for renderable in state.tiles {
+                        let coordinate = renderable.coordinate
+                        let tile = renderable.tile
+                        let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+                        draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)
+                        
+                        var shouldDrawDebug: Bool
+                        switch state.featureOverlayMode {
+                        case .hidden: shouldDrawDebug = false
+                        case .alwaysVisible: shouldDrawDebug = true
+                        case .activeTileOnly:
+                            shouldDrawDebug = (state.phase == .meepleAction) &&
+                            (coordinate == state.meepleHighlights.tileCoordinate)
+                        }
+
+                        if isInputEnabled,
+                           state.phase == .meepleAction,
+                           coordinate == state.meepleHighlights.tileCoordinate {
+                            // The active tile's feature IDs are rendered as SwiftUI menus.
+                            shouldDrawDebug = false
+                        }
+                        
+                        if shouldDrawDebug, let topologySnapshot {
+                            GameBoardDebugRenderer.renderDebugFeatureInfo(
+                                tile: tile,
+                                topology: topologySnapshot,
+                                connectionLookup: renderable.connectionLookup,
+                                coordinate: coordinate,
+                                tileSize: tileSize * zoom,
+                                origin: origin,
+                                context: &layer,
+                                showConnectionIndicators: state.showConnectionIndicators
+                            )
+                        }
                     }
                 }
-                .onChange(of: state.placementMessage) { _, newMessage in
-                    guard newMessage != nil else { return }
-                    clearPlacementOverlayAfterPlacementMessageIfNeeded()
-                }
-                .onChange(of: state.tiles.count) { _, _ in
-                    clearPlacementOverlayIfCommitted()
-                }
-                .onChange(of: state.phase) { _, newPhase in
-                    restoreCameraAfterTurnIfNeeded(for: newPhase)
-                }
-                .onChange(of: state.focusCoordinate) { _, coordinate in
-                    guard let coordinate else { return }
-                    // `focusCoordinate` is set by the container when meeple actions begin. We bake the
-                    // sheet-aware offset into the auto-zoom target so we land in the correct final position
-                    // (avoids a “late correction” animation at the end of zoom-in).
-                    focusMeepleAction(on: coordinate)
-                    state.focusCoordinate = nil
+            }
+            // Force Canvas to redraw when topology changes (meeple/hut placement, scoring cleanup).
+            .id(state.topologyRevision)
+            .coordinateSpace(name: "boardSpace")
+        }
+
+        private var gestureLayer: some View {
+            BoardGestureView(zoom: $zoom, offset: $boardOffset)
+                .allowsHitTesting(!isCameraAnimating)
+        }
+
+        private var displayLinkLayer: some View {
+            DisplayLinkView(isActive: isCameraAnimating) { timestamp in
+                updateCameraAnimation(at: timestamp)
+            }
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+        }
+
+        @ViewBuilder
+        private var optimisticPlacementOverlayView: some View {
+            if let pending = resolvedPlacementOverlay, let size = optionalBoardSize {
+                optimisticOverlay(
+                    tile: pending.tile,
+                    coordinate: pending.coordinate,
+                    rotation: pending.rotation,
+                    canvasSize: size
+                )
+            }
+        }
+
+        @ViewBuilder
+        private var dragGhostOverlayView: some View {
+            if let coordinate = dragCoordinate,
+               let tile = state.currentTile,
+               let size = optionalBoardSize {
+                ghostOverlay(tile: tile,
+                             coordinate: coordinate,
+                             canvasSize: size)
+            }
+        }
+
+        @ViewBuilder
+        private func meepleActionMenusOverlay(boardSize: CGSize) -> some View {
+            if state.phase == .meepleAction,
+               !state.isShamanSelectionActive,
+               isInputEnabled,
+               !isCameraAnimating,
+               zoom >= minZoomForMeepleMenus,
+               !state.meepleHighlights.anchors.isEmpty,
+               let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
+                MeepleActionMenusOverlay(
+                    highlights: state.meepleHighlights,
+                    tile: tile,
+                    topology: topologySnapshot,
+                    zoom: zoom,
+                    boardOffset: boardOffset,
+                    boardSize: boardSize,
+                    tileSize: tileSize,
+                    inventory: state.meepleOptions?.inventory,
+                    onPlaceMeeple: onPlaceMeeple,
+                    onPlaceHut: onPlaceHut
+                )
+            }
+        }
+
+        @ViewBuilder
+        private func shamanSelectionMenusOverlay(boardSize: CGSize) -> some View {
+            if state.phase == .meepleAction,
+               state.isShamanSelectionActive,
+               isInputEnabled,
+               !isCameraAnimating,
+               zoom >= minZoomForMeepleMenus,
+               let options = state.meepleOptions,
+               !options.shamanTargets.isEmpty,
+               let topologySnapshot {
+                ShamanSelectionMenusOverlay(
+                    targets: options.shamanTargets,
+                    topology: topologySnapshot,
+                    board: state.boardSnapshot,
+                    zoom: zoom,
+                    boardOffset: boardOffset,
+                    boardSize: boardSize,
+                    tileSize: tileSize
+                ) { target in
+                    acknowledgeLastMoves()
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        state.isShamanSelectionActive = false
+                    }
+                    onReturnMeeple(target)
                 }
             }
+        }
+
+        @ViewBuilder
+        private var meepleZoomHintBanner: some View {
+            if state.phase == .meepleAction,
+               !state.isShamanSelectionActive,
+               isInputEnabled,
+               !isCameraAnimating,
+               zoom < minZoomForMeepleMenus,
+               !state.meepleHighlights.anchors.isEmpty {
+                Text("Zoom in to place meeple")
+                    .font(.footnote)
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .shadow(radius: 4, y: 2)
+                    .padding(.bottom, 160)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .animation(.easeInOut(duration: 0.2), value: zoom)
+            }
+        }
+
+        @ViewBuilder
+        private var shamanZoomHintBanner: some View {
+            if state.phase == .meepleAction,
+               state.isShamanSelectionActive,
+               isInputEnabled,
+               !isCameraAnimating,
+               zoom < minZoomForMeepleMenus,
+               let options = state.meepleOptions,
+               !options.shamanTargets.isEmpty {
+                Text("Zoom in to select a meeple")
+                    .font(.footnote)
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .shadow(radius: 4, y: 2)
+                    .padding(.bottom, 160)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .animation(.easeInOut(duration: 0.2), value: zoom)
+            }
+        }
+
+        @ViewBuilder
+        private var debugPanelOverlayView: some View {
+            if isDebugMenuVisible {
+                debugPanel
+                    .frame(maxWidth: 340, alignment: .leading)
+                    .padding(.leading)
+                    .padding(.top, 110)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .zIndex(101)
+            }
+        }
+
+        @ViewBuilder
+        private var actionLogOverlayView: some View {
+            if isLogVisible {
+                ActionLogView(logs: state.logs)
+                    .frame(maxWidth: 320, maxHeight: 400)
+                    .padding(.leading)
+                    .padding(.top, 230)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .zIndex(102)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+
+        private var topControls: some View {
+            HStack(spacing: 12) {
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        state.cycleLastMoveHighlightMode()
+                        singleModeCycleStart = .now
+                    }
+                }) {
+                    Image(systemName: state.lastMoveHighlightMode.systemImageName)
+                        .font(.system(size: 20))
+                        .foregroundColor(state.lastMoveHighlightMode == .off ? .primary : .yellow)
+                        .padding(12)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                        .shadow(radius: 4)
+                }
+                .accessibilityLabel(state.lastMoveHighlightMode.accessibilityLabel)
+
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        isDebugMenuVisible.toggle()
+                    }
+                }) {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 20))
+                        .foregroundColor(isDebugMenuVisible ? .yellow : .primary)
+                        .padding(12)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                        .shadow(radius: 4)
+                }
+
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        isLogVisible.toggle()
+                    }
+                }) {
+                    Image(systemName: isLogVisible ? "list.bullet.rectangle.portrait.fill" : "list.bullet.rectangle.portrait")
+                        .font(.system(size: 20))
+                        .foregroundColor(isLogVisible ? .yellow : .primary)
+                        .padding(12)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                        .shadow(radius: 4)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.top, 50)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+
+        private var inHandPreviewOpacity: Double {
+            let fadeStart: CGFloat = 1.5
+            let fadeEnd: CGFloat = 2.0
+
+            guard zoom > fadeStart else { return 1 }
+            guard zoom < fadeEnd else { return 0 }
+
+            let progress = (zoom - fadeStart) / (fadeEnd - fadeStart)
+            return Double(1 - progress)
+        }
+
+        @ViewBuilder
+        private var currentTilePreviewOverlayView: some View {
+            if shouldShowCurrentTilePreview {
+                currentTilePreview
+                    .padding(.trailing)
+                    // Keep the rotation controls clear of the bottom sheet.
+                    .padding(.bottom, 160)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .opacity(inHandPreviewOpacity)
+                    .allowsHitTesting(inHandPreviewOpacity > 0.01)
+                    .animation(.easeInOut(duration: 0.2), value: inHandPreviewOpacity)
+            }
+        }
+
+        private func cancelOpponentFollow() {
+            opponentFollowTask?.cancel()
+            opponentFollowTask = nil
+            opponentFollowReturnState = nil
+        }
+
+        private func maybeFollowOpponentMove(for moveGroupID: Int) {
+            guard state.autoZoomEnabled else { return }
+            guard !isInputEnabled else { return }
+            guard zoomReturnState == nil else { return }
+            guard moveGroupID != lastFollowedMoveGroupID else { return }
+
+            let highlights = state.lastMovesHighlights.byPlayer
+                .values
+                .flatMap { $0 }
+                .filter { $0.moveGroupID == moveGroupID }
+
+            guard let latest = highlights.max(by: { $0.seq < $1.seq }) else { return }
+            if let viewerPlayerColor, latest.player == viewerPlayerColor { return }
+
+            lastFollowedMoveGroupID = moveGroupID
+            followOpponentPlacement(to: latest.coordinate)
+        }
+
+        private func followOpponentPlacement(to coordinate: Coordinate) {
+            guard boardSize != .zero else { return }
+            guard !isCameraAnimating else { return }
+
+            opponentFollowTask?.cancel()
+            opponentFollowReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
+            zoomToPlacedTile(at: coordinate)
+
+            let delay = cameraAnimationDuration + opponentFollowPauseDuration
+            opponentFollowTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
+                restoreOpponentFollowIfNeeded()
+            }
+        }
+
+        @MainActor
+        private func restoreOpponentFollowIfNeeded() {
+            guard let opponentFollowReturnState else { return }
+            guard !isCameraAnimating else {
+                opponentFollowTask?.cancel()
+                opponentFollowTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    restoreOpponentFollowIfNeeded()
+                }
+                return
+            }
+
+            self.opponentFollowReturnState = nil
+            opponentFollowTask = nil
+
+            let targetZoom = max(minZoom, min(maxZoom, opponentFollowReturnState.zoom))
+            let targetOffset = opponentFollowReturnState.offset
+            animateCamera(to: targetZoom, offset: targetOffset)
         }
 
         /// Zooms to the active tile for meeple placement, ensuring the tile remains visible above the
@@ -397,6 +701,26 @@ extension UI.GameBoard {
         /// Restores the pre-drop camera after the move completes and the game advances to a new turn.
         private func restoreCameraAfterTurnIfNeeded(for phase: GamePhase) {
             guard GameBoardCameraReturnLogic.isRestorePhase(phase) else { return }
+            guard let zoomReturnState else { return }
+            guard !isCameraAnimating else {
+                isCameraReturnQueued = true
+                return
+            }
+
+            self.zoomReturnState = nil
+
+            let targetZoom = max(minZoom, min(maxZoom, zoomReturnState.zoom))
+            let targetOffset = zoomReturnState.offset
+            animateCamera(to: targetZoom, offset: targetOffset)
+        }
+
+        /// Restores the pre-drop camera when undoing a placement.
+        ///
+        /// Hot-seat undo can move the game back to `.placement` while the board is still in the
+        /// “zoomed-in move” context (`zoomReturnState != nil`). In that case, bring the camera back so
+        /// the in-hand preview reappears and the user can place again.
+        private func restoreCameraAfterUndoIfNeeded(for phase: GamePhase) {
+            guard phase == .placement else { return }
             guard let zoomReturnState else { return }
             guard !isCameraAnimating else {
                 isCameraReturnQueued = true
@@ -691,9 +1015,11 @@ extension UI.GameBoard {
                         placementOverlay = PendingTilePlacementOverlay(tile: tile, coordinate: coordinate, rotation: rotation)
                         suppressedPreviewTileID = tile.id
                     }
-                    // Restore this camera once the move completes and the game advances.
-                    zoomReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
-                    zoomToPlacedTile(at: coordinate)
+                    if state.autoZoomEnabled {
+                        // Restore this camera once the move completes and the game advances.
+                        zoomReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
+                        zoomToPlacedTile(at: coordinate)
+                    }
                     onPlaceTile(.init(coordinate: coordinate, rotation: rotation))
                 }
         }
@@ -718,10 +1044,10 @@ extension UI.GameBoard {
                                 .frame(width: 10, height: 10)
                                 .shadow(radius: 2)
                         }
-                        
+
                         Text(isInputEnabled ? "Drag the tile onto the board" : "Waiting for the active player…")
                             .font(.caption)
-                            .foregroundColor(.white.opacity(0.8))
+                            .foregroundStyle(.secondary)
                     }
                     previewTile(for: tile)
                         .frame(width: previewSize, height: previewSize)
@@ -741,7 +1067,7 @@ extension UI.GameBoard {
                     .disabled(!isInputEnabled)
                 } else {
                     Text("Waiting for next tile...")
-                        .foregroundColor(.white.opacity(0.6))
+                        .foregroundStyle(.secondary)
                         .padding(8)
                         .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -799,6 +1125,79 @@ extension UI.GameBoard {
                 }
             }
             .frame(width: previewSize, height: previewSize)
+        }
+
+        private var topBanners: some View {
+            VStack(spacing: 8) {
+                lastMoveSummaryBanner
+                huntingTrapSummaryBanner
+            }
+        }
+
+        private var lastMoveSummaryBanner: some View {
+            Group {
+                if let message = moveSummaryText {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Capsule())
+                        .shadow(radius: 4, y: 2)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+
+        private var huntingTrapSummaryBanner: some View {
+            Group {
+                if let summary = huntingTrapSummary {
+                    let animals = summary.animals
+                    let mammoths = animals[.mammoth] ?? 0
+                    let aurochs = animals[.aurochs] ?? 0
+                    let deer = animals[.deer] ?? 0
+                    let tigers = animals[.tiger] ?? 0
+                    let eatenDeer = summary.eatenDeer
+                    let remainingDeer = max(0, deer - eatenDeer)
+
+                    HStack(spacing: 10) {
+                        Text("Trap +\(summary.points)")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        animalCount("🦣", count: mammoths)
+                        animalCount("🦬", count: aurochs)
+                        animalCount("🦌", count: remainingDeer)
+
+                        if eatenDeer > 0 {
+                            Text("🦌×\(eatenDeer)")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.red)
+                                .strikethrough()
+                        }
+
+                        animalCount("🐅", count: tigers)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .shadow(radius: 4, y: 2)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+
+        @ViewBuilder
+        private func animalCount(_ emoji: String, count: Int) -> some View {
+            if count > 0 {
+                Text("\(emoji)×\(count)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
         }
         
         private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some View {
@@ -965,7 +1364,7 @@ extension UI.GameBoard {
                 var overlay = Path()
                 let dot: CGFloat = 3 * scale
                 overlay.addEllipse(in: CGRect(x: point.x - dot, y: point.y - dot, width: dot * 2, height: dot * 2))
-                context.fill(overlay, with: .color(.white))
+                context.fill(overlay, with: .color(.primary))
             }
         }
         
@@ -1097,10 +1496,10 @@ extension UI.GameBoard {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Phase: \(state.phase.label)")
                         .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(.secondary)
                     Text("Current tile: \(state.currentTile?.id ?? "–")")
                         .font(.caption2)
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -1131,12 +1530,32 @@ extension UI.GameBoard {
 
                 Toggle("Hide my highlights", isOn: $state.hideMyLastMoveHighlights)
                     .font(.caption)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
+                    .tint(.blue)
+
+                Toggle("Auto-zoom on placement", isOn: $state.autoZoomEnabled)
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .tint(.blue)
+
+                Toggle("Turn haptics", isOn: $state.turnHapticsEnabled)
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .tint(.blue)
+
+                Toggle("Turn sounds", isOn: $state.turnSoundsEnabled)
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .tint(.blue)
+
+                Toggle("Turn notifications", isOn: $state.turnBackgroundNotificationsEnabled)
+                    .font(.caption)
+                    .foregroundStyle(.primary)
                     .tint(.blue)
 
                 Toggle("Connection Indicators", isOn: $state.showConnectionIndicators)
                     .font(.caption)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .tint(.blue)
             }
             .padding(12)

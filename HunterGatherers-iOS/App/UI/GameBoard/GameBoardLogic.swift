@@ -98,6 +98,68 @@ enum GameBoardLogic {
         color.rawValue.capitalized
     }
 
+    static func moveSummary(_ description: MoveDescription, displayNameOverrides: [PlayerColor: String]) -> String {
+        let name = displayNameOverrides[description.player] ?? playerName(description.player)
+        let coordinate = "(\(description.coordinate.x), \(description.coordinate.y))"
+
+        var clauses: [String] = [
+            "\(name) placed \(tilePhrase(description.tile)) at \(coordinate)"
+        ]
+
+        if let meeple = meepleActionPhrase(description.meepleAction) {
+            clauses.append(meeple)
+        }
+
+        if description.scoreDelta > 0 {
+            let pointsLabel = description.scoreDelta == 1 ? "point" : "points"
+            clauses.append("scored \(description.scoreDelta) \(pointsLabel)")
+        }
+
+        return clauses.joined(separator: " and ")
+    }
+
+    private static func tilePhrase(_ tile: MoveDescription.TileDescriptor) -> String {
+        switch tile {
+        case .forest:
+            return "a forest tile"
+        case .grassland:
+            return "a grassland tile"
+        case .river:
+            return "a river tile"
+        case .menhir:
+            return "a Menhir tile"
+        case .logboat:
+            return "a logboat tile"
+        case .huntingTrap:
+            return "a hunting trap tile"
+        case .shaman:
+            return "a shaman tile"
+        case .wildfire:
+            return "a wildfire tile"
+        case .pitTrap:
+            return "a pit trap tile"
+        case .raft:
+            return "a raft tile"
+        case .mushrooms:
+            return "a mushroom tile"
+        case .unknown:
+            return "a tile"
+        }
+    }
+
+    private static func meepleActionPhrase(_ action: MoveDescription.MeepleAction) -> String? {
+        switch action {
+        case .none:
+            return nil
+        case .pass:
+            return "passed on follower placement"
+        case .placedMeeple:
+            return "placed a follower"
+        case .placedHut:
+            return "placed a hut"
+        }
+    }
+
     private static func featureName(_ feature: FeatureType) -> String {
         switch feature {
         case .forest: return "Forest"

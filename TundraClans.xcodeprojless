@@ -107,10 +107,6 @@
       "url": "git@github.com:apple/swift-algorithms.git",
       "version": "1.2.0"
     },
-    "remote-swift-async-algorithms": {
-      "url": "git@github.com:apple/swift-async-algorithms.git",
-      "version": "1.0.4"
-    },
     "remote-swift-ioc": {
       "url": "git@github.com:ivalx1s/swift-ioc.git",
       "version": "1.0.1"
@@ -369,10 +365,6 @@
         {
           "package": "remote-darwin-logger",
           "product": "Logger"
-        },
-        {
-          "package": "remote-swift-async-algorithms",
-          "product": "AsyncAlgorithms"
         },
         {
           "target": "app-ios-share-extension"

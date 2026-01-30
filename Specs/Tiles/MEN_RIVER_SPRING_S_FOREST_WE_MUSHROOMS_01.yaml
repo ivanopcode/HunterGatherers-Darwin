@@ -6,7 +6,7 @@ deck: MENHIR
 description: >
   A River Spring tile where the river enters from the South and terminates
   inside the forest (closing the river segment). A connected Forest spans
-  from the West edge to the East edge, containing 3 Mushrooms.
+  from the West edge to the East edge, containing a Mushroom group.
   The terrain is split into three Grassland fields: a strip on the North edge
   and two small pockets flanking the river on the South.
 # ------------------------------------------------------------------
@@ -37,7 +37,7 @@ features:
       - E_CENTER
       - E_RIGHT
     assets:
-      mushrooms: 3
+      mushrooms: 1
 
   - id: 2
     type: GRASSLAND

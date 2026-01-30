@@ -62,6 +62,10 @@ enum GameBoardPreferenceKey: String {
     case tileDatabaseMode
     case lastMoveHighlightMode
     case hideMyLastMoveHighlights
+    case autoZoomEnabled
+    case turnHapticsEnabled
+    case turnSoundsEnabled
+    case turnBackgroundNotificationsEnabled
 
     // Legacy
     case showDebugIndicatorsLegacy = "showDebugIndicators"
@@ -119,4 +123,3 @@ final class GameBoardPreferencesStore: GameBoardPreferencesStoring {
         store.removeValue(forKey: key.rawValue)
     }
 }
-

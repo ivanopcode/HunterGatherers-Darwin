@@ -3,6 +3,12 @@ import Relux
 import HunterGatherersCore
 
 public actor GameLoopSaga: Relux.Saga {
+    private struct PendingMoveDescription {
+        let player: PlayerColor
+        let tile: MoveDescription.TileDescriptor
+        let coordinate: Coordinate
+    }
+
     private var definitions: [TileDefinition.ID: TileDefinition] = [:]
     private var deck: TileDeckSet = .init(startTileID: "", regularDeck: [], menhirDeck: [])
     private var board: BoardSnapshot = .init()
@@ -27,6 +33,10 @@ public actor GameLoopSaga: Relux.Saga {
     private var totalMenhirCount: Int = 0
     private var placedRegularCount: Int = 0
     private var shouldFinalizeAfterMeeple: Bool = false
+    private var currentTurnStartPlayer: PlayerColor?
+    private var currentTurnStartScore: Int = 0
+    private var pendingMoveDescription: PendingMoveDescription?
+    private var pendingMeepleAction: MoveDescription.MeepleAction = .none
 
     private let placementValidator: PlacementValidator
     private let topologyManager: TopologyManager
@@ -77,6 +87,7 @@ public actor GameLoopSaga: Relux.Saga {
         case let .placeHut(request):
             await placeHut(request)
         case .passMeepleAction:
+            pendingMeepleAction = .pass
             await resolveMeeplePhase()
         case let .returnMeeple(target):
             await returnMeeple(target)
@@ -108,6 +119,10 @@ public actor GameLoopSaga: Relux.Saga {
         pendingMenhirMoveGroupID = nil
         placedRegularCount = 0
         shouldFinalizeAfterMeeple = false
+        currentTurnStartPlayer = nil
+        currentTurnStartScore = 0
+        pendingMoveDescription = nil
+        pendingMeepleAction = .none
         let deduplicated = deduplicateDefinitions(setup.tileDefinitions)
         definitions = deduplicated.lookup
         deck = setup.decks
@@ -154,6 +169,8 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setActivePlayerIndex(activeIndex)
             GameAction.setPhase(.draft)
             GameAction.setDeckState(initialDeckState)
+            GameAction.setLastMoveDescription(nil)
+            GameAction.setLastHuntingTrapSummary(nil)
             GameAction.setLastMovesHighlights(.empty)
         }
 
@@ -171,6 +188,15 @@ public actor GameLoopSaga: Relux.Saga {
             if placementValidator.hasAnyLegalPlacement(definition: candidate, on: board) {
                 currentTile = candidate
                 currentRotation = .degrees0
+                if players.indices.contains(activePlayerIndex) {
+                    currentTurnStartPlayer = players[activePlayerIndex].id
+                    currentTurnStartScore = players[activePlayerIndex].score
+                } else {
+                    currentTurnStartPlayer = nil
+                    currentTurnStartScore = 0
+                }
+                pendingMoveDescription = nil
+                pendingMeepleAction = .none
                 let deckState = currentDeckState()
                 await actions {
                     GameAction.setCurrentTile(candidate)
@@ -296,6 +322,14 @@ public actor GameLoopSaga: Relux.Saga {
             lastMovesHighlights.byPlayer[player] = highlights
             lastMovesHighlights.latestMoveGroupID = max(lastMovesHighlights.latestMoveGroupID, groupID)
         }
+
+        if players.indices.contains(activePlayerIndex) {
+            pendingMoveDescription = PendingMoveDescription(
+                player: players[activePlayerIndex].id,
+                tile: tileDescriptor(for: definition),
+                coordinate: request.coordinate
+            )
+        }
         
         // Log placement for user HUD
         if players.indices.contains(activePlayerIndex) {
@@ -339,6 +373,75 @@ public actor GameLoopSaga: Relux.Saga {
         }
         await resolveImmediateActions(tile: boardTile, topology: topologySnapshot)
         await prepareMeeplePhase(tile: boardTile, topology: topologySnapshot)
+    }
+
+    private func recordLastMoveDescriptionIfPossible() async {
+        guard let pending = pendingMoveDescription else { return }
+
+        let endScore: Int = {
+            guard let idx = players.firstIndex(where: { $0.id == pending.player }) else { return currentTurnStartScore }
+            return players[idx].score
+        }()
+
+        let startScore: Int = {
+            guard currentTurnStartPlayer == pending.player else { return endScore }
+            return currentTurnStartScore
+        }()
+
+        let delta = max(0, endScore - startScore)
+        let description = MoveDescription(
+            player: pending.player,
+            tile: pending.tile,
+            coordinate: pending.coordinate,
+            meepleAction: pendingMeepleAction,
+            scoreDelta: delta
+        )
+
+        self.pendingMoveDescription = nil
+        pendingMeepleAction = .none
+
+        await actions {
+            GameAction.setLastMoveDescription(description)
+        }
+    }
+
+    private func tileDescriptor(for definition: TileDefinition) -> MoveDescription.TileDescriptor {
+        if definition.deck == .menhir {
+            return .menhir
+        }
+
+        switch definition.special {
+        case .logboat:
+            return .logboat
+        case .huntingTrap:
+            return .huntingTrap
+        case .shaman:
+            return .shaman
+        case .wildfire:
+            return .wildfire
+        case .pitTrap:
+            return .pitTrap
+        case .raft:
+            return .raft
+        case .mushrooms:
+            return .mushrooms
+        case .none:
+            break
+        }
+
+        if definition.connections.contains(where: { $0.featureType.isRiver }) {
+            return .river
+        }
+
+        if definition.connections.contains(where: { $0.featureType == .forest }) {
+            return .forest
+        }
+
+        if definition.connections.contains(where: { $0.featureType == .grassland }) {
+            return .grassland
+        }
+
+        return .unknown
     }
 
     private func advanceTurn() async {
@@ -479,6 +582,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setPhase(.scoring)
         }
         await scorePendingFeatures()
+        await recordLastMoveDescriptionIfPossible()
         
         if menhirBonusPending {
             await advanceTurn()
@@ -629,6 +733,8 @@ public actor GameLoopSaga: Relux.Saga {
             return
         }
 
+        pendingMeepleAction = .placedMeeple
+
         let placement = PiecePlacement(coordinate: request.coordinate, connectionID: request.connectionID)
         let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .tribeMember(request.pose), placement: placement)
         let snapshot = await topologyManager.occupy(feature: request.featureID, with: occupant)
@@ -689,6 +795,8 @@ public actor GameLoopSaga: Relux.Saga {
             await actions { GameAction.setPlacementMessage("No huts remaining.") }
             return
         }
+
+        pendingMeepleAction = .placedHut
 
         let placement = PiecePlacement(coordinate: request.coordinate, connectionID: request.connectionID)
         let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .hut, placement: placement)
@@ -785,10 +893,30 @@ public actor GameLoopSaga: Relux.Saga {
     private func resolveImmediateActions(tile: BoardTile, topology: TopologySnapshot) async {
         switch tile.definition.special {
         case .logboat:
-            // score lakes in all river features on this tile
+            // Score 2 points per unique lake connected to the river system.
             let connectionMap = topology.tileFeatures[tile.instance.coordinate] ?? [:]
-            let riverFeatures = connectionMap.values.compactMap { topology.features[$0] }.filter { $0.type.isRiver }
-            let lakes = riverFeatures.reduce(into: 0) { $0 += $1.lakeCount }
+            let riverFeatureIDsOnTile = Set(connectionMap.values).filter { featureID in
+                topology.features[featureID]?.type.isRiver == true
+            }
+
+            let systemKeysOnTile: Set<AnyHashable> = Set(
+                riverFeatureIDsOnTile.map { featureID in
+                    let system = topology.features[featureID]?.systemID
+                    return system.map(AnyHashable.init) ?? AnyHashable("feature-\(featureID.rawValue)")
+                }
+            )
+
+            let riverFeaturesInSystems = topology.features.values.filter { feature in
+                guard feature.type.isRiver else { return false }
+                let key = feature.systemID.map(AnyHashable.init) ?? AnyHashable("feature-\(feature.id.rawValue)")
+                return systemKeysOnTile.contains(key)
+            }
+
+            let lakeIDs: Set<FeatureID> = riverFeaturesInSystems.reduce(into: Set<FeatureID>()) { set, feature in
+                set.formUnion(feature.terminatingLakes)
+            }
+
+            let lakes = lakeIDs.count
             let result = menhirResolver.resolveLogboat(lakeCount: lakes)
             if result.points > 0, players.indices.contains(activePlayerIndex) {
                 players[activePlayerIndex].score += result.points
@@ -809,6 +937,7 @@ public actor GameLoopSaga: Relux.Saga {
 
             var totalPoints = 0
             var scavenged: [AnimalType: Int] = [:]
+            var eatenDeer = 0
 
             for featureID in grassFeatureIDs {
                 let result = menhirResolver.resolveHuntingTrap(
@@ -818,6 +947,9 @@ public actor GameLoopSaga: Relux.Saga {
                     targetFeatureID: featureID
                 )
                 totalPoints += result.points
+                let deer = result.scavengedAnimals[.deer] ?? 0
+                let tigers = result.scavengedAnimals[.tiger] ?? 0
+                eatenDeer += min(deer, tigers)
                 for (animal, count) in result.scavengedAnimals {
                     scavenged[animal, default: 0] += count
                 }
@@ -832,6 +964,18 @@ public actor GameLoopSaga: Relux.Saga {
                     GameAction.log(.init(category: .scoring, message: "Hunting Trap Bonus", detail: "+\(points) for \(player.rawValue)", relatedPlayer: player))
                 }
             }
+
+            if eatenDeer > 0 {
+                let summary = HuntingTrapSummary(
+                    center: tile.instance.coordinate,
+                    points: totalPoints,
+                    animals: scavenged,
+                    eatenDeer: eatenDeer
+                )
+                await actions {
+                    GameAction.setLastHuntingTrapSummary(summary)
+                }
+            }
         case .shaman:
             // handled via shamanTargets in meeple phase
             break
@@ -842,39 +986,88 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func startFinalScoring() async {
         await scorePendingFeatures()
+        isBonusTurn = false
+        menhirBonusPending = false
         // Rotate to the next player so the end-of-game state reflects whose turn
         // would have been next if play continued (expected by tests/UI).
         activePlayerIndex = (activePlayerIndex + 1) % playerCount
         let finalActiveIndex = activePlayerIndex
         let topologySnapshot = await topologyManager.snapshot()
         let outcomes = finalScorer.score(topology: topologySnapshot)
-        var updatedPlayers = players
-        for outcome in outcomes {
-            for assignment in outcome.assignments {
-                if let idx = updatedPlayers.firstIndex(where: { $0.id == assignment.player }) {
-                    updatedPlayers[idx].score += assignment.points
-                }
-                await actions {
-                    GameAction.applyScore(player: assignment.player, delta: assignment.points)
-                    GameAction.didScoreFeature(ScoreEvent(
-                        featureID: outcome.featureID,
-                        featureType: outcome.featureType,
-                        totalPoints: assignment.points,
-                        winners: [assignment.player]
-                    ))
+        var scoreEvents: [ScoreEvent] = []
+        var scoreDeltas: [PlayerColor: Int] = [:]
+        var inventoryReturns: [PlayerColor: PlayerInventory] = [:]
+        var occupiedFeatureIDs: Set<FeatureID> = []
+
+        for feature in topologySnapshot.features.values {
+            guard !feature.occupants.isEmpty else { continue }
+            occupiedFeatureIDs.insert(feature.id)
+            for occupant in feature.occupants {
+                let player = occupant.player
+                let inventory = inventoryReturns[player, default: PlayerInventory(meepleCount: 0, hutCount: 0)]
+                switch occupant.piece {
+                case .tribeMember:
+                    inventoryReturns[player] = PlayerInventory(
+                        meepleCount: inventory.meepleCount + 1,
+                        hutCount: inventory.hutCount
+                    )
+                case .hut:
+                    inventoryReturns[player] = PlayerInventory(
+                        meepleCount: inventory.meepleCount,
+                        hutCount: inventory.hutCount + 1
+                    )
                 }
             }
+        }
+
+        for outcome in outcomes {
+            let winners = Array(Set(outcome.assignments.map(\.player))).sorted { $0.rawValue < $1.rawValue }
+            if let points = outcome.assignments.first?.points {
+                scoreEvents.append(ScoreEvent(
+                    featureID: outcome.featureID,
+                    featureType: outcome.featureType,
+                    totalPoints: points,
+                    winners: winners
+                ))
+            }
+            for assignment in outcome.assignments {
+                scoreDeltas[assignment.player, default: 0] += assignment.points
+            }
+        }
+
+        var updatedPlayers = players
+        for idx in updatedPlayers.indices {
+            let player = updatedPlayers[idx].id
+            if let delta = scoreDeltas[player], delta != 0 {
+                updatedPlayers[idx].score += delta
+            }
+            if let returns = inventoryReturns[player], (returns.meepleCount != 0 || returns.hutCount != 0) {
+                updatedPlayers[idx].inventory.meepleCount += returns.meepleCount
+                updatedPlayers[idx].inventory.hutCount += returns.hutCount
+            }
+        }
+
+        let sortedOccupied = occupiedFeatureIDs.sorted { $0.rawValue < $1.rawValue }
+        var clearedTopologySnapshot = topologySnapshot
+        for featureID in sortedOccupied {
+            clearedTopologySnapshot = await topologyManager.clearOccupants(feature: featureID)
         }
 
         players = updatedPlayers
         let deckState = currentDeckState()
         let _updatedPlayers = updatedPlayers
+        let _topologySnapshot = clearedTopologySnapshot
         await actions {
             GameAction.setPlayers(_updatedPlayers)
             GameAction.setCurrentTile(nil)
             GameAction.setDeckState(deckState)
             GameAction.setActivePlayerIndex(finalActiveIndex)
+            GameAction.updateTopology(_topologySnapshot)
             GameAction.setPhase(.finalScoring)
+        }
+
+        for event in scoreEvents {
+            await actions { GameAction.didScoreFeature(event) }
         }
     }
 
@@ -895,19 +1088,6 @@ public actor GameLoopSaga: Relux.Saga {
 
         var meepleTargets: [FeatureID: MeepleTarget] = [:]
         var hutTargets: [FeatureID: MeepleTarget] = [:]
-        var hutSystemsSeen: Set<AnyHashable> = []
-
-        // If a river system feature exists on this tile, prefer exposing the hut option for that
-        // system connection instead of the per-arm segments.
-        let systemIDsOnTile: Set<AnyHashable> = Set(
-            connectionMap.compactMap { connID, featureID in
-                guard let feature = topology.features[featureID],
-                      feature.type == .riverSystem,
-                      let sys = feature.systemID
-                else { return nil }
-                return AnyHashable(sys)
-            }
-        )
 
         for connection in tile.definition.connections {
             guard let featureID = connectionMap[connection.id],
@@ -945,16 +1125,6 @@ public actor GameLoopSaga: Relux.Saga {
                    hutTargets[feature.id] == nil,
                    !hasHut,
                    !systemHasHut(for: feature, in: topology) {
-                    let systemKey: AnyHashable = feature.systemID.map(AnyHashable.init) ?? AnyHashable("feature-\(feature.id.rawValue)")
-
-                    // If a riverSystem connection exists for this system, expose only that as the hut option.
-                    if feature.type == .riverSegment, systemIDsOnTile.contains(systemKey) {
-                        continue
-                    }
-
-                    guard !hutSystemsSeen.contains(systemKey) else { continue }
-                    hutSystemsSeen.insert(systemKey)
-
                     hutTargets[feature.id] = MeepleTarget(
                         featureID: feature.id,
                         featureType: feature.type,
@@ -968,6 +1138,14 @@ public actor GameLoopSaga: Relux.Saga {
         }
 
         let shaman = shamanTargets(for: topology)
+
+        // Filter options that are impossible due to empty inventory.
+        if inventory.meepleCount <= 0 {
+            meepleTargets.removeAll()
+        }
+        if inventory.hutCount <= 0 {
+            hutTargets.removeAll()
+        }
 
         return MeeplePlacementOptions(
             tileCoordinate: tile.instance.coordinate,

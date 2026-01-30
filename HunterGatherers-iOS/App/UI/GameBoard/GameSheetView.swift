@@ -15,6 +15,7 @@ extension UI.GameBoard {
         let onForceResync: () -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
+        let onUndo: () -> Void
         let onFoldSheet: () -> Void
         let onRequestSheetDetent: (PresentationDetent) -> Void
 
@@ -41,6 +42,7 @@ extension UI.GameBoard {
                         onForceResync: onForceResync,
                         onPassMeepleAction: onPassMeepleAction,
                         onReturnMeeple: onReturnMeeple,
+                        onUndo: onUndo,
                         onFoldSheet: onFoldSheet
                     )
                 }

@@ -1248,7 +1248,7 @@
           "assets": {
             "fish": 0,
             "animals": [],
-            "mushrooms": 3,
+            "mushrooms": 1,
             "menhir": false
           }
         },
@@ -1672,7 +1672,7 @@
           "assets": {
             "fish": 0,
             "animals": [],
-            "mushrooms": 3,
+            "mushrooms": 1,
             "menhir": false
           }
         },

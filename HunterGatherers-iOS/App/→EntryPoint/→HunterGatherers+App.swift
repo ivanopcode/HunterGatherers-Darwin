@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftUIRelux
 import Relux
 import Logger
+import Foundation
 import DeviceOrientationAPI
 import ConnectionMonitor
 
@@ -9,18 +10,22 @@ import ConnectionMonitor
 @MainActor
 struct HunterGatherers: App {
 
-
     init() {
         HunterGatherers.Registry.configure()
     }
 
     var body: some Scene {
         WindowGroup {
+            if isRunningUnitTests {
+                Color.clear
+                    .ignoresSafeArea()
+            } else {
             Relux.Resolver(
                 splash: splash,
                 content: appContent,
                 resolver: resolveModules
             )
+            }
 
         }
     }
@@ -58,6 +63,10 @@ struct HunterGatherers: App {
         await actions {
             MultiplayerEffect.startSharePlayListening
         }
+    }
+
+    private var isRunningUnitTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 }
 

@@ -12,6 +12,8 @@ public actor GameState: Relux.BusinessState {
     public private(set) var board: BoardSnapshot = .init()
     public private(set) var topology: TopologySnapshot?
     public private(set) var scoredFeatures: Set<FeatureID> = []
+    public private(set) var lastMoveDescription: MoveDescription?
+    public private(set) var lastHuntingTrapSummary: HuntingTrapSummary?
     public private(set) var lastMovesHighlights: LastMovesHighlights = .empty
     public private(set) var meepleOptions: MeeplePlacementOptions?
     public private(set) var meepleHighlights: MeepleHighlights = .empty
@@ -39,6 +41,10 @@ public actor GameState: Relux.BusinessState {
             self.draftRotation = rotation
         case let .setPlacementMessage(message):
             self.placementMessage = message
+        case let .setLastMoveDescription(description):
+            self.lastMoveDescription = description
+        case let .setLastHuntingTrapSummary(summary):
+            self.lastHuntingTrapSummary = summary
         case let .setLastMovesHighlights(highlights):
             self.lastMovesHighlights = highlights
         case .didScoreFeature:
@@ -75,6 +81,8 @@ public actor GameState: Relux.BusinessState {
         board = .init()
         topology = nil
         scoredFeatures.removeAll()
+        lastMoveDescription = nil
+        lastHuntingTrapSummary = nil
         lastMovesHighlights = .empty
         meepleOptions = nil
         meepleHighlights = .empty
@@ -94,6 +102,8 @@ public actor GameState: Relux.BusinessState {
             board: board,
             topology: topology,
             scoredFeatures: scoredFeatures,
+            lastMoveDescription: lastMoveDescription,
+            lastHuntingTrapSummary: lastHuntingTrapSummary,
             lastMovesHighlights: lastMovesHighlights,
             meepleOptions: meepleOptions,
             meepleHighlights: meepleHighlights,
@@ -114,6 +124,8 @@ public struct GameStateSnapshot: Sendable {
     public let board: BoardSnapshot
     public let topology: TopologySnapshot?
     public let scoredFeatures: Set<FeatureID>
+    public let lastMoveDescription: MoveDescription?
+    public let lastHuntingTrapSummary: HuntingTrapSummary?
     public let lastMovesHighlights: LastMovesHighlights
     public let meepleOptions: MeeplePlacementOptions?
     public let meepleHighlights: MeepleHighlights

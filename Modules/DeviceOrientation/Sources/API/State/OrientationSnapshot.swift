@@ -1,11 +1,11 @@
+@preconcurrency import Combine
 import Foundation
 import SwiftUI
 import Relux
-import SwiftUIRelux
 
 /// Immutable snapshot of the orientation state at a point in time.
 /// This is the public contract for what orientation data is available.
-public struct OrientationSnapshot: Relux.StateSnapshot {
+public struct OrientationSnapshot: Equatable, Sendable {
     /// The current physical device orientation.
     public let orientation: DeviceOrientation
 
@@ -45,5 +45,24 @@ public struct OrientationSnapshot: Relux.StateSnapshot {
     public static let initial = OrientationSnapshot(orientation: .portrait, isMonitoring: false)
 }
 
-/// Type alias for orientation state relay.
-public typealias OrientationRelay = Relux.UI.StateRelay<OrientationSnapshot>
+/// Observable relay for `OrientationSnapshot`.
+///
+/// This is passed into the SwiftUI environment by Relux (as a UI state) and provides a stable
+/// `value` that UI modules can read without depending on the internal `OrientationState` type.
+@MainActor
+public final class OrientationRelay: Relux.UIState, ObservableObject {
+    @Published public private(set) var value: OrientationSnapshot
+
+    private var subscription: AnyCancellable?
+
+    public init(value: OrientationSnapshot = .initial) {
+        self.value = value
+    }
+
+    public init(_ state: any OrientationStateProtocol) {
+        self.value = state.current
+        self.subscription = state.publisher.sink { [weak self] snapshot in
+            self?.value = snapshot
+        }
+    }
+}

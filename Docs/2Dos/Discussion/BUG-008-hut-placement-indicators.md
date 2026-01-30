@@ -5,7 +5,7 @@
 | **ID** | BUG-008 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-river-topology` (`fix/river-topology`) |
 | **Created** | 2026-01-30 |
 
@@ -69,3 +69,8 @@ Is this a topology bug (systemID not properly unified) or just a visual display 
 ## Notes
 
 May share root cause with canoe scoring bug — both involve river system connectivity.
+
+### Fix
+
+- Root cause was in `GameLoopSaga.buildMeeplePlacementOptions`: hut targets were deduplicated by `systemID` (and river-segment options were suppressed if a `.riverSystem` feature existed on the tile), so only one hut indicator appeared even when multiple river arms shared the same `systemID`.
+- Updated hut targeting to expose **all** eligible river features on the active tile while still enforcing “one hut per system” via `systemHasHut(for:in:)`.

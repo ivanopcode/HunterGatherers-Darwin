@@ -22,7 +22,7 @@ struct GameBoardSkeletonRenderer {
         let background = Path(rect)
         context.fill(background, with: .color(Color.gray.opacity(0.35)))
         let strokeStyle = StrokeStyle(lineWidth: 1.5 * scale, lineJoin: .round)
-        context.stroke(background, with: .color(Color.white.opacity(0.2)), style: strokeStyle)
+        context.stroke(background, with: .color(Color.primary.opacity(0.15)), style: strokeStyle)
 
         // Edges
         let edges = tile.rotatedEdges()
@@ -34,7 +34,7 @@ struct GameBoardSkeletonRenderer {
 
         // Center fill
         let centerRect = rect.insetBy(dx: rect.width * 0.3, dy: rect.height * 0.3)
-        context.fill(Path(centerRect), with: .color(Color.white.opacity(0.85)))
+        context.fill(Path(centerRect), with: .color(Color(.systemBackground).opacity(0.9)))
 
         drawSlotOverlays(for: tile, in: rect, scale: scale, context: &context, colorForPalette: colorForPalette)
         drawConnections(for: tile, in: rect, scale: scale, context: &context, colorForPalette: colorForPalette)
@@ -59,7 +59,7 @@ struct GameBoardSkeletonRenderer {
             }
             if let box = bounding {
                 let bg = Path(roundedRect: box.insetBy(dx: box.width * -0.05, dy: box.height * -0.05), cornerRadius: 4)
-                context.stroke(bg, with: .color(Color.black.opacity(0.25)), lineWidth: 1 * scale)
+                context.stroke(bg, with: .color(Color.primary.opacity(0.25)), lineWidth: 1 * scale)
             }
         }
     }

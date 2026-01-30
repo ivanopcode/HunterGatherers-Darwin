@@ -166,14 +166,22 @@ extension UI.GameBoard {
         /// is committed/rejected (or when the match resets/pauses/resyncs).
         @Published var optimisticPlacement: OptimisticPlacement?
         @Published var meepleOptions: MeeplePlacementOptions?
+        @Published var isShamanSelectionActive: Bool = false
         @Published var meepleHighlights: MeepleHighlights = .empty
         @Published var topology: TopologySnapshot?
+        /// Monotonically increasing token for forcing board invalidation on topology-only updates.
+        ///
+        /// SwiftUI `Canvas` rendering can miss redraws when only the topology changes (tiles unchanged),
+        /// which can leave feature-ownership visuals stale until a full state rebuild.
+        @Published var topologyRevision: Int = 0
         @Published var lastScoreEvent: ScoreEvent?
         @Published var scoreDeltas: [PlayerColor: Int] = [:]
         @Published var players: [Player] = []
         @Published var activePlayerIndex: Int = 0
         @Published var bonusStatus: BonusStatus?
         @Published var logs: [ActionLog.LogEntry] = []
+        @Published var lastMoveDescription: MoveDescription?
+        @Published var lastHuntingTrapSummary: HuntingTrapSummary?
         @Published var lastMovesHighlights: LastMovesHighlights = .empty
 
         // MARK: - Last Move Highlight UI (Local)
@@ -200,6 +208,29 @@ extension UI.GameBoard {
 
         // MARK: - UI Preferences
         @Published var isHUDVisible: Bool = false
+        @Published var autoZoomEnabled: Bool = true {
+            didSet {
+                preferences.set(autoZoomEnabled, for: .autoZoomEnabled)
+            }
+        }
+
+        @Published var turnHapticsEnabled: Bool = true {
+            didSet {
+                preferences.set(turnHapticsEnabled, for: .turnHapticsEnabled)
+            }
+        }
+
+        @Published var turnSoundsEnabled: Bool = true {
+            didSet {
+                preferences.set(turnSoundsEnabled, for: .turnSoundsEnabled)
+            }
+        }
+
+        @Published var turnBackgroundNotificationsEnabled: Bool = true {
+            didSet {
+                preferences.set(turnBackgroundNotificationsEnabled, for: .turnBackgroundNotificationsEnabled)
+            }
+        }
         
         enum FeatureOverlayMode: String, CaseIterable, Identifiable {
             case hidden = "Hidden"
@@ -300,6 +331,11 @@ extension UI.GameBoard {
             if preferences.hasValue(for: .showConnectionIndicators) {
                 self.showConnectionIndicators = preferences.bool(for: .showConnectionIndicators) ?? false
             }
+
+            self.autoZoomEnabled = preferences.bool(for: .autoZoomEnabled) ?? true
+            self.turnHapticsEnabled = preferences.bool(for: .turnHapticsEnabled) ?? true
+            self.turnSoundsEnabled = preferences.bool(for: .turnSoundsEnabled) ?? true
+            self.turnBackgroundNotificationsEnabled = preferences.bool(for: .turnBackgroundNotificationsEnabled) ?? true
         }
 
         func reduce(with action: any Relux.Action) async {
@@ -320,6 +356,7 @@ extension UI.GameBoard {
                 if newPhase != .meepleAction {
                     meepleHighlights = .empty
                     meepleOptions = nil
+                    isShamanSelectionActive = false
                 }
             case let .setDeckState(state):
                 deckState = state
@@ -333,6 +370,10 @@ extension UI.GameBoard {
                     // The game loop is reporting an invalid placement or similar error; clear any local optimism.
                     optimisticPlacement = nil
                 }
+            case let .setLastMoveDescription(description):
+                lastMoveDescription = description
+            case let .setLastHuntingTrapSummary(summary):
+                lastHuntingTrapSummary = summary
             case let .setLastMovesHighlights(highlights):
                 lastMovesHighlights = highlights
             case let .setMeepleOptions(options):
@@ -341,6 +382,7 @@ extension UI.GameBoard {
                 meepleHighlights = highlights
             case let .updateTopology(snapshot):
                 topology = snapshot
+                topologyRevision &+= 1
             case let .setPlayers(players):
                 self.players = players
             case let .setActivePlayerIndex(index):
@@ -421,8 +463,10 @@ extension UI.GameBoard {
                 placementMessage = nil
                 optimisticPlacement = nil
                 meepleOptions = nil
+                isShamanSelectionActive = false
                 meepleHighlights = .empty
                 topology = nil
+                topologyRevision = 0
                 lastScoreEvent = nil
                 scoreDeltas = [:]
                 deltaTasks.values.forEach { $0.cancel() }
@@ -431,6 +475,8 @@ extension UI.GameBoard {
                 activePlayerIndex = 0
                 bonusStatus = nil
                 logs = []
+                lastMoveDescription = nil
+                lastHuntingTrapSummary = nil
                 lastMovesHighlights = .empty
                 acknowledgedMoveGroupIDByViewer = [:]
                 setupPlayers = PlayerConfig.defaultSetup
@@ -449,8 +495,10 @@ extension UI.GameBoard {
             placementMessage = nil
             optimisticPlacement = nil
             meepleOptions = nil
+            isShamanSelectionActive = false
             meepleHighlights = .empty
             topology = nil
+            topologyRevision = 0
             lastScoreEvent = nil
             scoreDeltas = [:]
             deltaTasks.values.forEach { $0.cancel() }
@@ -459,6 +507,8 @@ extension UI.GameBoard {
             activePlayerIndex = 0
             bonusStatus = nil
             logs = []
+            lastMoveDescription = nil
+            lastHuntingTrapSummary = nil
             lastMovesHighlights = .empty
             acknowledgedMoveGroupIDByViewer = [:]
             setupPlayers = PlayerConfig.defaultSetup

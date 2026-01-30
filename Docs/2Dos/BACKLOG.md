@@ -47,8 +47,8 @@ Each item has its own dedicated file with full details.
 
 | ID | Title | Worktree | Status |
 |----|-------|----------|--------|
-| [BUG-001](BUG-001-final-scoring-not-working.md) | Final Scoring Not Working | `HG-final-scoring` | Open |
-| [BUG-002](BUG-002-canoe-scoring-incorrect.md) | Canoe (Logboat) Scoring Incorrect | `HG-river-topology` | Open |
+| [BUG-001](Done/BUG-001-final-scoring-not-working.md) | Final Scoring Not Working | `HG-final-scoring` | Complete |
+| [BUG-002](Done/BUG-002-canoe-scoring-incorrect.md) | Canoe (Logboat) Scoring Incorrect | `HG-river-topology` | Complete |
 
 ---
 
@@ -56,15 +56,15 @@ Each item has its own dedicated file with full details.
 
 | ID | Title | Worktree | Status |
 |----|-------|----------|--------|
-| [RESEARCH-001](RESEARCH-001-river-system-connectivity.md) | River System Connectivity | `HG-river-topology` | Open |
-| [BUG-003](BUG-003-meadow-ownership-visual-desync.md) | Meadow Ownership Visual Desync | `HG-grassland-sync` | Open |
-| [BUG-004](BUG-004-forest-scoring-mushrooms.md) | Forest Scoring With Mushrooms | `HG-forest-scoring` | Open |
-| [BUG-005](BUG-005-eaten-animals-not-marked.md) | Eaten Animals Not Visually Marked | `HG-visual-polish` | Open |
-| [BUG-006](BUG-006-shaman-meeple-return-ux.md) | Shaman Meeple Return UX Broken | `HG-meeple-ux` | Open |
-| [BUG-007](BUG-007-force-resync-host.md) | Force Resync Not Working for Host | `HG-multiplayer-sync` | Open |
-| [BUG-008](BUG-008-hut-placement-indicators.md) | Hut Placement Shows Segment-Only Indicators | `HG-river-topology` | Open |
-| [BUG-009](BUG-009-multiplayer-reconnect.md) | Multiplayer Move Delivery After Reconnect | `HG-multiplayer-sync` | Open |
-| [RESEARCH-002](RESEARCH-002-grassland-visual-sync.md) | Grassland Visual Sync | `HG-grassland-sync` | Open |
+| [RESEARCH-001](Done/RESEARCH-001-river-system-connectivity.md) | River System Connectivity | `HG-river-topology` | Complete |
+| [BUG-003](Done/BUG-003-meadow-ownership-visual-desync.md) | Meadow Ownership Visual Desync | `HG-grassland-sync` | Complete |
+| [BUG-004](Done/BUG-004-forest-scoring-mushrooms.md) | Forest Scoring With Mushrooms | `HG-forest-scoring` | Complete |
+| [BUG-005](Done/BUG-005-eaten-animals-not-marked.md) | Eaten Animals Not Visually Marked | `HG-visual-polish` | Complete |
+| [BUG-006](Done/BUG-006-shaman-meeple-return-ux.md) | Shaman Meeple Return UX Broken | `HG-meeple-ux` | Complete |
+| [BUG-007](Done/BUG-007-force-resync-host.md) | Force Resync Not Working for Host | `HG-multiplayer-sync` | Complete |
+| [BUG-008](Done/BUG-008-hut-placement-indicators.md) | Hut Placement Shows Segment-Only Indicators | `HG-river-topology` | Complete |
+| [BUG-009](Done/BUG-009-multiplayer-reconnect.md) | Multiplayer Move Delivery After Reconnect | `HG-multiplayer-sync` | Complete |
+| [RESEARCH-002](Done/RESEARCH-002-grassland-visual-sync.md) | Grassland Visual Sync | `HG-grassland-sync` | Complete |
 
 ---
 
@@ -72,19 +72,19 @@ Each item has its own dedicated file with full details.
 
 | ID | Title | Worktree | Status |
 |----|-------|----------|--------|
-| [FEAT-001](FEAT-001-turn-transition-signaling.md) | Turn Transition Signaling | `HG-turn-feedback` | Open |
-| [FEAT-002](FEAT-002-last-move-summary.md) | Last Move Summary Notification | `HG-turn-feedback` | Open |
-| [FEAT-003](FEAT-003-game-state-persistence.md) | Game State Persistence | `HG-game-persistence` | Open |
-| [FEAT-004](FEAT-004-undo-functionality.md) | Undo Functionality | `HG-game-persistence` | Open |
-| [IMPR-001](IMPR-001-auto-zoom-toggle.md) | Auto-Zoom Toggle in Settings | `HG-camera-system` | Open |
-| [IMPR-002](IMPR-002-camera-follow-opponent.md) | Camera Follow for Opponent Moves | `HG-camera-system` | Open |
-| [IMPR-003](IMPR-003-in-hand-tile-grid-alignment.md) | In-Hand Tile Grid Alignment | `HG-meeple-ux` | Open |
-| [IMPR-004](IMPR-004-meeple-count-display.md) | Always Show Available Meeple Count | `HG-visual-polish` | Open |
-| [IMPR-005](IMPR-005-feature-indicators-overlap.md) | Feature Indicators Should Not Overlap | `HG-visual-polish` | Open |
-| [IMPR-006](IMPR-006-hide-in-hand-tile-zoom.md) | Hide In-Hand Tile at High Zoom | `HG-camera-system` | Open |
-| [IMPR-007](IMPR-007-disable-meeple-menu-zoom.md) | Disable Meeple Menu at Extreme Zoom Out | `HG-camera-system` | Open |
-| [IMPR-008](IMPR-008-smart-slot-filtering.md) | Smart Slot Filtering Based on Inventory | `HG-meeple-ux` | Open |
-| [IMPR-009](IMPR-009-skip-auto-zoom-no-moves.md) | Skip Auto-Zoom When No Valid Moves | `HG-camera-system` | Open |
+| [FEAT-001](Done/FEAT-001-turn-transition-signaling.md) | Turn Transition Signaling | `HG-turn-feedback` | Complete |
+| [FEAT-002](Done/FEAT-002-last-move-summary.md) | Last Move Summary Notification | `HG-turn-feedback` | Complete |
+| [FEAT-003](Done/FEAT-003-game-state-persistence.md) | Game State Persistence | `HG-game-persistence` | Complete |
+| [FEAT-004](Done/FEAT-004-undo-functionality.md) | Undo Functionality | `HG-game-persistence` | Complete |
+| [IMPR-001](Done/IMPR-001-auto-zoom-toggle.md) | Auto-Zoom Toggle in Settings | `HG-camera-system` | Complete |
+| [IMPR-002](Done/IMPR-002-camera-follow-opponent.md) | Camera Follow for Opponent Moves | `HG-camera-system` | Complete |
+| [IMPR-003](Done/IMPR-003-in-hand-tile-grid-alignment.md) | In-Hand Tile Grid Alignment | `HG-meeple-ux` | Complete |
+| [IMPR-004](Done/IMPR-004-meeple-count-display.md) | Always Show Available Meeple Count | `HG-visual-polish` | Complete |
+| [IMPR-005](Done/IMPR-005-feature-indicators-overlap.md) | Feature Indicators Should Not Overlap | `HG-visual-polish` | Complete |
+| [IMPR-006](Done/IMPR-006-hide-in-hand-tile-zoom.md) | Hide In-Hand Tile at High Zoom | `HG-camera-system` | Complete |
+| [IMPR-007](Done/IMPR-007-disable-meeple-menu-zoom.md) | Disable Meeple Menu at Extreme Zoom Out | `HG-camera-system` | Complete |
+| [IMPR-008](Done/IMPR-008-smart-slot-filtering.md) | Smart Slot Filtering Based on Inventory | `HG-meeple-ux` | Complete |
+| [IMPR-009](Done/IMPR-009-skip-auto-zoom-no-moves.md) | Skip Auto-Zoom When No Valid Moves | `HG-camera-system` | Complete |
 
 ---
 
@@ -92,7 +92,7 @@ Each item has its own dedicated file with full details.
 
 | ID | Title | Worktree | Status |
 |----|-------|----------|--------|
-| [FEAT-005](FEAT-005-light-dark-theme.md) | Light/Dark Theme Support | `HG-visual-polish` | Open |
+| [FEAT-005](Done/FEAT-005-light-dark-theme.md) | Light/Dark Theme Support | `HG-visual-polish` | Complete |
 
 ---
 
@@ -106,11 +106,11 @@ _Move items here when fixed, with commit reference._
 
 | Category | Open | Completed |
 |----------|------|-----------|
-| Bugs | 9 | 0 |
-| Features | 5 | 0 |
-| Improvements | 9 | 0 |
-| Research | 2 | 0 |
-| **Total** | **25** | **0** |
+| Bugs | 0 | 9 |
+| Features | 0 | 5 |
+| Improvements | 0 | 9 |
+| Research | 0 | 2 |
+| **Total** | **0** | **25** |
 
 ---
 

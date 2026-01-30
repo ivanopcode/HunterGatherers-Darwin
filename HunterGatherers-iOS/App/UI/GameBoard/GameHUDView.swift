@@ -28,6 +28,7 @@ extension UI.GameBoard {
         let onForceResync: () -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
+        let onUndo: () -> Void
         let onFoldSheet: () -> Void
 
         var body: some View {
@@ -37,18 +38,22 @@ extension UI.GameBoard {
                         MultiplayerPauseBanner(overlay: overlay, onEndMatch: onEndMatch)
                     }
 
+                    if shouldShowUndo {
+                        undoSection
+                    }
+
                     if shouldShowMeepleActions, state.phase == .meepleAction, let options = state.meepleOptions {
                         meepleActionSection(options: options)
                     }
 
                     scoreboardSection
 
-                    Divider().background(Color.white.opacity(0.2))
+                    Divider()
 
                     deckSection
 
                     if multiplayerHUD != nil {
-                        Divider().background(Color.white.opacity(0.2))
+                        Divider()
                         multiplayerControlsSection
                     }
 
@@ -79,13 +84,13 @@ extension UI.GameBoard {
                             .foregroundColor(.yellow)
                         Text(overlay.title)
                             .font(.headline)
-                            .foregroundColor(.white)
+                            .foregroundStyle(.primary)
                         Spacer()
                     }
 
                     Text(overlay.detail)
                         .font(.caption)
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundStyle(.secondary)
 
                     HStack(spacing: 12) {
                         Button("Wait") {}
@@ -115,7 +120,7 @@ extension UI.GameBoard {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Multiplayer")
                         .font(.headline)
-                        .foregroundColor(.white)
+                        .foregroundStyle(.primary)
 
                     if multiplayerHUD.isLocalHost {
                         Button(role: .destructive, action: onEndMatch) {
@@ -148,11 +153,11 @@ extension UI.GameBoard {
                             : "Leaving pauses the match for other players until you reconnect or the host ends the match."
                     )
                         .font(.caption)
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundStyle(.secondary)
 
                     Text("Force Resync restarts your local match state from the host's authoritative log.")
                         .font(.caption)
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -164,7 +169,7 @@ extension UI.GameBoard {
                 HStack {
                     Text("Place Follower")
                         .font(.headline)
-                        .foregroundColor(.white)
+                        .foregroundStyle(.primary)
                     Spacer()
                     inventoryBadges(options: options)
                 }
@@ -186,36 +191,42 @@ extension UI.GameBoard {
             HStack(spacing: 12) {
                 Label("\(options.inventory.meepleCount)", systemImage: "person.fill")
                     .font(.caption)
-                    .foregroundColor(options.inventory.meepleCount > 0 ? .white : .white.opacity(0.5))
+                    .foregroundStyle(options.inventory.meepleCount > 0 ? Color.primary : Color.secondary)
                 Label("\(options.inventory.hutCount)", systemImage: "house.fill")
                     .font(.caption)
-                    .foregroundColor(options.inventory.hutCount > 0 ? .white : .white.opacity(0.5))
+                    .foregroundStyle(options.inventory.hutCount > 0 ? Color.primary : Color.secondary)
             }
         }
 
         private func actionButtons(options: MeeplePlacementOptions) -> some View {
-            HStack(spacing: 12) {
-                Button(action: passAction) {
-                    Label("Pass", systemImage: "arrow.right.circle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .tint(.orange)
-                .disabled(!isInputEnabled)
-
-                if !options.shamanTargets.isEmpty {
-                    Menu {
-                        ForEach(options.shamanTargets) { target in
-                            Button("Return \(target.player.defaultName) meeple") {
-                                returnMeeple(target)
-                            }
-                        }
-                    } label: {
-                        Label("Shaman", systemImage: "person.crop.circle.badge.xmark")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    Button(action: passAction) {
+                        Label("Pass", systemImage: "arrow.right.circle")
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .tint(.purple)
+                    .tint(.orange)
                     .disabled(!isInputEnabled)
+
+                    if !options.shamanTargets.isEmpty {
+                        Button(action: toggleShamanSelection) {
+                            Label(
+                                state.isShamanSelectionActive ? "Cancel" : "Shaman",
+                                systemImage: state.isShamanSelectionActive ? "xmark.circle" : "person.crop.circle.badge.xmark"
+                            )
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(state.isShamanSelectionActive ? .gray : .purple)
+                        .disabled(!isInputEnabled)
+                    }
+                }
+
+                if state.isShamanSelectionActive {
+                    Text("Tap a highlighted meeple on the board to return it.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -234,8 +245,38 @@ extension UI.GameBoard {
             onReturnMeeple(target)
         }
 
+        private func toggleShamanSelection() {
+            guard isInputEnabled else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                state.isShamanSelectionActive.toggle()
+            }
+            if state.isShamanSelectionActive {
+                foldSheet()
+            }
+        }
+
+        private func undoAction() {
+            guard isInputEnabled else { return }
+            foldSheet()
+            onUndo()
+        }
+
         private func foldSheet() {
             onFoldSheet()
+        }
+
+        private var shouldShowUndo: Bool {
+            multiplayerHUD == nil && (state.phase == .placement || state.phase == .meepleAction)
+        }
+
+        private var undoSection: some View {
+            Button(action: undoAction) {
+                Label("Undo", systemImage: "arrow.uturn.backward")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(.gray)
+            .disabled(!isInputEnabled)
         }
 
         // MARK: - Scoreboard Section
@@ -245,7 +286,7 @@ extension UI.GameBoard {
                 HStack {
                     Text("Scores")
                         .font(.headline)
-                        .foregroundColor(.white)
+                        .foregroundStyle(.primary)
                     Spacer()
 
                     if let multiplayerHUD, let hostName = multiplayerHUD.hostDisplayName {
@@ -279,7 +320,7 @@ extension UI.GameBoard {
                         .frame(width: 10, height: 10)
                     HStack(spacing: 6) {
                         Text(vm.displayName)
-                            .foregroundColor(.white)
+                            .foregroundStyle(.primary)
                             .fontWeight(vm.isActive ? .bold : .regular)
 
                         if isHost {
@@ -291,16 +332,16 @@ extension UI.GameBoard {
                         if isLocalPlayer {
                             Text("You")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundColor(.white.opacity(0.9))
+                                .foregroundStyle(.primary)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Color.white.opacity(0.18))
+                                .background(Color.primary.opacity(0.12))
                                 .clipShape(Capsule())
                         }
                     }
                     Spacer()
                     Text("\(vm.score)")
-                        .foregroundColor(.white)
+                        .foregroundStyle(.primary)
                         .fontWeight(.semibold)
                     if let delta = vm.delta, delta != 0 {
                         Text(delta > 0 ? "+\(delta)" : "\(delta)")
@@ -308,14 +349,32 @@ extension UI.GameBoard {
                             .foregroundColor(delta > 0 ? .green : .red)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
+                    inventoryInlineBadges(for: player.inventory)
                 }
                 ProgressView(value: vm.progress, total: 1.0)
                     .progressViewStyle(.linear)
                     .tint(vm.color.tint)
             }
             .padding(8)
-            .background(vm.isActive ? Color.white.opacity(0.15) : Color.black.opacity(0.2))
+            .background(Color.primary.opacity(vm.isActive ? 0.12 : 0.06))
             .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+
+        private func inventoryInlineBadges(for inventory: PlayerInventory) -> some View {
+            HStack(spacing: 10) {
+                HStack(spacing: 3) {
+                    Image(systemName: "person.fill")
+                    Text("\(inventory.meepleCount)")
+                }
+                .foregroundStyle(inventory.meepleCount > 0 ? Color.secondary : Color.secondary.opacity(0.45))
+
+                HStack(spacing: 3) {
+                    Image(systemName: "house.fill")
+                    Text("\(inventory.hutCount)")
+                }
+                .foregroundStyle(inventory.hutCount > 0 ? Color.secondary : Color.secondary.opacity(0.45))
+            }
+            .font(.caption2)
         }
 
         // MARK: - Deck Section
@@ -334,7 +393,7 @@ extension UI.GameBoard {
             return VStack(alignment: .leading, spacing: 8) {
                 Text("Decks")
                     .font(.headline)
-                    .foregroundColor(.white)
+                    .foregroundStyle(.primary)
 
                 HStack(spacing: 20) {
                     HStack(spacing: 6) {
@@ -371,7 +430,7 @@ extension UI.GameBoard {
                 .fill(color)
                 .frame(width: 10, height: 10)
                 .shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 1)
-                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
+                .overlay(Circle().stroke(Color.primary.opacity(0.45), lineWidth: 1))
         }
 
         // MARK: - Bonus Banner
@@ -384,10 +443,10 @@ extension UI.GameBoard {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(banner.title)
                         .font(.caption.bold())
-                        .foregroundColor(.white)
+                        .foregroundStyle(.primary)
                     Text(banner.detail)
                         .font(.caption2)
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
@@ -412,13 +471,13 @@ extension UI.GameBoard {
                     Text(vm.headline)
                     Text(vm.subline)
                         .font(.caption)
-                        .foregroundColor(.white.opacity(0.8))
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
             .font(.caption)
             .padding(8)
-            .background(Color.black.opacity(0.3))
+            .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
 
@@ -430,7 +489,7 @@ extension UI.GameBoard {
                 Text("Final Scoring")
                     .font(.headline)
             }
-            .foregroundColor(.white)
+            .foregroundStyle(.primary)
             .padding()
             .frame(maxWidth: .infinity)
             .background(Color.orange.opacity(0.8))

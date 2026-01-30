@@ -22,6 +22,7 @@ public actor MultiplayerSaga: Relux.Saga {
 
     private let engine: MultiplayerEngine
     private let lobbyIdentityStore: LobbyIdentityStore
+    private let matchStore: any MultiplayerMatchPersisting
     private let networkMonitor: (any NetworkConnectionMonitoring)?
     private let stabilizationDebounceSeconds: TimeInterval
 
@@ -31,6 +32,7 @@ public actor MultiplayerSaga: Relux.Saga {
     private var _injectedDispatcher: Relux.Dispatcher?
 
     private var didStartGameSessionID: UUID?
+    private var didRestorePersistedSessionID: UUID?
     private var bufferedCommittedCommands: [(sessionID: UUID, command: CommittedCommand)] = []
     private var didSendInitialLobbyUpdate: Bool = false
     private var lastSnapshot: MultiplayerSnapshot?
@@ -42,11 +44,13 @@ public actor MultiplayerSaga: Relux.Saga {
     init(
         engine: MultiplayerEngine,
         lobbyIdentityStore: LobbyIdentityStore,
+        matchStore: any MultiplayerMatchPersisting,
         networkMonitor: (any NetworkConnectionMonitoring)? = nil,
         stabilizationDebounceSeconds: TimeInterval = NetworkStabilityConfig.stabilizationDebounceSeconds
     ) {
         self.engine = engine
         self.lobbyIdentityStore = lobbyIdentityStore
+        self.matchStore = matchStore
         self.networkMonitor = networkMonitor
         self.stabilizationDebounceSeconds = stabilizationDebounceSeconds
     }
@@ -143,6 +147,7 @@ public actor MultiplayerSaga: Relux.Saga {
         guard snapshot.manifest == nil else { return }
 
         didStartGameSessionID = nil
+        didRestorePersistedSessionID = nil
         bufferedCommittedCommands.removeAll()
 
         let dispatcher = await self.dispatcher
@@ -169,8 +174,10 @@ public actor MultiplayerSaga: Relux.Saga {
                 GameEffect.startGame(setup)
             }
             didStartGameSessionID = manifest.sessionID
+            didRestorePersistedSessionID = nil
             bufferedCommittedCommands.removeAll()
 
+            await restorePersistedMatchIfAvailable(sessionID: manifest.sessionID)
             await engine.beginFullResyncFromStart()
         } catch {
             await reportError("Failed to resync match: \(error.localizedDescription)")
@@ -187,6 +194,7 @@ public actor MultiplayerSaga: Relux.Saga {
         lastReportedNetworkStabilitySessionID = nil
         await engine.stop()
         didStartGameSessionID = nil
+        didRestorePersistedSessionID = nil
         bufferedCommittedCommands.removeAll()
         didSendInitialLobbyUpdate = false
         lastSnapshot = nil
@@ -367,11 +375,33 @@ public actor MultiplayerSaga: Relux.Saga {
 
     private func forceResync() async {
         let snapshot = await engine.currentSnapshot()
-        if snapshot.role == .host, snapshot.manifest != nil {
+        guard let manifest = snapshot.manifest else { return }
+
+        // Host: also rebuild local match state from the committed log, not just push a snapshot to peers.
+        if snapshot.role == .host {
             do {
                 try await engine.pushFullSyncToPeers()
             } catch {
+                // Best-effort: still rebuild locally even if we can't reach peers right now.
                 await reportError("Failed to send sync snapshot: \(error)")
+            }
+
+            do {
+                let builder = MultiplayerGameSetupBuilder()
+                let setup = try await builder.makeSetup(from: manifest, localClientID: snapshot.localClientID)
+
+                let dispatcher = await self.dispatcher
+                await dispatcher.actions {
+                    MultiplayerAction.setLastError("Manual resync requested.")
+                    UI.GameBoard.Action.clearOptimisticPlacementAll
+                    GameEffect.startGame(setup)
+                }
+                didStartGameSessionID = manifest.sessionID
+                bufferedCommittedCommands.removeAll()
+
+                await engine.replayCommittedCommandsFromStart()
+            } catch {
+                await reportError("Failed to resync match: \(error.localizedDescription)")
             }
             return
         }
@@ -475,6 +505,8 @@ public actor MultiplayerSaga: Relux.Saga {
             let dispatcher = await self.dispatcher
             await dispatcher.actions { GameEffect.startGame(setup) }
             didStartGameSessionID = manifest.sessionID
+            didRestorePersistedSessionID = nil
+            await restorePersistedMatchIfAvailable(sessionID: manifest.sessionID)
             await flushBufferedCommands()
         } catch {
             await reportError("Failed to start multiplayer game: \(error.localizedDescription)")
@@ -531,6 +563,7 @@ public actor MultiplayerSaga: Relux.Saga {
 
     private func handleMatchEnded(_ payload: MatchEndedPayload) async {
         didStartGameSessionID = nil
+        didRestorePersistedSessionID = nil
         bufferedCommittedCommands.removeAll()
 
         let dispatcher = await self.dispatcher
@@ -548,6 +581,22 @@ public actor MultiplayerSaga: Relux.Saga {
         bufferedCommittedCommands.removeAll(where: { $0.sessionID == expectedSessionID })
         for entry in buffered {
             await apply(commandID: entry.command.commandID, command: entry.command.command)
+        }
+    }
+
+    private func restorePersistedMatchIfAvailable(sessionID: UUID) async {
+        guard didRestorePersistedSessionID != sessionID else { return }
+        guard let persisted = await matchStore.load(sessionID: sessionID) else { return }
+        didRestorePersistedSessionID = sessionID
+
+        let maxSeq = max(0, min(persisted.lastAppliedSeq, persisted.lastCommittedSeq))
+        let committed = persisted.committed
+            .filter { $0.seq <= maxSeq }
+            .sorted(by: { $0.seq < $1.seq })
+
+        guard !committed.isEmpty else { return }
+        for entry in committed {
+            await apply(commandID: entry.commandID, command: entry.command)
         }
     }
 

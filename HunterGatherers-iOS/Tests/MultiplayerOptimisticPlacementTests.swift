@@ -10,53 +10,55 @@ import HunterGatherersCore
 struct MultiplayerOptimisticPlacementTests {
     @Test
     func clearsOptimisticPlacementOnSubmitFailure() async throws {
-        let relux = await Relux(
-            logger: Relux.Testing.Logger(),
-            appStore: Relux.Store(),
-            rootSaga: Relux.RootSaga(),
-            bindToShared: false
-        )
+        try await ReluxTestIsolation.shared.withExclusiveRelux {
+            let relux = await Relux(
+                logger: Relux.Testing.Logger(),
+                appStore: Relux.Store(),
+                rootSaga: Relux.RootSaga()
+            )
 
-        let gameBoardState = await MainActor.run { UI.GameBoard.GameBoardState() }
-        let multiplayerState = await MainActor.run { MultiplayerState(localClientID: "localClient") }
+            let gameBoardState = await MainActor.run { UI.GameBoard.GameBoardState() }
+            let multiplayerState = await MainActor.run { MultiplayerState(localClientID: "localClient") }
 
-        let defaults = UserDefaults(suiteName: "MultiplayerOptimisticPlacementTests.\(UUID().uuidString)")!
-        let lobbyStore = LobbyIdentityStore(defaults: defaults)
+            let suiteName = "MultiplayerOptimisticPlacementTests.\(UUID().uuidString)"
+            let lobbyStore = LobbyIdentityStore(suiteName: suiteName)
+            let matchStore = MultiplayerMatchStore(suiteName: suiteName)
 
-        let engine = MultiplayerEngine(transport: NoopTransport(), localClientID: "localClient")
-        let saga = MultiplayerSaga(engine: engine, lobbyIdentityStore: lobbyStore)
+            let engine = MultiplayerEngine(transport: NoopTransport(), localClientID: "localClient")
+            let saga = MultiplayerSaga(engine: engine, lobbyIdentityStore: lobbyStore, matchStore: matchStore)
 
-        let gameBoardModule = await MainActor.run { TestGameBoardModule(state: gameBoardState) }
-        let multiplayerModule = await MainActor.run { MultiplayerModule(state: multiplayerState, saga: saga) }
+            let gameBoardModule = await MainActor.run { TestGameBoardModule(state: gameBoardState) }
+            let multiplayerModule = await MainActor.run { MultiplayerModule(state: multiplayerState, saga: saga) }
 
-        _ = await relux.register { gameBoardModule }
-        _ = await relux.register { multiplayerModule }
-        await saga.injectDispatcher(relux.dispatcher)
+            _ = await relux.register { gameBoardModule }
+            _ = await relux.register { multiplayerModule }
+            await saga.injectDispatcher(relux.dispatcher)
 
-        let commandID = UUID()
-        let coordinate = Coordinate(x: 0, y: 0)
-        let rotation: Rotation = .degrees0
-        let tile = TileDefinition(id: "T", deck: .regular, edges: [:], connections: [])
+            let commandID = UUID()
+            let coordinate = Coordinate(x: 0, y: 0)
+            let rotation: Rotation = .degrees0
+            let tile = TileDefinition(id: "T", deck: .regular, edges: [:], connections: [])
 
-        await relux.dispatcher.actions {
-            UI.GameBoard.Action.setOptimisticPlacement(.init(
-                commandID: commandID,
-                tile: tile,
-                coordinate: coordinate,
-                rotation: rotation
-            ))
+            await relux.dispatcher.actions {
+                UI.GameBoard.Action.setOptimisticPlacement(.init(
+                    commandID: commandID,
+                    tile: tile,
+                    coordinate: coordinate,
+                    rotation: rotation
+                ))
+            }
+
+            await relux.dispatcher.actions {
+                MultiplayerEffect.submit(commandID: commandID, command: .placeTile(coordinate: coordinate, rotation: rotation))
+            }
+
+            try await waitUntil(timeout: 1.0) {
+                await MainActor.run { gameBoardState.optimisticPlacement == nil }
+            }
+
+            let lastError = await MainActor.run { multiplayerState.lastError }
+            #expect(lastError != nil)
         }
-
-        await relux.dispatcher.actions {
-            MultiplayerEffect.submit(commandID: commandID, command: .placeTile(coordinate: coordinate, rotation: rotation))
-        }
-
-        try await waitUntil(timeout: 1.0) {
-            await MainActor.run { gameBoardState.optimisticPlacement == nil }
-        }
-
-        let lastError = await MainActor.run { multiplayerState.lastError }
-        #expect(lastError != nil)
     }
 }
 

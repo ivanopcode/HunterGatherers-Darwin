@@ -5,7 +5,7 @@
 | **ID** | BUG-002 |
 | **Type** | Bug |
 | **Priority** | Critical |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-river-topology` (`fix/river-topology`) |
 | **Created** | 2026-01-30 |
 
@@ -62,4 +62,7 @@ Score = 2 x (total lakes in river system, including the lake where canoe tile is
 
 ## Notes
 
-May share root cause with other river system topology issues.
+### Fix
+
+- Root cause was in `GameLoopSaga.resolveImmediateActions` for `.logboat`: it summed `lakeCount` only from river features on the placed tile, which (a) missed lakes elsewhere in the same `systemID` and (b) could double-count multi-arm lake tiles.
+- Updated to compute the **unique** lake count by collecting `terminatingLakes` across **all** river features in the same `systemID`, then scoring `2 * lakeCount`.

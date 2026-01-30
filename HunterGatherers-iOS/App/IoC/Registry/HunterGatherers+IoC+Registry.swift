@@ -217,10 +217,15 @@ private extension HunterGatherers.Registry {
             SharePlayTransport()
         }
 
+        ioc.register(MultiplayerMatchStore.self, lifecycle: .container) {
+            MultiplayerMatchStore()
+        }
+
         ioc.register(MultiplayerEngine.self, lifecycle: .container) {
             MultiplayerEngine(
                 transport: resolve(SharePlayTransport.self),
-                localClientID: resolve(ClientIDProvider.self).clientID
+                localClientID: resolve(ClientIDProvider.self).clientID,
+                matchStore: resolve(MultiplayerMatchStore.self)
             )
         }
 
@@ -232,6 +237,7 @@ private extension HunterGatherers.Registry {
             MultiplayerSaga(
                 engine: resolve(MultiplayerEngine.self),
                 lobbyIdentityStore: resolve(LobbyIdentityStore.self),
+                matchStore: resolve(MultiplayerMatchStore.self),
                 networkMonitor: resolve((any NetworkConnectionMonitoring).self)
             )
         }

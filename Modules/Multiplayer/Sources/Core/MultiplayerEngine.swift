@@ -66,6 +66,7 @@ public actor MultiplayerEngine {
     private let localClientID: ClientID
     private let transport: any MultiplayerTransport
     private let validator: any CommandValidating
+    private let matchStore: (any MultiplayerMatchPersisting)?
 
     private var role: MultiplayerRole = .client
     private var manifest: SessionManifest?
@@ -135,11 +136,13 @@ public actor MultiplayerEngine {
     public init(
         transport: any MultiplayerTransport,
         localClientID: ClientID,
-        validator: any CommandValidating = AcceptAllCommandValidator()
+        validator: any CommandValidating = AcceptAllCommandValidator(),
+        matchStore: (any MultiplayerMatchPersisting)? = nil
     ) {
         self.localClientID = localClientID
         self.transport = transport
         self.validator = validator
+        self.matchStore = matchStore
     }
 
     deinit {
@@ -238,6 +241,29 @@ public actor MultiplayerEngine {
         lastKnownAppliedSeqByClientID[localClientID] = 0
 
         await requestSync(fromSeq: 1, force: true)
+        emitSnapshot()
+    }
+
+    /// Host-only: replays the committed command log from sequence 1 by re-emitting `.readyToApply` events.
+    ///
+    /// This is intended as a recovery mechanism when the host suspects its local game loop state is corrupted.
+    /// It does not modify the authoritative committed log.
+    public func replayCommittedCommandsFromStart() async {
+        guard role == .host else { return }
+        guard let manifest else { return }
+
+        isResyncing = true
+        emitSnapshot()
+
+        let committed = committedBySeq.keys
+            .sorted()
+            .compactMap { committedBySeq[$0] }
+
+        for entry in committed {
+            eventContinuation?.yield(.readyToApply(sessionID: manifest.sessionID, command: entry))
+        }
+
+        isResyncing = false
         emitSnapshot()
     }
 
@@ -741,6 +767,7 @@ public actor MultiplayerEngine {
     private func handleMatchEnded(_ payload: MatchEndedPayload, sessionID: UUID) async {
         eventContinuation?.yield(.matchEnded(payload))
         rememberEndedMatchSessionID(sessionID)
+        await matchStore?.clear(sessionID: sessionID)
         await resetMatchState()
         clearLobbyReadyFlags()
         emitSnapshot()
@@ -778,6 +805,7 @@ public actor MultiplayerEngine {
         guard role == .client else { return }
         if let existing = manifest, existing.sessionID != incoming.sessionID {
             rememberEndedMatchSessionID(existing.sessionID)
+            await matchStore?.clear(sessionID: existing.sessionID)
             lastCommittedSeq = 0
             lastAppliedSeq = 0
             committedBySeq.removeAll()
@@ -789,7 +817,10 @@ public actor MultiplayerEngine {
         matchEstablishedAt = Date()
         hostReportedPauseSignal = nil
         lastHostHeartbeatAt = nil
+        await seedFromPersistenceIfAvailable(sessionID: incoming.sessionID)
         await sendHelloBroadcast()
+        await requestSync(fromSeq: lastAppliedSeq + 1, force: true)
+        await persistCurrentMatchState()
         emitSnapshot()
     }
 
@@ -874,12 +905,14 @@ public actor MultiplayerEngine {
         guard role == .client else { return }
         if let existing = manifest, existing.sessionID != response.manifest.sessionID {
             rememberEndedMatchSessionID(existing.sessionID)
+            await matchStore?.clear(sessionID: existing.sessionID)
             lastCommittedSeq = 0
             lastAppliedSeq = 0
             committedBySeq.removeAll()
         }
     
         pendingMatchSessionID = nil
+        await seedFromPersistenceIfAvailable(sessionID: response.manifest.sessionID)
         manifest = response.manifest
         sync = .synced
         matchEstablishedAt = Date()
@@ -897,6 +930,7 @@ public actor MultiplayerEngine {
         cachedAppliedCommandsHash = nil
         await applyCommittedInOrder()
         isResyncing = false
+        await persistCurrentMatchState()
         emitSnapshot()
     }
 
@@ -952,6 +986,7 @@ public actor MultiplayerEngine {
         }
 
         await applyCommittedInOrder()
+        await persistCurrentMatchState()
         emitSnapshot()
     }
 
@@ -1118,6 +1153,7 @@ public actor MultiplayerEngine {
 
         try await transport.broadcast(envelope)
         await applyCommittedInOrder()
+        await persistCurrentMatchState()
     }
 
     private func reject(_ commandID: UUID, to peer: PeerID, in manifest: SessionManifest, reason: String) async {
@@ -1192,6 +1228,39 @@ public actor MultiplayerEngine {
             let sessionID = manifest?.sessionID ?? pendingMatchSessionID ?? LobbyConfig.sessionID
             eventContinuation?.yield(.readyToApply(sessionID: sessionID, command: next))
         }
+    }
+
+    private func seedFromPersistenceIfAvailable(sessionID: UUID) async {
+        guard let matchStore else { return }
+        guard let persisted = await matchStore.load(sessionID: sessionID) else { return }
+
+        // Best-effort merge: keep any newer in-memory entries, fill gaps from persistence.
+        for entry in persisted.committed {
+            if committedBySeq[entry.seq] == nil {
+                committedBySeq[entry.seq] = entry
+            }
+        }
+
+        let persistedMaxSeq = max(persisted.lastCommittedSeq, persisted.committed.map(\.seq).max() ?? 0)
+        lastCommittedSeq = max(lastCommittedSeq, persistedMaxSeq)
+        lastAppliedSeq = max(lastAppliedSeq, min(persisted.lastAppliedSeq, lastCommittedSeq))
+        cachedAppliedCommandsHash = nil
+    }
+
+    private func persistCurrentMatchState() async {
+        guard let matchStore else { return }
+        guard let manifest else { return }
+
+        let committed = committedBySeq.keys
+            .sorted()
+            .compactMap { committedBySeq[$0] }
+
+        await matchStore.save(MultiplayerMatchPersistedState(
+            manifest: manifest,
+            committed: committed,
+            lastAppliedSeq: lastAppliedSeq,
+            lastCommittedSeq: lastCommittedSeq
+        ))
     }
 
     private func appliedCommandsHash(for seq: Int) -> String? {
@@ -1310,6 +1379,7 @@ public actor MultiplayerEngine {
         if let manifest, ping.activeMatchSessionID == nil {
             // The host is in the lobby but we still have a match; we likely missed `matchEnded` while disconnected.
             rememberEndedMatchSessionID(manifest.sessionID)
+            await matchStore?.clear(sessionID: manifest.sessionID)
             await resetMatchState()
             clearLobbyReadyFlags()
         }
@@ -1317,6 +1387,7 @@ public actor MultiplayerEngine {
         if let manifest, let active = ping.activeMatchSessionID, active != manifest.sessionID {
             // The host is running a different match session; switch over.
             rememberEndedMatchSessionID(manifest.sessionID)
+            await matchStore?.clear(sessionID: manifest.sessionID)
             await resetMatchState()
             pendingMatchSessionID = active
             await requestSync(sessionID: active, fromSeq: 1, hostPeerHint: peer, force: true)

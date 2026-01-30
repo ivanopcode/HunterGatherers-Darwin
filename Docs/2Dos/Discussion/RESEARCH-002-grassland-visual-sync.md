@@ -5,7 +5,7 @@
 | **ID** | RESEARCH-002 |
 | **Type** | Research |
 | **Priority** | Medium |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-grassland-sync` (`fix/grassland-sync`) |
 | **Created** | 2026-01-30 |
 
@@ -108,3 +108,32 @@ SwiftUI view doesn't observe the correct state path for ownership.
 ## Notes
 
 May be a SwiftUI view identity / state observation issue rather than topology bug.
+
+---
+
+## Findings
+
+### Where the “ownership” visuals come from
+
+- The board renders claimed features by drawing occupants from the topology snapshot:
+  - `HunterGatherers-iOS/App/UI/GameBoard/GameBoardView.swift`
+    - `drawMeepleOccupants(for:in:scale:topology:context:)`
+    - Uses `TopologySnapshot.tileFeatures[coordinate]` → `FeatureID` → `TopologySnapshot.features[featureID].occupants`
+
+### How topology updates reach the UI
+
+- The game loop emits `GameAction.updateTopology(TopologySnapshot)` on:
+  - tile placement (`GameLoopSaga.placeTile`)
+  - meeple/hut placement (`GameLoopSaga.placeMeeple` / `placeHut`)
+  - scoring cleanup (e.g., returning meeples via `clearTribeMembers`)
+- `GameBoardState` stores this in `@Published var topology: TopologySnapshot?`.
+
+### Likely failure mode
+
+- Rendering depends on the topology snapshot changing, but the visual layer is a single `Canvas`.
+- The symptom (“some segments only update after resync”) is consistent with missing/insufficient render invalidation for topology-only changes (board tiles unchanged).
+
+### Proposed fix (UI/state invalidation first)
+
+- Add an explicit “topology revision” render token that increments on every `GameAction.updateTopology`.
+- Use that token to force the board `Canvas` to redraw when topology changes (without touching `TopologyManager.swift`).

@@ -5,7 +5,7 @@
 | **ID** | RESEARCH-001 |
 | **Type** | Research |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-river-topology` (`fix/river-topology`) |
 | **Created** | 2026-01-30 |
 
@@ -104,3 +104,33 @@ River -- Lake -- River -- Lake -- River
 ## Notes
 
 This research may reveal a single root cause for multiple bugs.
+
+---
+
+## Findings
+
+### Topology: `FeatureID` vs `systemID` is correct
+
+- River connections get a unique `FeatureID` (per-segment / meeple blocking) and a per-feature `systemID` (for hut scoring).
+- When integrating a **lake tile** (`tile.definition.hasLake`), `TopologyManager.integrate(...)` calls `unifySystemIDs(primary:others:)` for all river arms on that tile:
+  - **Does not merge** the arms (keeps distinct `FeatureID`s)
+  - **Does** sync the same `systemID` across all arms (hut scoring)
+- When **river features connect across tiles**, `TopologyManager.join(...)` merges the river features and uses `mergeSystemIDs(primary:rhs:)` to propagate the unified `systemID` across the merged system.
+
+### Tests already cover the key lake case
+
+- `TopologyManagerTests.riverIntoLakeArmDoesNotClose` asserts:
+  - A 3-way lake produces distinct river `FeatureID`s (per-arm)
+  - All arms share a single `systemID` (single river system for huts)
+
+### Root cause likely outside topology (scoring + UI)
+
+- **BUG-002 (Logboat / canoe scoring):** `GameLoopSaga.resolveImmediateActions` currently counts lakes by summing `Feature.lakeCount` only for river features on the placed logboat tile. This:
+  - misses lakes elsewhere in the same river `systemID`
+  - double/triple-counts the logboat tile’s own lake (one per arm) on multi-arm lake tiles
+- **BUG-008 (Hut placement indicators):** `GameLoopSaga.buildMeeplePlacementOptions` currently deduplicates hut targets by `systemID` (and suppresses river segments when a `.riverSystem` feature is present on the tile), which prevents hut indicators from appearing on all river arms that share the same `systemID`.
+
+### Recommendation for fixes
+
+- For canoe/logboat: compute **unique lake count** using `terminatingLakes` across **all river features with the same `systemID`**, then score `2 * lakeCount`.
+- For hut indicators: expose hut targets per river connection on the active tile, while still using `systemID` for “system already has a hut” validation.

@@ -201,11 +201,11 @@ struct MenhirMechanicsTests {
 
 @MainActor
 private func makeRelux() async throws -> Relux {
+    Relux.shared = nil
     let relux = await Relux(
         logger: Relux.Testing.Logger(),
         appStore: Relux.Store(),
-        rootSaga: Relux.RootSaga(),
-        bindToShared: false
+        rootSaga: Relux.RootSaga()
     )
     let module = GameLoopModule()
     _ = await relux.register { module }

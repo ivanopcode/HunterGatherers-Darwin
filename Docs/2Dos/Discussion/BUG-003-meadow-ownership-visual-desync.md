@@ -5,7 +5,7 @@
 | **ID** | BUG-003 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-grassland-sync` (`fix/grassland-sync`) |
 | **Created** | 2026-01-30 |
 
@@ -62,3 +62,16 @@ All grassland segments in the unified feature should immediately show the same o
 ## Notes
 
 Visual-only bug — scoring may still be correct. Needs verification.
+
+---
+
+## Root Cause
+
+Grassland “ownership” visuals are rendered from `TopologySnapshot` occupants inside the main board `Canvas`.
+Topology-only updates (meeple/hut placement, scoring cleanup) were not reliably invalidating the `Canvas`,
+so some tiles continued to display stale ownership state until a full resync rebuilt the UI.
+
+## Fix
+
+- Add `topologyRevision` to `GameBoardState` and increment it on every `GameAction.updateTopology`.
+- Bind `topologyRevision` to the board `Canvas` via `.id(...)` to force a redraw on topology updates.

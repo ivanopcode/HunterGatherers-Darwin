@@ -5,7 +5,7 @@
 | **ID** | BUG-005 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-visual-polish` (`ui/visual-polish`) |
 | **Created** | 2026-01-30 |
 

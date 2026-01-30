@@ -171,6 +171,16 @@ struct MenhirActionResolverTests {
     }
 
     @Test
+    func huntingTrapTigersEatDeer() {
+        let animals: [AnimalType] = [.deer, .deer, .tiger]
+        let result = resolver.resolveHuntingTrap(animals: animals)
+        // One tiger removes one deer before scoring.
+        #expect(result.points == 1)
+        #expect(result.scavengedAnimals[.deer] == 2)
+        #expect(result.scavengedAnimals[.tiger] == 1)
+    }
+
+    @Test
     func huntingTrapCountsOnlyLocalConnectedTiles() async throws {
         let definitions = try TileDatabaseLoader.load().reduce(into: [TileDefinition.ID: TileDefinition]()) { lookup, def in
             lookup[def.id] = def

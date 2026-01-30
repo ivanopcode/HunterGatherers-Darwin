@@ -2,14 +2,22 @@ import SwiftUI
 import Relux
 import HunterGatherersCore
 import HunterGatherersGameLoop
-import DeviceOrientationAPI
+import DeviceOrientation
 import SwiftUIRelux
 
 extension UI.GameBoard {
+    @MainActor
     struct Container: Relux.UI.Container {
         @EnvironmentObject private var state: GameBoardState
-        @EnvironmentObject private var orientationRelay: OrientationRelay
+        @EnvironmentObject private var orientationState: OrientationState
         @EnvironmentObject private var multiplayerState: MultiplayerState
+
+        private struct TurnStartSignature: Equatable {
+            let sessionID: UUID
+            let activePlayer: PlayerColor
+        }
+
+        @State private var lastSignaledTurnStart: TurnStartSignature?
 
         var body: some SwiftUI.View {
             let isInputEnabled = isGameInputEnabled
@@ -26,16 +34,18 @@ extension UI.GameBoard {
                     state: state,
                     isInputEnabled: isInputEnabled,
                     viewerPlayerColor: viewerPlayerColor,
+                    displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
                     onPlaceTile: placeTile,
                     onSetDraftRotation: setDraftRotation,
                     onPlaceMeeple: placeMeeple,
-                    onPlaceHut: placeHut
+                    onPlaceHut: placeHut,
+                    onReturnMeeple: returnMeeple
                 )
                     .ignoresSafeArea()
 
                 SheetPresenter(
                     state: state,
-                    orientation: orientationRelay.value.orientation,
+                    orientation: orientationState.current.orientation,
                     isInputEnabled: isInputEnabled,
                     shouldShowMeepleActions: shouldShowMeepleActions,
                     multiplayerHUD: multiplayerHUD,
@@ -43,7 +53,8 @@ extension UI.GameBoard {
                     onLeaveSession: leaveSession,
                     onForceResync: forceResync,
                     onPassMeepleAction: passMeepleAction,
-                    onReturnMeeple: returnMeeple
+                    onReturnMeeple: returnMeeple,
+                    onUndo: undo
                 )
             }
             .onChange(of: state.phase) { _, newPhase in
@@ -55,6 +66,75 @@ extension UI.GameBoard {
                         state.focusCoordinate = state.meepleHighlights.tileCoordinate
                     }
                 }
+            }
+            .onChange(of: multiplayerState.snapshot.manifest?.sessionID) { _, sessionID in
+                guard let sessionID else {
+                    lastSignaledTurnStart = nil
+                    return
+                }
+
+                // Reset on new session.
+                if lastSignaledTurnStart?.sessionID != sessionID {
+                    lastSignaledTurnStart = nil
+                }
+
+                Task { @MainActor in
+                    await TurnFeedbackService.requestNotificationPermissionIfNeeded(
+                        isEnabled: state.turnBackgroundNotificationsEnabled
+                    )
+                }
+            }
+            .onChange(of: state.turnBackgroundNotificationsEnabled) { _, enabled in
+                guard enabled else { return }
+                guard isMultiplayerMatchActive else { return }
+                Task { @MainActor in
+                    await TurnFeedbackService.requestNotificationPermissionIfNeeded(isEnabled: true)
+                }
+            }
+            .onChange(of: state.activePlayerIndex) { _, _ in
+                signalLocalTurnIfNeeded()
+            }
+            .onChange(of: multiplayerState.snapshot.matchState) { _, _ in
+                signalLocalTurnIfNeeded()
+            }
+        }
+
+        private func signalLocalTurnIfNeeded() {
+            guard let sessionID = multiplayerState.snapshot.manifest?.sessionID else {
+                lastSignaledTurnStart = nil
+                return
+            }
+
+            guard state.phase != .setup else { return }
+            guard state.players.indices.contains(state.activePlayerIndex) else {
+                lastSignaledTurnStart = nil
+                return
+            }
+
+            let activePlayer = state.players[state.activePlayerIndex].id
+
+            guard isGameInputEnabled else {
+                // Clear signature so the next local-active turn can signal again.
+                lastSignaledTurnStart = nil
+                return
+            }
+
+            let signature = TurnStartSignature(sessionID: sessionID, activePlayer: activePlayer)
+            guard signature != lastSignaledTurnStart else { return }
+            lastSignaledTurnStart = signature
+
+            let displayNames = multiplayerHUDInfo?.playerDisplayNames ?? [:]
+            let notificationBody = state.lastMoveDescription.map { description in
+                GameBoardLogic.moveSummary(description, displayNameOverrides: displayNames)
+            }
+
+            Task { @MainActor in
+                await TurnFeedbackService.signalLocalTurnStart(
+                    hapticsEnabled: state.turnHapticsEnabled,
+                    soundEnabled: state.turnSoundsEnabled,
+                    notificationsEnabled: state.turnBackgroundNotificationsEnabled,
+                    notificationBody: notificationBody
+                )
             }
         }
 
@@ -174,7 +254,23 @@ extension UI.GameBoard {
                         MultiplayerEffect.submit(commandID: commandID, command: .placeTile(coordinate: request.coordinate, rotation: request.rotation))
                     }
                 } else {
+                    let shouldRecordMove: Bool = {
+                        guard state.boardSnapshot.tile(at: request.coordinate) == nil else { return false }
+                        guard let tile = state.currentTile else { return false }
+                        if state.deckState.isBonusTurn, tile.deck != .menhir { return false }
+                        if !state.deckState.isBonusTurn, tile.deck == .menhir { return false }
+                        let validation = PlacementValidator().validate(
+                            definition: tile,
+                            at: request.coordinate,
+                            rotation: request.rotation,
+                            on: state.boardSnapshot
+                        )
+                        return validation.isValid
+                    }()
                     await actions { GameEffect.placeTile(request) }
+                    if shouldRecordMove {
+                        await EntryPoint.recordHotseatMove(.placeTile(coordinate: request.coordinate, rotation: request.rotation))
+                    }
                 }
             }
         }
@@ -183,6 +279,9 @@ extension UI.GameBoard {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
                 await actions { GameEffect.setDraftRotation(rotation) }
+                guard !isMultiplayerMatchActive else { return }
+                guard state.currentTile != nil else { return }
+                await EntryPoint.recordHotseatMove(.setDraftRotation(rotation))
             }
         }
 
@@ -201,6 +300,12 @@ extension UI.GameBoard {
                     }
                 } else {
                     await actions { GameEffect.placeMeeple(request) }
+                    await EntryPoint.recordHotseatMove(.placeMeeple(
+                        featureID: request.featureID,
+                        pose: request.pose,
+                        coordinate: request.coordinate,
+                        connectionID: request.connectionID
+                    ))
                 }
             }
         }
@@ -219,6 +324,11 @@ extension UI.GameBoard {
                     }
                 } else {
                     await actions { GameEffect.placeHut(request) }
+                    await EntryPoint.recordHotseatMove(.placeHut(
+                        featureID: request.featureID,
+                        coordinate: request.coordinate,
+                        connectionID: request.connectionID
+                    ))
                 }
             }
         }
@@ -231,6 +341,7 @@ extension UI.GameBoard {
                     await actions { MultiplayerEffect.submit(commandID: commandID, command: .passMeepleAction) }
                 } else {
                     await actions { GameEffect.passMeepleAction }
+                    await EntryPoint.recordHotseatMove(.passMeepleAction)
                 }
             }
         }
@@ -250,7 +361,21 @@ extension UI.GameBoard {
                     }
                 } else {
                     await actions { GameEffect.returnMeeple(target) }
+                    await EntryPoint.recordHotseatMove(.returnMeeple(
+                        featureID: target.featureID,
+                        occupantIndex: target.occupantIndex,
+                        player: target.player,
+                        piece: target.piece
+                    ))
                 }
+            }
+        }
+
+        private func undo() {
+            guard !isMultiplayerMatchActive else { return }
+            guard state.phase == .placement || state.phase == .meepleAction else { return }
+            Task { @MainActor in
+                await EntryPoint.undoLastHotseatMove()
             }
         }
 
@@ -290,6 +415,7 @@ extension UI.GameBoard.Container {
         let onForceResync: () -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
+        let onUndo: () -> Void
 
         @State private var isSheetPresented: Bool = true
         @State private var sheetDetent: PresentationDetent = .large
@@ -309,6 +435,7 @@ extension UI.GameBoard.Container {
                         onForceResync: onForceResync,
                         onPassMeepleAction: onPassMeepleAction,
                         onReturnMeeple: onReturnMeeple,
+                        onUndo: onUndo,
                         onFoldSheet: foldSheet,
                         onRequestSheetDetent: setSheetDetent
                     )

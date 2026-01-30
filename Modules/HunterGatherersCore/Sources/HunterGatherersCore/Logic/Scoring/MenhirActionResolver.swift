@@ -10,9 +10,15 @@ public struct MenhirActionResolver {
     public func resolveHuntingTrap(animals: [AnimalType]) -> HuntingTrapResult {
         var bucket: [AnimalType: Int] = [:]
         animals.forEach { bucket[$0, default: 0] += 1 }
-        let total = bucket.reduce(into: 0) { result, entry in
-            result += points(for: entry.key) * entry.value
-        }
+        let tigers = bucket[.tiger] ?? 0
+        let deer = bucket[.deer] ?? 0
+        let remainingDeer = max(0, deer - tigers)
+
+        let mammothPoints = (bucket[.mammoth] ?? 0) * points(for: .mammoth)
+        let aurochsPoints = (bucket[.aurochs] ?? 0) * points(for: .aurochs)
+        let deerPoints = remainingDeer * points(for: .deer)
+
+        let total = mammothPoints + aurochsPoints + deerPoints
         return HuntingTrapResult(points: max(0, total), scavengedAnimals: bucket)
     }
 

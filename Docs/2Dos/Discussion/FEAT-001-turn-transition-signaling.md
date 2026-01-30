@@ -5,7 +5,7 @@
 | **ID** | FEAT-001 |
 | **Type** | Feature |
 | **Priority** | Medium |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-turn-feedback` (`feat/turn-feedback`) |
 | **Created** | 2026-01-30 |
 

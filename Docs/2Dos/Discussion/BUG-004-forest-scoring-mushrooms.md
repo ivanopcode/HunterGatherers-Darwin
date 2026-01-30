@@ -5,7 +5,7 @@
 | **ID** | BUG-004 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-forest-scoring` (`fix/forest-scoring`) |
 | **Created** | 2026-01-30 |
 
@@ -13,7 +13,7 @@
 
 ## Summary
 
-Forest with mushroom bonus tiles awarded incorrect points (28 instead of expected 16).
+Forests that include mushroom bonus tiles can be over-scored when the tile DB encodes the *drawn mushroom count* instead of the *mushroom group count* used by scoring.
 
 ---
 
@@ -34,16 +34,16 @@ Forest scoring formula: `(tile_count x 2) + (mushroom_count x 3)`
 ## Technical Context
 
 - Forest scoring formula: `(memberTiles.count * 2) + (mushrooms * 3)` — `FeatureScorer.swift:28`
-- Need to verify: Is `mushrooms` count per-feature correct?
-- Could mushrooms be double-counted across tile connections?
-- Asset locality rule (see CLAUDE.md): mushrooms should be scoped to specific connections, not tile root
+- Root cause: `tile_db_new.json` mushroom tiles had `assets.mushrooms: 3` even though the tile art uses **three drawn mushrooms** to represent **one mushroom group** (3 points).
+- Fix: Treat these tiles as `mushrooms: 1` (group count) in YAML specs and regenerate `tile_db_new.json`.
 
 ---
 
 ## Files
 
 - `Modules/HunterGatherersCore/Sources/.../Logic/Scoring/FeatureScorer.swift`
-- `Specs/tile_db.json` (mushroom placement on tiles)
+- `Specs/Tiles/*.yaml` (tile source of truth for `tile_db_new.json`)
+- `Specs/tile_db_new.json`
 
 ---
 
@@ -51,7 +51,7 @@ Forest scoring formula: `(tile_count x 2) + (mushroom_count x 3)`
 
 1. Add logging to forest scoring
 2. Dump `memberTiles.count` and `mushrooms` values at score time
-3. Verify mushroom counts in tile_db.json for affected tiles
+3. Verify mushroom counts in `tile_db_new.json` for affected tiles
 
 ---
 
@@ -71,4 +71,4 @@ Forest scoring formula: `(tile_count x 2) + (mushroom_count x 3)`
 
 ## Notes
 
-May be related to asset locality — mushrooms might be counted per-tile-connection instead of per-tile.
+Not an engine/scoring bug: the scoring formula is correct; the tile DB values were wrong for the mushroom bonus tiles in the `db_new` set.

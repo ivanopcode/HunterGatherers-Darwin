@@ -5,7 +5,7 @@
 | **ID** | BUG-006 |
 | **Type** | Bug |
 | **Priority** | High |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-meeple-ux` (`fix/meeple-ux`) |
 | **Created** | 2026-01-30 |
 

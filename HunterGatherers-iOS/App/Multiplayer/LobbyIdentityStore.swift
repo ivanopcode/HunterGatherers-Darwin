@@ -17,6 +17,10 @@ actor LobbyIdentityStore {
         self.defaults = defaults
     }
 
+    init(suiteName: String) {
+        self.defaults = UserDefaults(suiteName: suiteName) ?? .standard
+    }
+
     func loadDisplayName() -> String? {
         defaults.string(forKey: Keys.displayName)
     }

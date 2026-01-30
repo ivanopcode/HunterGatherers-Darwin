@@ -5,7 +5,7 @@
 | **ID** | BUG-001 |
 | **Type** | Bug |
 | **Priority** | Critical |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-final-scoring` (`fix/final-scoring`) |
 | **Created** | 2026-01-30 |
 
@@ -68,3 +68,7 @@ Game transitions to `.finalScoring` phase but no points are awarded for incomple
 ## Notes
 
 This is the most critical bug — core gameplay scoring is broken at end of game.
+
+### Fix
+
+- Apply `FinalScorer` results to game state, clear scored occupants, return all pieces to inventories, and emit score events when entering final scoring.

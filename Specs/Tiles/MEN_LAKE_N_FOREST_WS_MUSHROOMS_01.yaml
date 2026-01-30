@@ -6,7 +6,7 @@ deck: MENHIR
 description: >
   A Lake tile with a river arm entering from North.
   A connected Forest occupies the entire West and South edges, containing
-  3 Mushrooms. The lake touches the forest, separating the terrain into
+  a Mushroom group. The lake touches the forest, separating the terrain into
   two distinct Grassland fields: a small Northwest corner and an East field.
   Contains two Fish in the lake.
 has_lake: true
@@ -40,7 +40,7 @@ features:
       - S_CENTER
       - S_RIGHT
     assets:
-      mushrooms: 3
+      mushrooms: 1
 
   - id: 2
     type: GRASSLAND

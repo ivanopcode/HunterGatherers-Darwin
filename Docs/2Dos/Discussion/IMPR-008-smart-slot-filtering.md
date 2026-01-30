@@ -5,7 +5,7 @@
 | **ID** | IMPR-008 |
 | **Type** | Improvement |
 | **Priority** | Medium |
-| **Status** | Open |
+| **Status** | Complete |
 | **Worktree** | `HG-meeple-ux` (`fix/meeple-ux`) |
 | **Created** | 2026-01-30 |
 

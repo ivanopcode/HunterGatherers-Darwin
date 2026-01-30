@@ -35,7 +35,7 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [BUG-001](BUG-001-final-scoring-not-working.md) | Final scoring not working |
+| 1 | [BUG-001](Done/BUG-001-final-scoring-not-working.md) | Final scoring not working |
 
 **Key Files:**
 - `GameLoopSaga.swift` — `startFinalScoring()`
@@ -48,9 +48,9 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [RESEARCH-001](RESEARCH-001-river-system-connectivity.md) | Investigate `systemID` unification |
-| 2 | [BUG-002](BUG-002-canoe-scoring-incorrect.md) | Fix canoe lake counting |
-| 3 | [BUG-008](BUG-008-hut-placement-indicators.md) | Fix hut indicator display |
+| 1 | [RESEARCH-001](Done/RESEARCH-001-river-system-connectivity.md) | Investigate `systemID` unification |
+| 2 | [BUG-002](Done/BUG-002-canoe-scoring-incorrect.md) | Fix canoe lake counting |
+| 3 | [BUG-008](Done/BUG-008-hut-placement-indicators.md) | Fix hut indicator display |
 
 **Key Files:**
 - `TopologyManager.swift` — `unifySystemIDs()`
@@ -64,8 +64,8 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [RESEARCH-002](RESEARCH-002-grassland-visual-sync.md) | Investigate UI refresh mechanism |
-| 2 | [BUG-003](BUG-003-meadow-ownership-visual-desync.md) | Fix visual desync |
+| 1 | [RESEARCH-002](Done/RESEARCH-002-grassland-visual-sync.md) | Investigate UI refresh mechanism |
+| 2 | [BUG-003](Done/BUG-003-meadow-ownership-visual-desync.md) | Fix visual desync |
 
 **Key Files:**
 - `TopologyManager.swift` — Union-Find
@@ -78,8 +78,8 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [BUG-009](BUG-009-multiplayer-reconnect.md) | Fix reconnect move delivery |
-| 2 | [BUG-007](BUG-007-force-resync-host.md) | Fix host resync |
+| 1 | [BUG-009](Done/BUG-009-multiplayer-reconnect.md) | Fix reconnect move delivery |
+| 2 | [BUG-007](Done/BUG-007-force-resync-host.md) | Fix host resync |
 
 **Key Files:**
 - `MultiplayerEngine.swift`
@@ -92,11 +92,11 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [IMPR-001](IMPR-001-auto-zoom-toggle.md) | Add auto-zoom toggle (foundation) |
-| 2+ | [IMPR-002](IMPR-002-camera-follow-opponent.md) | Camera follow opponent |
-| 2+ | [IMPR-006](IMPR-006-hide-in-hand-tile-zoom.md) | Hide in-hand at high zoom |
-| 2+ | [IMPR-007](IMPR-007-disable-meeple-menu-zoom.md) | Disable menu at low zoom |
-| 2+ | [IMPR-009](IMPR-009-skip-auto-zoom-no-moves.md) | Skip zoom when no moves |
+| 1 | [IMPR-001](Done/IMPR-001-auto-zoom-toggle.md) | Add auto-zoom toggle (foundation) |
+| 2+ | [IMPR-002](Done/IMPR-002-camera-follow-opponent.md) | Camera follow opponent |
+| 2+ | [IMPR-006](Done/IMPR-006-hide-in-hand-tile-zoom.md) | Hide in-hand at high zoom |
+| 2+ | [IMPR-007](Done/IMPR-007-disable-meeple-menu-zoom.md) | Disable menu at low zoom |
+| 2+ | [IMPR-009](Done/IMPR-009-skip-auto-zoom-no-moves.md) | Skip zoom when no moves |
 
 **Note:** Tasks 2+ can be done in parallel after IMPR-001 is complete.
 
@@ -112,8 +112,8 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [FEAT-001](FEAT-001-turn-transition-signaling.md) | Haptics, sounds, notifications |
-| 1 | [FEAT-002](FEAT-002-last-move-summary.md) | Natural language move summary |
+| 1 | [FEAT-001](Done/FEAT-001-turn-transition-signaling.md) | Haptics, sounds, notifications |
+| 1 | [FEAT-002](Done/FEAT-002-last-move-summary.md) | Natural language move summary |
 
 **Note:** Both tasks can be done in parallel — different subsystems.
 
@@ -128,8 +128,8 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [FEAT-003](FEAT-003-game-state-persistence.md) | Save/restore game state |
-| 2 | [FEAT-004](FEAT-004-undo-functionality.md) | Undo within turn |
+| 1 | [FEAT-003](Done/FEAT-003-game-state-persistence.md) | Save/restore game state |
+| 2 | [FEAT-004](Done/FEAT-004-undo-functionality.md) | Undo within turn |
 
 **Note:** FEAT-003 multiplayer portion should wait for `fix/multiplayer-sync` to merge.
 
@@ -145,10 +145,10 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| any | [FEAT-005](FEAT-005-light-dark-theme.md) | Light/dark theme |
-| any | [IMPR-004](IMPR-004-meeple-count-display.md) | Always show meeple count |
-| any | [IMPR-005](IMPR-005-feature-indicators-overlap.md) | Fix indicator positioning |
-| any | [BUG-005](BUG-005-eaten-animals-not-marked.md) | Visual marking for eaten animals |
+| any | [FEAT-005](Done/FEAT-005-light-dark-theme.md) | Light/dark theme |
+| any | [IMPR-004](Done/IMPR-004-meeple-count-display.md) | Always show meeple count |
+| any | [IMPR-005](Done/IMPR-005-feature-indicators-overlap.md) | Fix indicator positioning |
+| any | [BUG-005](Done/BUG-005-eaten-animals-not-marked.md) | Visual marking for eaten animals |
 
 **Note:** All tasks are independent, can be done in any order.
 
@@ -164,9 +164,9 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| any | [BUG-006](BUG-006-shaman-meeple-return-ux.md) | Shaman selection UX |
-| any | [IMPR-008](IMPR-008-smart-slot-filtering.md) | Filter slots by inventory |
-| any | [IMPR-003](IMPR-003-in-hand-tile-grid-alignment.md) | In-hand tile positioning |
+| any | [BUG-006](Done/BUG-006-shaman-meeple-return-ux.md) | Shaman selection UX |
+| any | [IMPR-008](Done/IMPR-008-smart-slot-filtering.md) | Filter slots by inventory |
+| any | [IMPR-003](Done/IMPR-003-in-hand-tile-grid-alignment.md) | In-hand tile positioning |
 
 **Note:** Minimal overlap between tasks.
 
@@ -182,7 +182,7 @@ xcgen TundraClans.xcodeprojless
 
 | Order | Task | Description |
 |-------|------|-------------|
-| 1 | [BUG-004](BUG-004-forest-scoring-mushrooms.md) | Fix mushroom scoring |
+| 1 | [BUG-004](Done/BUG-004-forest-scoring-mushrooms.md) | Fix mushroom scoring |
 
 **Key Files:**
 - `FeatureScorer.swift`

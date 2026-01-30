@@ -10,92 +10,95 @@ import HunterGatherersCore
 struct MultiplayerNetworkStabilityDebounceTests {
     @Test
     func emitsStableOnlyAfterDebounceWindow() async throws {
-        let relux = await Relux(
-            logger: Relux.Testing.Logger(),
-            appStore: Relux.Store(),
-            rootSaga: Relux.RootSaga(),
-            bindToShared: false
-        )
+        try await ReluxTestIsolation.shared.withExclusiveRelux {
+            let relux = await Relux(
+                logger: Relux.Testing.Logger(),
+                appStore: Relux.Store(),
+                rootSaga: Relux.RootSaga()
+            )
 
-        let gameBoardState = await MainActor.run { UI.GameBoard.GameBoardState() }
-        let multiplayerState = await MainActor.run { MultiplayerState(localClientID: "localClient") }
+            let gameBoardState = await MainActor.run { UI.GameBoard.GameBoardState() }
+            let multiplayerState = await MainActor.run { MultiplayerState(localClientID: "localClient") }
 
-        let defaults = UserDefaults(suiteName: "MultiplayerNetworkStabilityDebounceTests.\(UUID().uuidString)")!
-        let lobbyStore = LobbyIdentityStore(defaults: defaults)
+            let suiteName = "MultiplayerNetworkStabilityDebounceTests.\(UUID().uuidString)"
+            let lobbyStore = LobbyIdentityStore(suiteName: suiteName)
+            let matchStore = MultiplayerMatchStore(suiteName: suiteName)
 
-        let transport = CapturingTransport(peerID: "localPeer")
-        let engine = MultiplayerEngine(transport: transport, localClientID: "localClient")
-        let monitor = TestNetworkMonitor()
-        let saga = MultiplayerSaga(
-            engine: engine,
-            lobbyIdentityStore: lobbyStore,
-            networkMonitor: monitor,
-            stabilizationDebounceSeconds: 0.2
-        )
+            let transport = CapturingTransport(peerID: "localPeer")
+            let engine = MultiplayerEngine(transport: transport, localClientID: "localClient")
+            let monitor = TestNetworkMonitor()
+            let saga = MultiplayerSaga(
+                engine: engine,
+                lobbyIdentityStore: lobbyStore,
+                matchStore: matchStore,
+                networkMonitor: monitor,
+                stabilizationDebounceSeconds: 0.2
+            )
 
-        let gameBoardModule = await MainActor.run { TestGameBoardModule(state: gameBoardState) }
-        let multiplayerModule = await MainActor.run { MultiplayerModule(state: multiplayerState, saga: saga) }
+            let gameBoardModule = await MainActor.run { TestGameBoardModule(state: gameBoardState) }
+            let multiplayerModule = await MainActor.run { MultiplayerModule(state: multiplayerState, saga: saga) }
 
-        _ = await relux.register { gameBoardModule }
-        _ = await relux.register { multiplayerModule }
-        await saga.injectDispatcher(relux.dispatcher)
+            _ = await relux.register { gameBoardModule }
+            _ = await relux.register { multiplayerModule }
+            await saga.injectDispatcher(relux.dispatcher)
 
-        await relux.dispatcher.actions { MultiplayerEffect.startSharePlayListening }
+            await relux.dispatcher.actions { MultiplayerEffect.startSharePlayListening }
 
-        try await waitUntil(timeout: 1.0) {
-            let snapshot = await engine.currentSnapshot()
-            return snapshot.connection.isConnected
-        }
+            try await waitUntil(timeout: 1.0) {
+                let snapshot = await engine.currentSnapshot()
+                return snapshot.connection.isConnected
+            }
 
-        let sessionID = UUID()
-        let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
-        let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])
-        let manifest = SessionManifest(
-            sessionID: sessionID,
-            hostClientID: "localClient",
-            rulesVersion: "TEST_RULES",
-            tileDatabase: tileDB,
-            startCoordinate: .init(x: 0, y: 0),
-            decks: decks,
-            players: [
-                PlayerAssignment(clientID: "localClient", playerColor: .yellow, displayName: "Host")
-            ]
-        )
+            let sessionID = UUID()
+            let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
+            let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])
+            let manifest = SessionManifest(
+                sessionID: sessionID,
+                hostClientID: "localClient",
+                rulesVersion: "TEST_RULES",
+                tileDatabase: tileDB,
+                startCoordinate: .init(x: 0, y: 0),
+                decks: decks,
+                players: [
+                    PlayerAssignment(clientID: "localClient", playerColor: .yellow, displayName: "Host")
+                ]
+            )
 
-        try await engine.becomeHost(manifest: manifest)
+            try await engine.becomeHost(manifest: manifest)
 
-        try await waitUntil(timeout: 1.0) {
-            await MainActor.run { multiplayerState.snapshot.manifest?.sessionID == sessionID }
-        }
+            try await waitUntil(timeout: 1.0) {
+                await MainActor.run { multiplayerState.snapshot.manifest?.sessionID == sessionID }
+            }
 
-        // Match-start sync may emit an initial stable status. Ignore it for this test.
-        try await waitUntil(timeout: 1.0) {
-            let statuses = await transport.sentClientStatusPayloads()
-            return statuses.contains(where: { $0.isStable })
-        }
+            // Match-start sync may emit an initial stable status. Ignore it for this test.
+            try await waitUntil(timeout: 1.0) {
+                let statuses = await transport.sentClientStatusPayloads()
+                return statuses.contains(where: { $0.isStable })
+            }
 
-        await transport.clearSentEnvelopes()
+            await transport.clearSentEnvelopes()
 
-        // Baseline: stable connection.
-        await monitor.yield(.init(isConnected: true, isExpensive: false))
+            // Baseline: stable connection.
+            await monitor.yield(.init(isConnected: true, isExpensive: false))
 
-        // Simulate a network change (e.g. Wi‑Fi ↔ cellular) while still connected.
-        await monitor.yield(.init(isConnected: true, isExpensive: true))
+            // Simulate a network change (e.g. Wi‑Fi ↔ cellular) while still connected.
+            await monitor.yield(.init(isConnected: true, isExpensive: true))
 
-        try await waitUntil(timeout: 1.0) {
-            let statuses = await transport.sentClientStatusPayloads()
-            return statuses.contains(where: { !$0.isStable })
-        }
+            try await waitUntil(timeout: 1.0) {
+                let statuses = await transport.sentClientStatusPayloads()
+                return statuses.contains(where: { !$0.isStable })
+            }
 
-        // Must not emit a stable status immediately.
-        try await Task.sleep(nanoseconds: 50_000_000)
-        let earlyStatuses = await transport.sentClientStatusPayloads()
-        #expect(!earlyStatuses.contains(where: { $0.isStable }))
+            // Must not emit a stable status immediately.
+            try await Task.sleep(nanoseconds: 50_000_000)
+            let earlyStatuses = await transport.sentClientStatusPayloads()
+            #expect(!earlyStatuses.contains(where: { $0.isStable }))
 
-        // Stable status should be emitted once the debounce window elapses.
-        try await waitUntil(timeout: 1.0) {
-            let statuses = await transport.sentClientStatusPayloads()
-            return statuses.contains(where: { $0.isStable })
+            // Stable status should be emitted once the debounce window elapses.
+            try await waitUntil(timeout: 1.0) {
+                let statuses = await transport.sentClientStatusPayloads()
+                return statuses.contains(where: { $0.isStable })
+            }
         }
     }
 }
