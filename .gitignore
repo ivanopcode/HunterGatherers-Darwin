@@ -35,6 +35,9 @@ gitrelease
 
 DerivedData/
 
+# task-board renders
+.task-board/**/.temp/
+
 
 # xcgen package management
 .packages
