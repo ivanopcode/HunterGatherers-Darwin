@@ -202,6 +202,67 @@ struct MultiplayerEngineTests {
     }
 
     @Test
+    func lobbyColorConflictClearsOnClientAndDoesNotReintroduceDuplicates() async throws {
+        let hub = InMemoryTransportHub()
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let firstTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let secondTransport = InMemoryTransport(peerID: "cPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let first = MultiplayerEngine(transport: firstTransport, localClientID: "bClient")
+        let second = MultiplayerEngine(transport: secondTransport, localClientID: "cClient")
+        defer {
+            Task { await host.stop() }
+            Task { await first.stop() }
+            Task { await second.stop() }
+        }
+
+        try await host.startClient()
+        try await first.startClient()
+        try await second.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let firstSnapshot = await first.currentSnapshot()
+            let secondSnapshot = await second.currentSnapshot()
+            return hostSnapshot.connection.isConnected
+                && firstSnapshot.connection.isConnected
+                && secondSnapshot.connection.isConnected
+        }
+
+        try await first.updateLobby(displayName: "Bee", preferredColor: .red, isReady: false)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await host.currentSnapshot()
+            guard let lobby = snapshot.lobby else { return false }
+            let b = lobby.players.first(where: { $0.clientID == "bClient" })
+            return lobby.hostClientID == "aClient" && b?.preferredColor == .red
+        }
+
+        try await second.updateLobby(displayName: "See", preferredColor: .red, isReady: false)
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await host.currentSnapshot()
+            guard let lobby = snapshot.lobby else { return false }
+            let b = lobby.players.first(where: { $0.clientID == "bClient" })
+            let c = lobby.players.first(where: { $0.clientID == "cClient" })
+            return b?.preferredColor == .red && c?.preferredColor == nil
+        }
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await second.currentSnapshot()
+            guard let lobby = snapshot.lobby else { return false }
+
+            let connected = lobby.players.filter(\.isConnected)
+            let colors = connected.compactMap(\.preferredColor)
+
+            let c = lobby.players.first(where: { $0.clientID == "cClient" })
+            return c?.preferredColor == nil && Set(colors).count == colors.count
+        }
+    }
+
+    @Test
     func matchPausesOnDisconnectAndResumesOnReconnect() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()
@@ -671,25 +732,25 @@ struct MultiplayerEngineTests {
     }
 
     private actor EventProbe {
-        private var readyToApplyCount: Int = 0
-        private var didObserveResyncPause: Bool = false
+        private var readyToApplyEvents: Int = 0
+        private var didObserveResyncPauseFlag: Bool = false
 
         func record(_ event: MultiplayerEngineEvent) {
             switch event {
             case let .snapshot(snapshot):
                 if snapshot.matchState == .paused(reason: .resyncing) {
-                    didObserveResyncPause = true
+                    didObserveResyncPauseFlag = true
                 }
             case .readyToApply:
-                readyToApplyCount += 1
+                readyToApplyEvents += 1
             case .rejected, .needsFullResync, .matchEnded:
                 break
             }
         }
 
-        func readyToApplyCount() -> Int { readyToApplyCount }
+        func readyToApplyCount() -> Int { readyToApplyEvents }
 
-        func didObserveResyncPause() -> Bool { didObserveResyncPause }
+        func didObserveResyncPause() -> Bool { didObserveResyncPauseFlag }
     }
 
     private func makeManifest(sessionID: UUID, hostClient: ClientID, clientClient: ClientID) -> SessionManifest {

@@ -887,14 +887,28 @@ public actor MultiplayerEngine {
                     localEntry.displayName = previousLocal.displayName
                 }
                 if localEntry.preferredColor == nil, let preferred = previousLocal.preferredColor {
-                    localEntry.preferredColor = preferred
+                    let isTakenByOther = lobby.values.contains(where: {
+                        $0.clientID != localClientID && $0.isConnected && $0.preferredColor == preferred
+                    })
+                    if !isTakenByOther {
+                        localEntry.preferredColor = preferred
+                    }
                 }
                 if !localEntry.isReady, previousLocal.isReady {
                     localEntry.isReady = true
                 }
                 lobby[localClientID] = localEntry
             } else {
-                lobby[localClientID] = previousLocal
+                var entry = previousLocal
+                if let preferred = entry.preferredColor {
+                    let isTakenByOther = lobby.values.contains(where: {
+                        $0.clientID != localClientID && $0.isConnected && $0.preferredColor == preferred
+                    })
+                    if isTakenByOther {
+                        entry.preferredColor = nil
+                    }
+                }
+                lobby[localClientID] = entry
             }
         }
         emitSnapshot()
