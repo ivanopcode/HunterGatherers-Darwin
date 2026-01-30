@@ -214,6 +214,7 @@ extension UI.GameBoard {
                         clearPlacementOverlayAfterPlacementMessageIfNeeded()
                     }
                     .onChange(of: state.lastMoveDescription?.id) { _, _ in
+                        guard !state.isHotseatRestoreInProgress else { return }
                         guard state.phase != .setup else { return }
                         guard let description = state.lastMoveDescription else { return }
 
@@ -237,6 +238,7 @@ extension UI.GameBoard {
                         }
                     }
                     .onChange(of: state.lastHuntingTrapSummary?.id) { _, _ in
+                        guard !state.isHotseatRestoreInProgress else { return }
                         guard state.phase != .setup else { return }
                         guard let summary = state.lastHuntingTrapSummary else { return }
 
@@ -256,6 +258,18 @@ extension UI.GameBoard {
                                     huntingTrapSummary = nil
                                 }
                             }
+                        }
+                    }
+                    .onChange(of: state.isHotseatRestoreInProgress) { _, inProgress in
+                        guard inProgress else { return }
+                        moveSummaryDismissTask?.cancel()
+                        moveSummaryDismissTask = nil
+                        huntingTrapDismissTask?.cancel()
+                        huntingTrapDismissTask = nil
+                        cancelOpponentFollow()
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            moveSummaryText = nil
+                            huntingTrapSummary = nil
                         }
                     }
                     .onChange(of: state.tiles.count) { _, _ in

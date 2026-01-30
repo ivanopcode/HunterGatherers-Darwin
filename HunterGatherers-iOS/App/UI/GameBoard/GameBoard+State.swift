@@ -18,6 +18,7 @@ extension UI.GameBoard {
         case setOptimisticPlacement(OptimisticPlacement)
         case clearOptimisticPlacement(commandID: UUID)
         case clearOptimisticPlacementAll
+        case setHotseatRestoreInProgress(Bool)
         case resetToSetup
     }
 }
@@ -205,6 +206,13 @@ extension UI.GameBoard {
         // MARK: - Board Focus
         /// When set, the board should animate to center on this coordinate
         @Published var focusCoordinate: Coordinate?
+
+        // MARK: - Hot-seat Restore
+        /// Set to `true` while replaying hot-seat moves to restore game state (load/undo).
+        ///
+        /// This is used to suppress user-facing toasts and camera auto-focus that are appropriate for live play,
+        /// but confusing during deterministic replays.
+        @Published var isHotseatRestoreInProgress: Bool = false
 
         // MARK: - UI Preferences
         @Published var isHUDVisible: Bool = false
@@ -453,6 +461,9 @@ extension UI.GameBoard {
             case .clearOptimisticPlacementAll:
                 optimisticPlacement = nil
 
+            case let .setHotseatRestoreInProgress(inProgress):
+                isHotseatRestoreInProgress = inProgress
+
             case .resetToSetup:
                 tiles = []
                 boardSnapshot = .init()
@@ -481,6 +492,7 @@ extension UI.GameBoard {
                 acknowledgedMoveGroupIDByViewer = [:]
                 setupPlayers = PlayerConfig.defaultSetup
                 focusCoordinate = nil
+                isHotseatRestoreInProgress = false
                 isHUDVisible = false
             }
         }
@@ -512,6 +524,7 @@ extension UI.GameBoard {
             lastMovesHighlights = .empty
             acknowledgedMoveGroupIDByViewer = [:]
             setupPlayers = PlayerConfig.defaultSetup
+            isHotseatRestoreInProgress = false
         }
 
         private func rebuildTiles(from map: [Coordinate: BoardTile]) async {

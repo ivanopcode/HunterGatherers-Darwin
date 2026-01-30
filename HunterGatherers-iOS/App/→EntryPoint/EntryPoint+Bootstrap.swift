@@ -79,6 +79,9 @@ extension EntryPoint {
 
     @MainActor
     private static func restoreHotseatGame(_ save: HotseatSave) async {
+        await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(true) }
+        defer { Task { @MainActor in await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(false) } } }
+
         await actions { GameEffect.startGame(save.setup) }
 
         for move in save.moves {

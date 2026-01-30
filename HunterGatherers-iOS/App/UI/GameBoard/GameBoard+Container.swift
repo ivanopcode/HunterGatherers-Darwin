@@ -61,6 +61,7 @@ extension UI.GameBoard {
                 if newPhase == .meepleAction {
                     // Active local turn only:
                     // - Request the board camera to focus the active tile (handled by `BoardView`).
+                    guard !state.isHotseatRestoreInProgress else { return }
                     guard isGameInputEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.3)) {
                         state.focusCoordinate = state.meepleHighlights.tileCoordinate
