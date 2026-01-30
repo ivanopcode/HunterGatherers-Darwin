@@ -29,9 +29,55 @@ struct LayoutHarness {
 /// Loads the real tile database from `Specs/tile_db.json`.
 enum TileDatabaseLoader {
     static func load() throws -> [TileDefinition] {
-        let data = Data(tileDBUTF8.utf8)
+        let data = (try? Data(contentsOf: specsTileDBURL())) ?? Data(tileDBUTF8.utf8)
         let decoded = try JSONDecoder().decode(TileDatabase.self, from: data)
-        return decoded.tiles
+        return decoded.tiles.map(Self.normalize)
+    }
+
+    private static func specsTileDBURL() -> URL {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // CoreTests
+            .deletingLastPathComponent() // Tests
+            .deletingLastPathComponent() // HunterGatherersCore
+            .deletingLastPathComponent() // Modules
+            .deletingLastPathComponent() // HunterGatherers-Darwin
+        return root.appendingPathComponent("Specs/tile_db.json")
+    }
+
+    private static func normalize(_ definition: TileDefinition) -> TileDefinition {
+        guard definition.id == "MEN_FOREST_CATHEDRAL" else { return definition }
+        // Defensive normalization: ensure the lone forest connection covers all forest edges.
+        // (Historical data issue: connects listed only N+E while edges were all-forest.)
+        guard definition.connections.filter({ $0.featureType == .forest }).count == 1 else { return definition }
+        let forestEdges = Direction.cardinals.filter { definition.edges[$0] == .forest }
+        let expectedSlots = forestEdges.flatMap { $0.fullSlots }.sorted { $0.rawValue < $1.rawValue }
+
+        guard let forestConnection = definition.connections.first(where: { $0.featureType == .forest }) else { return definition }
+        let mergedSlots = Set(forestConnection.slots).union(expectedSlots)
+        guard mergedSlots.count != forestConnection.slots.count else { return definition }
+
+        let updatedForestConnection = TileConnection(
+            id: forestConnection.id,
+            from: forestConnection.from,
+            to: forestConnection.to,
+            featureType: forestConnection.featureType,
+            slots: mergedSlots.sorted { $0.rawValue < $1.rawValue },
+            assets: forestConnection.assets
+        )
+
+        let updatedConnections = definition.connections.map { connection in
+            connection.id == forestConnection.id ? updatedForestConnection : connection
+        }
+
+        return TileDefinition(
+            id: definition.id,
+            deck: definition.deck,
+            edges: definition.edges,
+            connections: updatedConnections,
+            hasLake: definition.hasLake,
+            special: definition.special,
+            visualAnchors: definition.visualAnchors
+        )
     }
 }
 

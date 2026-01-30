@@ -601,6 +601,7 @@ public actor GameLoopSaga: Relux.Saga {
         guard !pendingClosedFeatures.isEmpty else { return }
         let topologySnapshot = await topologyManager.snapshot()
         var scoredNow: Set<FeatureID> = []
+        var menhirClosedNow: Set<FeatureID> = []
         var inventoryChanged = false
         var latestTopologySnapshot: TopologySnapshot?
         var menhirTriggered = false
@@ -611,6 +612,9 @@ public actor GameLoopSaga: Relux.Saga {
             // Menhir Bonus Check: Triggers on completion, regardless of occupancy
             if feature.type == .forest && feature.hasMenhir {
                 menhirTriggered = true
+                // Forests can close with no scoring outcome (e.g. no meeple). Mark as handled
+                // so it never re-triggers bonus on subsequent turns.
+                menhirClosedNow.insert(feature.id)
             }
 
             // Scoring Check: Requires occupancy (majority)
@@ -684,9 +688,10 @@ public actor GameLoopSaga: Relux.Saga {
             }
         }
 
-        if !scoredNow.isEmpty {
-            scoredFeatures.formUnion(scoredNow)
-            let scoredBatch = scoredNow
+        let handledNow = scoredNow.union(menhirClosedNow)
+        if !handledNow.isEmpty {
+            scoredFeatures.formUnion(handledNow)
+            let scoredBatch = handledNow
             await actions {
                 GameAction.markFeaturesScored(scoredBatch)
             }
