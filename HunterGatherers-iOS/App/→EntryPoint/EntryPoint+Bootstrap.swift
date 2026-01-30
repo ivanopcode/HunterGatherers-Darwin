@@ -73,7 +73,7 @@ extension EntryPoint {
 
     @MainActor
     static func undoLastHotseatMove() async {
-        guard let save = await HotseatGameStore.shared.popLastMove() else { return }
+        guard let save = await HotseatGameStore.shared.undoTurnToStart() else { return }
         await restoreHotseatGame(save)
     }
 

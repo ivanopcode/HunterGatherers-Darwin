@@ -48,6 +48,24 @@ public struct TileDefinition: Identifiable, Codable, Sendable {
         self.special = try container.decodeIfPresent(SpecialLogic.self, forKey: .special) ?? .none
         self.visualAnchors = try container.decodeIfPresent(VisualAnchors.self, forKey: .visualAnchors)
     }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(deck, forKey: .deck)
+
+        let encodedEdges = Dictionary(uniqueKeysWithValues: edges.map { ($0.key.rawValue, $0.value) })
+        try container.encode(encodedEdges, forKey: .edges)
+
+        try container.encode(connections, forKey: .connections)
+        if hasLake {
+            try container.encode(true, forKey: .hasLake)
+        }
+        if special != .none {
+            try container.encode(special, forKey: .special)
+        }
+        try container.encodeIfPresent(visualAnchors, forKey: .visualAnchors)
+    }
 }
 
 extension TileDefinition: CustomDebugStringConvertible {

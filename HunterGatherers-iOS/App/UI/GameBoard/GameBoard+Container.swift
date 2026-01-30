@@ -254,23 +254,12 @@ extension UI.GameBoard {
                         MultiplayerEffect.submit(commandID: commandID, command: .placeTile(coordinate: request.coordinate, rotation: request.rotation))
                     }
                 } else {
-                    let shouldRecordMove: Bool = {
-                        guard state.boardSnapshot.tile(at: request.coordinate) == nil else { return false }
-                        guard let tile = state.currentTile else { return false }
-                        if state.deckState.isBonusTurn, tile.deck != .menhir { return false }
-                        if !state.deckState.isBonusTurn, tile.deck == .menhir { return false }
-                        let validation = PlacementValidator().validate(
-                            definition: tile,
-                            at: request.coordinate,
-                            rotation: request.rotation,
-                            on: state.boardSnapshot
-                        )
-                        return validation.isValid
-                    }()
+                    let tileID = state.currentTile?.id
+                    let wasEmpty = state.boardSnapshot.tile(at: request.coordinate) == nil
                     await actions { GameEffect.placeTile(request) }
-                    if shouldRecordMove {
-                        await EntryPoint.recordHotseatMove(.placeTile(coordinate: request.coordinate, rotation: request.rotation))
-                    }
+                    guard wasEmpty, let tileID else { return }
+                    guard state.boardSnapshot.tile(at: request.coordinate)?.definition.id == tileID else { return }
+                    await EntryPoint.recordHotseatMove(.placeTile(coordinate: request.coordinate, rotation: request.rotation))
                 }
             }
         }

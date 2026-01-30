@@ -12,8 +12,8 @@ actor HotseatGameStore {
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init(defaults: @Sendable () -> UserDefaults = { .standard }) {
+        self.defaults = defaults()
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -62,5 +62,49 @@ actor HotseatGameStore {
         current.moves.removeLast()
         save(current)
         return current
+    }
+
+    @discardableResult
+    func undoTurnToStart() -> HotseatSave? {
+        guard var current = load() else { return nil }
+
+        // If we have any uncommitted actions in the current turn, drop them to return to the
+        // start of the turn (tile-in-hand).
+        if current.moves.count > current.undoLowerBound {
+            current.moves = Array(current.moves.prefix(current.undoLowerBound))
+            save(current)
+            return current
+        }
+
+        // If we're already at a commit boundary (start of the next turn), allow undoing the most
+        // recently committed turn by rewinding to the previous boundary.
+        guard current.undoLowerBound > 0 else { return nil }
+
+        let lastCommittedIndex = current.undoLowerBound - 1
+        var previousBoundary = 0
+        if lastCommittedIndex > 0 {
+            for index in stride(from: lastCommittedIndex - 1, through: 0, by: -1) {
+                if current.moves[index].isTurnCommitMarker {
+                    previousBoundary = index + 1
+                    break
+                }
+            }
+        }
+
+        current.moves = Array(current.moves.prefix(previousBoundary))
+        current.undoLowerBound = previousBoundary
+        save(current)
+        return current
+    }
+}
+
+private extension HotseatMove {
+    var isTurnCommitMarker: Bool {
+        switch self {
+        case .placeMeeple, .placeHut, .passMeepleAction:
+            return true
+        case .setDraftRotation, .placeTile, .returnMeeple:
+            return false
+        }
     }
 }

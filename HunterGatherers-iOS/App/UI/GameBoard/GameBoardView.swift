@@ -185,6 +185,10 @@ extension UI.GameBoard {
                     .onChange(of: state.currentTile?.id) { _, _ in
                         resetDrag()
                         updateSuppressedPreviewState()
+                        if state.phase == .placement, state.currentTile != nil {
+                            placementOverlay = nil
+                            suppressedPreviewTileID = nil
+                        }
                     }
                     .onChange(of: highlightCycleSignature) { oldValue, newValue in
                         singleModeCycleStart = .now
