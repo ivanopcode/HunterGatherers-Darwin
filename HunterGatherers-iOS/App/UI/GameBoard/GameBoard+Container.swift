@@ -37,6 +37,7 @@ extension UI.GameBoard {
             ZStack {
                 BoardView(
                     state: state,
+                    isMultiplayerMatchActive: isMultiplayerMatchActive,
                     isInputEnabled: isInputEnabled,
                     viewerPlayerColor: viewerPlayerColor,
                     displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
@@ -44,7 +45,8 @@ extension UI.GameBoard {
                     onSetDraftRotation: setDraftRotation,
                     onPlaceMeeple: placeMeeple,
                     onPlaceHut: placeHut,
-                    onReturnMeeple: returnMeeple
+                    onReturnMeeple: returnMeeple,
+                    onUndo: undo
                 )
                     .ignoresSafeArea()
 
@@ -58,8 +60,7 @@ extension UI.GameBoard {
                     onLeaveSession: leaveSession,
                     onForceResync: forceResync,
                     onPassMeepleAction: passMeepleAction,
-                    onReturnMeeple: returnMeeple,
-                    onUndo: undo
+                    onReturnMeeple: returnMeeple
                 )
             }
             .onAppear {
@@ -432,7 +433,6 @@ extension UI.GameBoard.Container {
         let onForceResync: () -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
-        let onUndo: () -> Void
 
         @State private var isSheetPresented: Bool = true
         @State private var sheetDetent: PresentationDetent = .large
@@ -452,7 +452,6 @@ extension UI.GameBoard.Container {
                         onForceResync: onForceResync,
                         onPassMeepleAction: onPassMeepleAction,
                         onReturnMeeple: onReturnMeeple,
-                        onUndo: onUndo,
                         onFoldSheet: foldSheet,
                         onRequestSheetDetent: setSheetDetent
                     )
@@ -477,27 +476,12 @@ extension UI.GameBoard.Container {
                     if oldPhase == .setup && newPhase != .setup {
                         setSheetDetent(.fraction(UI.GameBoard.SheetDetent.peekFraction))
                     }
-
-                    if newPhase == .meepleAction {
-                        guard isInputEnabled else { return }
-                        setSheetDetent(.fraction(UI.GameBoard.SheetDetent.meepleActionFraction))
-                        return
-                    }
-
-                    if oldPhase == .meepleAction && newPhase != .meepleAction {
-                        setSheetDetent(.fraction(UI.GameBoard.SheetDetent.peekFraction))
-                    }
                 }
         }
 
         private func initializeDetentIfNeeded() {
             if state.phase == .setup {
                 sheetDetent = .large
-                return
-            }
-
-            if state.phase == .meepleAction, isInputEnabled {
-                sheetDetent = PresentationDetent.fraction(UI.GameBoard.SheetDetent.meepleActionFraction)
                 return
             }
 

@@ -27,8 +27,6 @@ extension UI.GameBoard {
         @StateObject private var groupStateObserver = GroupStateObserver()
         @State private var sharePlaySessionID: UUID = UUID()
         @State private var hasSavedHotseatGame: Bool = false
-        @State private var didPresentHotseatRestorePrompt: Bool = false
-        @State private var isHotseatRestorePromptPresented: Bool = false
 
         var body: some View {
             let mpSnapshot = multiplayerState.snapshot
@@ -93,6 +91,7 @@ extension UI.GameBoard {
                 canAddPlayer: state.canAddPlayer,
                 canStartGame: state.canStartGame && !isSharePlayConnected,
                 orientation: orientation,
+                hasSavedHotseatGame: hasSavedHotseatGame,
                 sharePlayStatusText: sharePlayStatusText(from: mpSnapshot),
                 sharePlayParticipantCount: participantCount,
                 isSharePlayEligible: groupStateObserver.isEligibleForGroupSession,
@@ -117,6 +116,8 @@ extension UI.GameBoard {
                 onUpdateColor: updateColor,
                 onUpdateSymbol: updateSymbol,
                 onStartGame: startGame,
+                onContinueSavedHotseatGame: continueSavedHotseatGame,
+                onDiscardSavedHotseatGame: discardSavedHotseatGame,
                 onStartSharePlay: startSharePlay,
                 onStartSharePlayMatch: startSharePlayMatch,
                 onLeaveSharePlay: leaveSharePlay,
@@ -125,30 +126,7 @@ extension UI.GameBoard {
                 onUpdateLobbyReady: { submitLobbyUpdate(isReady: $0) }
             )
             .task(id: isSharePlayConnected) {
-                guard !isSharePlayConnected else { return }
-                let hasSave = await EntryPoint.hasSavedHotseatGame()
-                if hasSave && !didPresentHotseatRestorePrompt {
-                    didPresentHotseatRestorePrompt = true
-                    hasSavedHotseatGame = true
-                    isHotseatRestorePromptPresented = true
-                } else {
-                    hasSavedHotseatGame = hasSave
-                }
-            }
-            .confirmationDialog(
-                "Saved game found",
-                isPresented: $isHotseatRestorePromptPresented,
-                titleVisibility: .visible
-            ) {
-                Button("Continue Saved Game") {
-                    continueSavedHotseatGame()
-                }
-                Button("Discard Saved Game", role: .destructive) {
-                    discardSavedHotseatGame()
-                }
-                Button("Not Now", role: .cancel) {}
-            } message: {
-                Text("Continue your saved local game, or discard it and start a new one?")
+                hasSavedHotseatGame = await EntryPoint.hasSavedHotseatGame()
             }
         }
 
@@ -181,25 +159,22 @@ extension UI.GameBoard {
         private func startGame() {
             guard state.canStartGame else { return }
             let configs = state.setupPlayers
-            onRequestSheetDetent(.medium)
             Task {
                 await EntryPoint.startGame(with: configs)
             }
         }
 
         private func continueSavedHotseatGame() {
-            onRequestSheetDetent(.medium)
-            Task {
+            Task { @MainActor in
                 await EntryPoint.continueSavedHotseatGame()
+                hasSavedHotseatGame = await EntryPoint.hasSavedHotseatGame()
             }
         }
 
         private func discardSavedHotseatGame() {
-            Task {
+            Task { @MainActor in
                 await EntryPoint.discardSavedHotseatGame()
-                await MainActor.run {
-                    hasSavedHotseatGame = false
-                }
+                hasSavedHotseatGame = await EntryPoint.hasSavedHotseatGame()
             }
         }
 
@@ -227,7 +202,6 @@ extension UI.GameBoard {
         private func startSharePlayMatch() {
             guard multiplayerState.isInSession else { return }
             let sessionID = UUID()
-            onRequestSheetDetent(.medium)
             Task {
                 await actions { MultiplayerEffect.hostSharePlayMatch(sessionID: sessionID) }
             }
@@ -294,6 +268,12 @@ extension UI.GameBoard {
 // MARK: - View (Pure Presentation)
 
 extension UI.GameBoard {
+    enum SetupRoute: Hashable {
+        case hotseat
+        case sharePlay
+        case savedGames
+    }
+
     struct PlayerSetupView: View {
         let players: [PlayerConfig]
         let availableColorsProvider: (PlayerColor) -> [PlayerColor]
@@ -301,6 +281,7 @@ extension UI.GameBoard {
         let canAddPlayer: Bool
         let canStartGame: Bool
         let orientation: DeviceOrientation
+        let hasSavedHotseatGame: Bool
         let sharePlayStatusText: String
         let sharePlayParticipantCount: Int
         let isSharePlayEligible: Bool
@@ -325,6 +306,270 @@ extension UI.GameBoard {
         let onUpdateColor: (UUID, PlayerColor) -> Void
         let onUpdateSymbol: (UUID, String) -> Void
         let onStartGame: () -> Void
+        let onContinueSavedHotseatGame: () -> Void
+        let onDiscardSavedHotseatGame: () -> Void
+        let onStartSharePlay: () -> Void
+        let onStartSharePlayMatch: () -> Void
+        let onLeaveSharePlay: () -> Void
+        let onUpdateLobbyName: (String) -> Void
+        let onUpdateLobbyColor: (PlayerColor) -> Void
+        let onUpdateLobbyReady: (Bool) -> Void
+
+        @State private var navigationPath: [SetupRoute] = []
+
+        var body: some View {
+            NavigationStack(path: $navigationPath) {
+                ModeSelectionView(
+                    playerCount: players.count,
+                    sharePlayStatusText: sharePlayStatusText,
+                    sharePlayParticipantCount: sharePlayParticipantCount,
+                    isSharePlayConnected: isSharePlayConnected,
+                    hasSavedHotseatGame: hasSavedHotseatGame
+                )
+                .navigationTitle("Game Setup")
+                .navigationBarTitleDisplayMode(.large)
+                .navigationDestination(for: SetupRoute.self) { route in
+                    switch route {
+                    case .hotseat:
+                        HotseatSetupView(
+                            players: players,
+                            availableColorsProvider: availableColorsProvider,
+                            canRemovePlayer: canRemovePlayer,
+                            canAddPlayer: canAddPlayer,
+                            canStartGame: canStartGame,
+                            onAddPlayer: onAddPlayer,
+                            onRemovePlayer: onRemovePlayer,
+                            onUpdateName: onUpdateName,
+                            onUpdateColor: onUpdateColor,
+                            onUpdateSymbol: onUpdateSymbol,
+                            onStartGame: onStartGame
+                        )
+                    case .sharePlay:
+                        SharePlaySetupView(
+                            sharePlayStatusText: sharePlayStatusText,
+                            sharePlayParticipantCount: sharePlayParticipantCount,
+                            isSharePlayEligible: isSharePlayEligible,
+                            isSharePlayConnected: isSharePlayConnected,
+                            isSharePlayMatchStarted: isSharePlayMatchStarted,
+                            canStartSharePlayMatch: canStartSharePlayMatch,
+                            sharePlayErrorText: sharePlayErrorText,
+                            sharePlayHostDisplayName: sharePlayHostDisplayName,
+                            isLocalSharePlayHost: isLocalSharePlayHost,
+                            sharePlayActivity: sharePlayActivity,
+                            multiplayerMatchPlayers: multiplayerMatchPlayers,
+                            multiplayerLobbyPlayers: multiplayerLobbyPlayers,
+                            multiplayerLobbyHostClientID: multiplayerLobbyHostClientID,
+                            localLobbyClientID: localLobbyClientID,
+                            localLobbyDisplayName: localLobbyDisplayName,
+                            localLobbyPreferredColor: localLobbyPreferredColor,
+                            localLobbyIsReady: localLobbyIsReady,
+                            availableLobbyColors: availableLobbyColors,
+                            onStartSharePlay: onStartSharePlay,
+                            onStartSharePlayMatch: onStartSharePlayMatch,
+                            onLeaveSharePlay: onLeaveSharePlay,
+                            onUpdateLobbyName: onUpdateLobbyName,
+                            onUpdateLobbyColor: onUpdateLobbyColor,
+                            onUpdateLobbyReady: onUpdateLobbyReady
+                        )
+                    case .savedGames:
+                        SavedGamesView(
+                            hasSavedHotseatGame: hasSavedHotseatGame,
+                            onContinueHotseat: onContinueSavedHotseatGame,
+                            onDiscardHotseat: onDiscardSavedHotseatGame
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Setup Flow Views
+
+extension UI.GameBoard.PlayerSetupView {
+    struct ModeSelectionView: View {
+        let playerCount: Int
+        let sharePlayStatusText: String
+        let sharePlayParticipantCount: Int
+        let isSharePlayConnected: Bool
+        let hasSavedHotseatGame: Bool
+
+        var body: some View {
+            ScrollView {
+                VStack(spacing: 16) {
+                    ModeCard(
+                        title: "Hot-seat",
+                        subtitle: "Pass & play on one device • \(playerCount) players",
+                        systemImage: "person.2.fill",
+                        tint: .blue,
+                        route: .hotseat
+                    )
+
+                    ModeCard(
+                        title: "SharePlay",
+                        subtitle: sharePlaySubtitle,
+                        systemImage: "shareplay",
+                        tint: .indigo,
+                        route: .sharePlay
+                    )
+
+                    SavedGamesEntry(isEnabled: hasSavedHotseatGame)
+                }
+                .padding()
+            }
+        }
+
+        private var sharePlaySubtitle: String {
+            if isSharePlayConnected {
+                return "\(sharePlayStatusText) • \(sharePlayParticipantCount) players"
+            }
+            return "Play online with friends in FaceTime"
+        }
+    }
+
+    struct ModeCard: View {
+        let title: String
+        let subtitle: String
+        let systemImage: String
+        let tint: Color
+        let route: UI.GameBoard.SetupRoute
+
+        var body: some View {
+            NavigationLink(value: route) {
+                HStack(spacing: 14) {
+                    Image(systemName: systemImage)
+                        .font(.title2)
+                        .foregroundColor(.white)
+                        .frame(width: 44, height: 44)
+                        .background(tint)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title)
+                            .font(.headline)
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+                .padding(16)
+                .background(Color(.secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(tint.opacity(0.18), lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    struct SavedGamesEntry: View {
+        let isEnabled: Bool
+
+        var body: some View {
+            NavigationLink(value: UI.GameBoard.SetupRoute.savedGames) {
+                HStack(spacing: 12) {
+                    Image(systemName: "tray.full.fill")
+                        .font(.title3)
+                        .foregroundColor(.secondary)
+                        .frame(width: 44, height: 44)
+                        .background(Color.secondary.opacity(0.10))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Saved Games")
+                            .font(.headline)
+                        Text(isEnabled ? "Continue where you left off" : "No unfinished games")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundColor(.secondary.opacity(isEnabled ? 1 : 0.2))
+                }
+                .padding(16)
+                .background(Color(.secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
+        }
+    }
+
+    struct HotseatSetupView: View {
+        let players: [UI.GameBoard.PlayerConfig]
+        let availableColorsProvider: (PlayerColor) -> [PlayerColor]
+        let canRemovePlayer: Bool
+        let canAddPlayer: Bool
+        let canStartGame: Bool
+        let onAddPlayer: () -> Void
+        let onRemovePlayer: (UUID) -> Void
+        let onUpdateName: (UUID, String) -> Void
+        let onUpdateColor: (UUID, PlayerColor) -> Void
+        let onUpdateSymbol: (UUID, String) -> Void
+        let onStartGame: () -> Void
+
+        var body: some View {
+            ScrollView {
+                VStack(spacing: 20) {
+                    PlayerListSection(
+                        players: players,
+                        availableColorsProvider: availableColorsProvider,
+                        canRemovePlayer: canRemovePlayer,
+                        canAddPlayer: canAddPlayer,
+                        onAddPlayer: onAddPlayer,
+                        onRemovePlayer: onRemovePlayer,
+                        onUpdateName: onUpdateName,
+                        onUpdateColor: onUpdateColor,
+                        onUpdateSymbol: onUpdateSymbol
+                    )
+                }
+                .padding()
+            }
+            .navigationTitle("Hot-seat")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .bottomBar) {
+                    StartGameButton(
+                        canStartGame: canStartGame,
+                        playerCount: players.count,
+                        onStart: onStartGame
+                    )
+                }
+            }
+        }
+    }
+
+    struct SharePlaySetupView: View {
+        let sharePlayStatusText: String
+        let sharePlayParticipantCount: Int
+        let isSharePlayEligible: Bool
+        let isSharePlayConnected: Bool
+        let isSharePlayMatchStarted: Bool
+        let canStartSharePlayMatch: Bool
+        let sharePlayErrorText: String?
+        let sharePlayHostDisplayName: String?
+        let isLocalSharePlayHost: Bool
+        let sharePlayActivity: TundraClansSharePlayActivity
+        let multiplayerMatchPlayers: [PlayerAssignment]
+        let multiplayerLobbyPlayers: [LobbyPlayerInfo]
+        let multiplayerLobbyHostClientID: ClientID?
+        let localLobbyClientID: ClientID
+        let localLobbyDisplayName: String
+        let localLobbyPreferredColor: PlayerColor?
+        let localLobbyIsReady: Bool
+        let availableLobbyColors: [PlayerColor]
         let onStartSharePlay: () -> Void
         let onStartSharePlayMatch: () -> Void
         let onLeaveSharePlay: () -> Void
@@ -333,78 +578,54 @@ extension UI.GameBoard {
         let onUpdateLobbyReady: (Bool) -> Void
 
         var body: some View {
-            NavigationStack {
-                ScrollView {
-                    VStack(spacing: 20) {
-                        if isSharePlayConnected {
-                            if isSharePlayMatchStarted {
-                                SharePlayMatchStartingSection(
-                                    players: multiplayerMatchPlayers,
-                                    hostClientID: multiplayerLobbyHostClientID,
-                                    localClientID: localLobbyClientID
-                                )
-                            } else {
-                                SharePlayLobbySection(
-                                    players: multiplayerLobbyPlayers,
-                                    hostClientID: multiplayerLobbyHostClientID,
-                                    localClientID: localLobbyClientID,
-                                    localDisplayName: localLobbyDisplayName,
-                                    localPreferredColor: localLobbyPreferredColor,
-                                    localIsReady: localLobbyIsReady,
-                                    availableColors: availableLobbyColors,
-                                    onUpdateName: onUpdateLobbyName,
-                                    onUpdateColor: onUpdateLobbyColor,
-                                    onUpdateReady: onUpdateLobbyReady
-                                )
-                            }
-                        } else {
-                            PlayerListSection(
-                                players: players,
-                                availableColorsProvider: availableColorsProvider,
-                                canRemovePlayer: canRemovePlayer,
-                                canAddPlayer: canAddPlayer,
-                                onAddPlayer: onAddPlayer,
-                                onRemovePlayer: onRemovePlayer,
-                                onUpdateName: onUpdateName,
-                                onUpdateColor: onUpdateColor,
-                                onUpdateSymbol: onUpdateSymbol
-                            )
-                        }
+            ScrollView {
+                VStack(spacing: 20) {
+                    SharePlaySection(
+                        statusText: sharePlayStatusText,
+                        participantCount: sharePlayParticipantCount,
+                        isEligible: isSharePlayEligible,
+                        isConnected: isSharePlayConnected,
+                        isMatchStarted: isSharePlayMatchStarted,
+                        canStartMatch: canStartSharePlayMatch,
+                        errorText: sharePlayErrorText,
+                        hostDisplayName: sharePlayHostDisplayName,
+                        isLocalHost: isLocalSharePlayHost,
+                        activity: sharePlayActivity,
+                        onStartSharePlay: onStartSharePlay,
+                        onStartMatch: onStartSharePlayMatch,
+                        onLeave: onLeaveSharePlay
+                    )
 
-                        SharePlaySection(
-                            statusText: sharePlayStatusText,
-                            participantCount: sharePlayParticipantCount,
-                            isEligible: isSharePlayEligible,
-                            isConnected: isSharePlayConnected,
-                            isMatchStarted: isSharePlayMatchStarted,
-                            canStartMatch: canStartSharePlayMatch,
-                            errorText: sharePlayErrorText,
-                            hostDisplayName: sharePlayHostDisplayName,
-                            isLocalHost: isLocalSharePlayHost,
-                            activity: sharePlayActivity,
-                            onStartSharePlay: onStartSharePlay,
-                            onStartMatch: onStartSharePlayMatch,
-                            onLeave: onLeaveSharePlay
-                        )
-                    }
-                    .padding()
-                }
-                .navigationTitle("Game Setup")
-                .navigationBarTitleDisplayMode(.large)
-                .toolbar {
-                    if !isSharePlayConnected {
-                        ToolbarItem(placement: .bottomBar) {
-                            StartGameButton(
-                                canStartGame: canStartGame,
-                                playerCount: players.count,
-                                onStart: onStartGame
+                    if isSharePlayConnected {
+                        if isSharePlayMatchStarted {
+                            SharePlayMatchStartingSection(
+                                players: multiplayerMatchPlayers,
+                                hostClientID: multiplayerLobbyHostClientID,
+                                localClientID: localLobbyClientID
+                            )
+                        } else {
+                            SharePlayLobbySection(
+                                players: multiplayerLobbyPlayers,
+                                hostClientID: multiplayerLobbyHostClientID,
+                                localClientID: localLobbyClientID,
+                                localDisplayName: localLobbyDisplayName,
+                                localPreferredColor: localLobbyPreferredColor,
+                                localIsReady: localLobbyIsReady,
+                                availableColors: availableLobbyColors,
+                                onUpdateName: onUpdateLobbyName,
+                                onUpdateColor: onUpdateLobbyColor,
+                                onUpdateReady: onUpdateLobbyReady
                             )
                         }
                     }
                 }
+                .padding()
             }
+            .navigationTitle("SharePlay")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
+
 }
 
 // MARK: - SharePlay Lobby Section

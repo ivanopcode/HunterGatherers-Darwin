@@ -1,5 +1,5 @@
 ## Status
-open
+done
 
 ## Assigned To
 (none)
@@ -8,10 +8,10 @@ open
 2026-01-30T16:31:44Z
 
 ## Last Update
-2026-01-31T09:16:01Z
+2026-01-31T10:11:06Z
 
 ## Blocked By
-- STORY-12
+- (none)
 
 ## Blocks
 - (none)

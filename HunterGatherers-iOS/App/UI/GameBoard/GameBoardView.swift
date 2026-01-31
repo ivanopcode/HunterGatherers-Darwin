@@ -61,6 +61,7 @@ extension UI.GameBoard {
 	            let dragGhostOverlayView: AnyView
 	            let shamanSelectionMenusOverlay: AnyView
 	            let meepleActionMenusOverlay: AnyView
+	            let hotseatUndoMenuOverlay: AnyView
 	            let meepleZoomHintBanner: AnyView
 	            let shamanZoomHintBanner: AnyView
 	            let debugPanelOverlayView: AnyView
@@ -90,6 +91,8 @@ extension UI.GameBoard {
 	                    shamanSelectionMenusOverlay
 
 	                    meepleActionMenusOverlay
+
+	                    hotseatUndoMenuOverlay
 
 	                    meepleZoomHintBanner
 
@@ -231,6 +234,7 @@ extension UI.GameBoard {
 
 	        @Environment(\.scenePhase) private var scenePhase
 	        @ObservedObject var state: GameBoardState
+	        let isMultiplayerMatchActive: Bool
 	        let isInputEnabled: Bool
 	        let viewerPlayerColor: PlayerColor?
 	        let displayNameOverrides: [PlayerColor: String]
@@ -239,6 +243,7 @@ extension UI.GameBoard {
         let onPlaceMeeple: (MeeplePlacementRequest) -> Void
         let onPlaceHut: (HutPlacementRequest) -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
+        let onUndo: () -> Void
         @State private var boardOffset: CGSize = .zero
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
@@ -322,6 +327,7 @@ extension UI.GameBoard {
 	                dragGhostOverlayView: AnyView(dragGhostOverlayView),
 	                shamanSelectionMenusOverlay: AnyView(shamanSelectionMenusOverlay(boardSize: proxy.size)),
 	                meepleActionMenusOverlay: AnyView(meepleActionMenusOverlay(boardSize: proxy.size)),
+	                hotseatUndoMenuOverlay: AnyView(hotseatUndoMenuOverlay(boardSize: proxy.size)),
 	                meepleZoomHintBanner: AnyView(meepleZoomHintBanner),
 	                shamanZoomHintBanner: AnyView(shamanZoomHintBanner),
 	                debugPanelOverlayView: AnyView(debugPanelOverlayView),
@@ -611,6 +617,25 @@ extension UI.GameBoard {
         }
 
         @ViewBuilder
+        private func hotseatUndoMenuOverlay(boardSize: CGSize) -> some View {
+            if state.phase == .meepleAction,
+               !isMultiplayerMatchActive,
+               isInputEnabled,
+               !isCameraAnimating,
+               state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) != nil {
+                HotseatUndoTurnMenuOverlay(
+                    coordinate: state.meepleHighlights.tileCoordinate,
+                    board: state.boardSnapshot,
+                    zoom: zoom,
+                    boardOffset: boardOffset,
+                    boardSize: boardSize,
+                    tileSize: tileSize,
+                    onUndo: onUndo
+                )
+            }
+        }
+
+        @ViewBuilder
         private func shamanSelectionMenusOverlay(boardSize: CGSize) -> some View {
             if state.phase == .meepleAction,
                state.isShamanSelectionActive,
@@ -634,6 +659,81 @@ extension UI.GameBoard {
                         state.isShamanSelectionActive = false
                     }
                     onReturnMeeple(target)
+                }
+            }
+        }
+
+        private struct HotseatUndoTurnMenuOverlay: View {
+            let coordinate: Coordinate
+            let board: BoardSnapshot
+            let zoom: CGFloat
+            let boardOffset: CGSize
+            let boardSize: CGSize
+            let tileSize: CGFloat
+            let onUndo: () -> Void
+
+            var body: some View {
+                let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: boardOffset)
+                let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+                let scaledTileSize = tileSize * zoom
+                let tileRect = CGRect(
+                    x: center.x - scaledTileSize / 2,
+                    y: center.y - scaledTileSize / 2,
+                    width: scaledTileSize,
+                    height: scaledTileSize
+                )
+
+                let scale = max(0.5, min(3.0, zoom))
+                let badgeSize = 28 * scale
+                let edge = GameBoardLogic.hotseatUndoMenuEdge(for: coordinate, board: board)
+                let point = menuPoint(for: edge, tileRect: tileRect, badgeSize: badgeSize, scale: scale)
+
+                return ZStack(alignment: .topLeading) {
+                    Menu {
+                        Button(action: onUndo) {
+                            Label("Undo Turn", systemImage: "arrow.uturn.backward")
+                        }
+                    } label: {
+                        UndoTurnBadge(size: badgeSize, scale: scale)
+                    }
+                    .buttonStyle(.plain)
+                    .position(point)
+                }
+                .frame(width: boardSize.width, height: boardSize.height, alignment: .topLeading)
+            }
+
+            private func menuPoint(for edge: Direction, tileRect: CGRect, badgeSize: CGFloat, scale: CGFloat) -> CGPoint {
+                let offset = (badgeSize / 2) + (6 * scale)
+                switch edge {
+                case .north:
+                    return CGPoint(x: tileRect.midX, y: tileRect.minY - offset)
+                case .east:
+                    return CGPoint(x: tileRect.maxX + offset, y: tileRect.midY)
+                case .west:
+                    return CGPoint(x: tileRect.minX - offset, y: tileRect.midY)
+                case .south, .center:
+                    return CGPoint(x: tileRect.midX, y: tileRect.maxY + offset)
+                }
+            }
+
+            private struct UndoTurnBadge: View {
+                let size: CGFloat
+                let scale: CGFloat
+
+                var body: some View {
+                    Circle()
+                        .fill(Color.black.opacity(0.7))
+                        .frame(width: size, height: size)
+                        .overlay(
+                            Circle()
+                                .stroke(Color.white.opacity(0.65), lineWidth: 2 * scale)
+                        )
+                        .overlay(
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 10 * scale, weight: .bold))
+                                .foregroundStyle(.white)
+                        )
+                        .contentShape(Circle())
                 }
             }
         }

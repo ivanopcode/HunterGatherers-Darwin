@@ -28,7 +28,6 @@ extension UI.GameBoard {
         let onForceResync: () -> Void
         let onPassMeepleAction: () -> Void
         let onReturnMeeple: (ShamanTarget) -> Void
-        let onUndo: () -> Void
         let onFoldSheet: () -> Void
 
         var body: some View {
@@ -36,10 +35,6 @@ extension UI.GameBoard {
                 VStack(alignment: .leading, spacing: 12) {
                     if let overlay = multiplayerHUD?.pauseOverlay {
                         MultiplayerPauseBanner(overlay: overlay, onEndMatch: onEndMatch)
-                    }
-
-                    if shouldShowUndo {
-                        undoSection
                     }
 
                     if shouldShowMeepleActions, state.phase == .meepleAction, let options = state.meepleOptions {
@@ -255,28 +250,8 @@ extension UI.GameBoard {
             }
         }
 
-        private func undoAction() {
-            guard isInputEnabled else { return }
-            foldSheet()
-            onUndo()
-        }
-
         private func foldSheet() {
             onFoldSheet()
-        }
-
-        private var shouldShowUndo: Bool {
-            multiplayerHUD == nil && (state.phase == .placement || state.phase == .meepleAction)
-        }
-
-        private var undoSection: some View {
-            Button(action: undoAction) {
-                Label("Undo", systemImage: "arrow.uturn.backward")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .tint(.gray)
-            .disabled(!isInputEnabled)
         }
 
         // MARK: - Scoreboard Section

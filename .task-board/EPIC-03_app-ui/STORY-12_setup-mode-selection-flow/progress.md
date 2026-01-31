@@ -1,14 +1,14 @@
 ## Status
-open
+done
 
 ## Assigned To
-(none)
+agent-setup-flow
 
 ## Created
 2026-01-31T09:15:12Z
 
 ## Last Update
-2026-01-31T09:17:18Z
+2026-01-31T10:11:06Z
 
 ## Blocked By
 - (none)

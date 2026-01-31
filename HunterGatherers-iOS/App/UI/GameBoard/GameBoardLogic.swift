@@ -197,6 +197,17 @@ enum GameBoardLogic {
         )
     }
 
+    /// Chooses an edge for the hot-seat undo menu around the active tile.
+    ///
+    /// Priority: N → E → W → S. Falls back to `.south` if all edges have adjacent tiles.
+    static func hotseatUndoMenuEdge(for coordinate: Coordinate, board: BoardSnapshot) -> Direction {
+        let neighbors = board.neighbors(of: coordinate)
+        for direction in [Direction.north, .east, .west, .south] {
+            if neighbors[direction] == nil { return direction }
+        }
+        return .south
+    }
+
     static func visibleCoordinateBounds(
         canvasSize: CGSize,
         boardOffset: CGSize,
