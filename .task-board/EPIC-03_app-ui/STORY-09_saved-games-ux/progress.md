@@ -8,10 +8,10 @@ open
 2026-01-30T16:31:44Z
 
 ## Last Update
-2026-01-30T16:31:44Z
+2026-01-31T09:16:01Z
 
 ## Blocked By
-- (none)
+- STORY-12
 
 ## Blocks
 - (none)
