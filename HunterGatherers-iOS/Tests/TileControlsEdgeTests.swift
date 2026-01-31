@@ -2,26 +2,31 @@ import Testing
 @testable import TundraClans
 import HunterGatherersCore
 
-struct HotseatUndoMenuEdgeTests {
+struct TileControlsEdgeTests {
     @Test
     func choosesFirstUnoccupiedEdgeByPriority() {
         let active = Coordinate(x: 0, y: 0)
 
-        #expect(GameBoardLogic.hotseatUndoMenuEdge(for: active, board: makeBoard(occupied: [active])) == .north)
+        #expect(GameBoardLogic.tileControlsEdge(for: active, board: makeBoard(occupied: [active])) == .south)
 
-        #expect(GameBoardLogic.hotseatUndoMenuEdge(for: active, board: makeBoard(occupied: [active, active.neighbor(in: .north)])) == .east)
+        #expect(GameBoardLogic.tileControlsEdge(for: active, board: makeBoard(occupied: [active, active.neighbor(in: .south)])) == .east)
 
-        #expect(GameBoardLogic.hotseatUndoMenuEdge(
+        #expect(GameBoardLogic.tileControlsEdge(
             for: active,
-            board: makeBoard(occupied: [active, active.neighbor(in: .north), active.neighbor(in: .east)])
+            board: makeBoard(occupied: [active, active.neighbor(in: .south), active.neighbor(in: .east)])
         ) == .west)
 
-        #expect(GameBoardLogic.hotseatUndoMenuEdge(
+        #expect(GameBoardLogic.tileControlsEdge(
             for: active,
-            board: makeBoard(occupied: [active, active.neighbor(in: .north), active.neighbor(in: .east), active.neighbor(in: .west)])
-        ) == .south)
+            board: makeBoard(occupied: [
+                active,
+                active.neighbor(in: .south),
+                active.neighbor(in: .east),
+                active.neighbor(in: .west),
+            ])
+        ) == .north)
 
-        #expect(GameBoardLogic.hotseatUndoMenuEdge(
+        #expect(GameBoardLogic.tileControlsEdge(
             for: active,
             board: makeBoard(occupied: [
                 active,
@@ -51,4 +56,3 @@ private func makeBoard(occupied: [Coordinate]) -> BoardSnapshot {
     }
     return board
 }
-

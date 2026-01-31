@@ -197,15 +197,55 @@ enum GameBoardLogic {
         )
     }
 
-    /// Chooses an edge for the hot-seat undo menu around the active tile.
+    /// Chooses an edge for per-tile controls around the active tile.
     ///
-    /// Priority: N → E → W → S. Falls back to `.south` if all edges have adjacent tiles.
-    static func hotseatUndoMenuEdge(for coordinate: Coordinate, board: BoardSnapshot) -> Direction {
+    /// Priority: S → E → W → N. Picks the first edge with no adjacent tile.
+    /// Falls back to `.south` if all edges have adjacent tiles.
+    static func tileControlsEdge(for coordinate: Coordinate, board: BoardSnapshot) -> Direction {
         let neighbors = board.neighbors(of: coordinate)
-        for direction in [Direction.north, .east, .west, .south] {
+        for direction in [Direction.south, .east, .west, .north] {
             if neighbors[direction] == nil { return direction }
         }
         return .south
+    }
+
+    /// Clamps a control point so the control stays within the visible board area.
+    ///
+    /// `reservedBottomFraction` is used to keep controls above the peek bottom sheet. This intentionally
+    /// assumes the sheet is at peek (we do not attempt to react to user-driven detent changes).
+    static func clampedControlPoint(
+        _ point: CGPoint,
+        controlSize: CGSize,
+        boardSize: CGSize,
+        reservedBottomFraction: CGFloat,
+        padding: CGFloat
+    ) -> CGPoint {
+        guard boardSize != .zero else { return point }
+
+        let halfWidth = controlSize.width / 2
+        let halfHeight = controlSize.height / 2
+
+        let minX = padding + halfWidth
+        let maxX = boardSize.width - padding - halfWidth
+
+        let minY = padding + halfHeight
+        let maxY = (boardSize.height * (1 - reservedBottomFraction)) - padding - halfHeight
+
+        let clampedX: CGFloat
+        if maxX < minX {
+            clampedX = boardSize.width / 2
+        } else {
+            clampedX = min(max(point.x, minX), maxX)
+        }
+
+        let clampedY: CGFloat
+        if maxY < minY {
+            clampedY = boardSize.height / 2
+        } else {
+            clampedY = min(max(point.y, minY), maxY)
+        }
+
+        return CGPoint(x: clampedX, y: clampedY)
     }
 
     static func visibleCoordinateBounds(

@@ -44,3 +44,9 @@ Draft list captured on **2026-01-30** was converted into fully-specified tasks:
 17. Final scoring logs + winner UI → `TASK-17`
 18. Resync/replay side-effect suppression → `TASK-18`
 19. Saved Games menu UX → `TASK-19`
+
+Draft list captured on **2026-01-31** (tile controls / in-hand UX) was converted into fully-specified tasks:
+1. Staged (pre-commit) tile placement with rotate + confirm controls → `TASK-27`
+2. Move Pass to on-board tile controls (remove from sheet) → `TASK-28`
+3. Tile controls placement rules + on-screen clamping (prefer bottom) → `TASK-29`
+4. Auto-zoom should consider tile + controls footprint (peek sheet assumption) → `TASK-13`

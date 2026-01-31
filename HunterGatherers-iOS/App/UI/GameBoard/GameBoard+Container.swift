@@ -35,33 +35,33 @@ extension UI.GameBoard {
             }()
 
             ZStack {
-                BoardView(
-                    state: state,
-                    isMultiplayerMatchActive: isMultiplayerMatchActive,
-                    isInputEnabled: isInputEnabled,
-                    viewerPlayerColor: viewerPlayerColor,
-                    displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
-                    onPlaceTile: placeTile,
-                    onSetDraftRotation: setDraftRotation,
-                    onPlaceMeeple: placeMeeple,
-                    onPlaceHut: placeHut,
-                    onReturnMeeple: returnMeeple,
-                    onUndo: undo
-                )
+	                BoardView(
+	                    state: state,
+	                    isMultiplayerMatchActive: isMultiplayerMatchActive,
+	                    isInputEnabled: isInputEnabled,
+	                    viewerPlayerColor: viewerPlayerColor,
+	                    displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
+	                    onPlaceTile: placeTile,
+	                    onSetDraftRotation: setDraftRotation,
+	                    onPlaceMeeple: placeMeeple,
+	                    onPlaceHut: placeHut,
+	                    onReturnMeeple: returnMeeple,
+	                    onPassMeepleAction: passMeepleAction,
+	                    onUndo: undo
+	                )
                     .ignoresSafeArea()
 
-                SheetPresenter(
-                    state: state,
-                    orientation: orientationState.current.orientation,
-                    isInputEnabled: isInputEnabled,
-                    shouldShowMeepleActions: shouldShowMeepleActions,
-                    multiplayerHUD: multiplayerHUD,
-                    onEndMatch: endMatch,
-                    onLeaveSession: leaveSession,
-                    onForceResync: forceResync,
-                    onPassMeepleAction: passMeepleAction,
-                    onReturnMeeple: returnMeeple
-                )
+	                SheetPresenter(
+	                    state: state,
+	                    orientation: orientationState.current.orientation,
+	                    isInputEnabled: isInputEnabled,
+	                    shouldShowMeepleActions: shouldShowMeepleActions,
+	                    multiplayerHUD: multiplayerHUD,
+	                    onEndMatch: endMatch,
+	                    onLeaveSession: leaveSession,
+	                    onForceResync: forceResync,
+	                    onReturnMeeple: returnMeeple
+	                )
             }
             .onAppear {
                 updateIdleTimer()
@@ -428,11 +428,10 @@ extension UI.GameBoard.Container {
         let isInputEnabled: Bool
         let shouldShowMeepleActions: Bool
         let multiplayerHUD: UI.GameBoard.MultiplayerHUDInfo?
-        let onEndMatch: () -> Void
-        let onLeaveSession: () -> Void
-        let onForceResync: () -> Void
-        let onPassMeepleAction: () -> Void
-        let onReturnMeeple: (ShamanTarget) -> Void
+	        let onEndMatch: () -> Void
+	        let onLeaveSession: () -> Void
+	        let onForceResync: () -> Void
+	        let onReturnMeeple: (ShamanTarget) -> Void
 
         @State private var isSheetPresented: Bool = true
         @State private var sheetDetent: PresentationDetent = .large
@@ -441,20 +440,19 @@ extension UI.GameBoard.Container {
             Color.clear
                 .allowsHitTesting(false)
                 .sheet(isPresented: $isSheetPresented) {
-                    UI.GameBoard.GameSheetView(
-                        state: state,
-                        orientation: orientation,
-                        isInputEnabled: isInputEnabled,
-                        shouldShowMeepleActions: shouldShowMeepleActions,
-                        multiplayerHUD: multiplayerHUD,
-                        onEndMatch: onEndMatch,
-                        onLeaveSession: onLeaveSession,
-                        onForceResync: onForceResync,
-                        onPassMeepleAction: onPassMeepleAction,
-                        onReturnMeeple: onReturnMeeple,
-                        onFoldSheet: foldSheet,
-                        onRequestSheetDetent: setSheetDetent
-                    )
+	                    UI.GameBoard.GameSheetView(
+	                        state: state,
+	                        orientation: orientation,
+	                        isInputEnabled: isInputEnabled,
+	                        shouldShowMeepleActions: shouldShowMeepleActions,
+	                        multiplayerHUD: multiplayerHUD,
+	                        onEndMatch: onEndMatch,
+	                        onLeaveSession: onLeaveSession,
+	                        onForceResync: onForceResync,
+	                        onReturnMeeple: onReturnMeeple,
+	                        onFoldSheet: foldSheet,
+	                        onRequestSheetDetent: setSheetDetent
+	                    )
                         .presentationDetents(state.availableDetents, selection: $sheetDetent)
                         .presentationDragIndicator(.hidden)
                         .presentationBackgroundInteraction(.enabled)

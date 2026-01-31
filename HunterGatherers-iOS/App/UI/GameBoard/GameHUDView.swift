@@ -18,17 +18,16 @@ extension UI.GameBoard {
         let pauseOverlay: MultiplayerPauseOverlayInfo?
     }
 
-    struct GameHUDView: View {
-        @ObservedObject var state: GameBoardState
-        let isInputEnabled: Bool
-        let shouldShowMeepleActions: Bool
-        let multiplayerHUD: MultiplayerHUDInfo?
-        let onEndMatch: () -> Void
-        let onLeaveSession: () -> Void
-        let onForceResync: () -> Void
-        let onPassMeepleAction: () -> Void
-        let onReturnMeeple: (ShamanTarget) -> Void
-        let onFoldSheet: () -> Void
+	    struct GameHUDView: View {
+	        @ObservedObject var state: GameBoardState
+	        let isInputEnabled: Bool
+	        let shouldShowMeepleActions: Bool
+	        let multiplayerHUD: MultiplayerHUDInfo?
+	        let onEndMatch: () -> Void
+	        let onLeaveSession: () -> Void
+	        let onForceResync: () -> Void
+	        let onReturnMeeple: (ShamanTarget) -> Void
+	        let onFoldSheet: () -> Void
 
         var body: some View {
             ScrollView {
@@ -193,51 +192,35 @@ extension UI.GameBoard {
             }
         }
 
-        private func actionButtons(options: MeeplePlacementOptions) -> some View {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    Button(action: passAction) {
-                        Label("Pass", systemImage: "arrow.right.circle")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.orange)
-                    .disabled(!isInputEnabled)
+	        private func actionButtons(options: MeeplePlacementOptions) -> some View {
+	            VStack(alignment: .leading, spacing: 8) {
+	                if !options.shamanTargets.isEmpty {
+	                    Button(action: toggleShamanSelection) {
+	                        Label(
+	                            state.isShamanSelectionActive ? "Cancel" : "Shaman",
+	                            systemImage: state.isShamanSelectionActive ? "xmark.circle" : "person.crop.circle.badge.xmark"
+	                        )
+	                            .frame(maxWidth: .infinity)
+	                    }
+	                    .buttonStyle(.bordered)
+	                    .tint(state.isShamanSelectionActive ? .gray : .purple)
+	                    .disabled(!isInputEnabled)
+	                }
 
-                    if !options.shamanTargets.isEmpty {
-                        Button(action: toggleShamanSelection) {
-                            Label(
-                                state.isShamanSelectionActive ? "Cancel" : "Shaman",
-                                systemImage: state.isShamanSelectionActive ? "xmark.circle" : "person.crop.circle.badge.xmark"
-                            )
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(state.isShamanSelectionActive ? .gray : .purple)
-                        .disabled(!isInputEnabled)
-                    }
-                }
-
-                if state.isShamanSelectionActive {
-                    Text("Tap a highlighted meeple on the board to return it.")
-                        .font(.caption2)
+	                if state.isShamanSelectionActive {
+	                    Text("Tap a highlighted meeple on the board to return it.")
+	                        .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
             }
         }
 
-        // MARK: - Meeple Action Helpers
+	        // MARK: - Meeple Action Helpers
 
-        private func passAction() {
-            guard isInputEnabled else { return }
-            foldSheet()
-            onPassMeepleAction()
-        }
-
-        private func returnMeeple(_ target: ShamanTarget) {
-            guard isInputEnabled else { return }
-            foldSheet()
-            onReturnMeeple(target)
+	        private func returnMeeple(_ target: ShamanTarget) {
+	            guard isInputEnabled else { return }
+	            foldSheet()
+	            onReturnMeeple(target)
         }
 
         private func toggleShamanSelection() {

@@ -9,14 +9,13 @@ extension UI.GameBoard {
         let orientation: DeviceOrientation
         let isInputEnabled: Bool
         let shouldShowMeepleActions: Bool
-        let multiplayerHUD: MultiplayerHUDInfo?
-        let onEndMatch: () -> Void
-        let onLeaveSession: () -> Void
-        let onForceResync: () -> Void
-        let onPassMeepleAction: () -> Void
-        let onReturnMeeple: (ShamanTarget) -> Void
-        let onFoldSheet: () -> Void
-        let onRequestSheetDetent: (PresentationDetent) -> Void
+	        let multiplayerHUD: MultiplayerHUDInfo?
+	        let onEndMatch: () -> Void
+	        let onLeaveSession: () -> Void
+	        let onForceResync: () -> Void
+	        let onReturnMeeple: (ShamanTarget) -> Void
+	        let onFoldSheet: () -> Void
+	        let onRequestSheetDetent: (PresentationDetent) -> Void
 
         var body: some View {
             VStack(spacing: 0) {
@@ -31,19 +30,18 @@ extension UI.GameBoard {
                         onRequestSheetDetent: onRequestSheetDetent
                     )
                 } else {
-                    GameHUDView(
-                        state: state,
-                        isInputEnabled: isInputEnabled,
-                        shouldShowMeepleActions: shouldShowMeepleActions,
-                        multiplayerHUD: multiplayerHUD,
-                        onEndMatch: onEndMatch,
-                        onLeaveSession: onLeaveSession,
-                        onForceResync: onForceResync,
-                        onPassMeepleAction: onPassMeepleAction,
-                        onReturnMeeple: onReturnMeeple,
-                        onFoldSheet: onFoldSheet
-                    )
-                }
+	                    GameHUDView(
+	                        state: state,
+	                        isInputEnabled: isInputEnabled,
+	                        shouldShowMeepleActions: shouldShowMeepleActions,
+	                        multiplayerHUD: multiplayerHUD,
+	                        onEndMatch: onEndMatch,
+	                        onLeaveSession: onLeaveSession,
+	                        onForceResync: onForceResync,
+	                        onReturnMeeple: onReturnMeeple,
+	                        onFoldSheet: onFoldSheet
+	                    )
+	                }
             }
             .background(.ultraThinMaterial)
         }
