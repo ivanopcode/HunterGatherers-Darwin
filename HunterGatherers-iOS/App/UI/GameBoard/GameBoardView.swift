@@ -501,9 +501,15 @@ extension UI.GameBoard {
         private var boardCanvas: some View {
             Canvas { context, size in
                 let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
+                let visibleBounds = GameBoardLogic.visibleCoordinateBounds(canvasSize: size,
+                                                                          boardOffset: boardOffset,
+                                                                          tileSize: tileSize,
+                                                                          zoom: zoom,
+                                                                          paddingTiles: 2)
                 context.drawLayer { layer in
                     for renderable in state.tiles {
                         let coordinate = renderable.coordinate
+                        guard visibleBounds.contains(coordinate) else { continue }
                         let tile = renderable.tile
                         let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                         draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)

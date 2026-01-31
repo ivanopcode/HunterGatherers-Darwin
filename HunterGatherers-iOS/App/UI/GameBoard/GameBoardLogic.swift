@@ -64,6 +64,20 @@ enum GameBoardLogic {
         let badge: DebugBadge
     }
 
+    struct VisibleCoordinateBounds: Equatable {
+        let minX: Int
+        let maxX: Int
+        let minY: Int
+        let maxY: Int
+
+        func contains(_ coordinate: Coordinate) -> Bool {
+            coordinate.x >= minX &&
+            coordinate.x <= maxX &&
+            coordinate.y >= minY &&
+            coordinate.y <= maxY
+        }
+    }
+
     enum DebugColor {
         case red
         case green
@@ -181,6 +195,43 @@ enum GameBoardLogic {
             x: origin.x + CGFloat(coordinate.x) * tileSize * zoom,
             y: origin.y - CGFloat(coordinate.y) * tileSize * zoom
         )
+    }
+
+    static func visibleCoordinateBounds(
+        canvasSize: CGSize,
+        boardOffset: CGSize,
+        tileSize: CGFloat,
+        zoom: CGFloat,
+        paddingTiles: Int = 2
+    ) -> VisibleCoordinateBounds {
+        let origin = boardOrigin(size: canvasSize, offset: boardOffset)
+        return visibleCoordinateBounds(canvasSize: canvasSize,
+                                       origin: origin,
+                                       tileSize: tileSize,
+                                       zoom: zoom,
+                                       paddingTiles: paddingTiles)
+    }
+
+    private static func visibleCoordinateBounds(
+        canvasSize: CGSize,
+        origin: CGPoint,
+        tileSize: CGFloat,
+        zoom: CGFloat,
+        paddingTiles: Int
+    ) -> VisibleCoordinateBounds {
+        let step = tileSize * zoom
+        guard step > 0.0001 else {
+            return VisibleCoordinateBounds(minX: Int.min, maxX: Int.max, minY: Int.min, maxY: Int.max)
+        }
+
+        let half = step / 2
+
+        let minX = Int(ceil(((-half) - origin.x) / step)) - paddingTiles
+        let maxX = Int(floor(((canvasSize.width + half) - origin.x) / step)) + paddingTiles
+        let minY = Int(ceil((origin.y - (canvasSize.height + half)) / step)) - paddingTiles
+        let maxY = Int(floor((origin.y + half) / step)) + paddingTiles
+
+        return VisibleCoordinateBounds(minX: minX, maxX: maxX, minY: minY, maxY: maxY)
     }
 
     static func edgeRect(direction: Direction, baseRect: CGRect, thickness: CGFloat) -> CGRect {

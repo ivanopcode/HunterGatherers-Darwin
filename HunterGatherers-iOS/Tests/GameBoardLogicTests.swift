@@ -24,6 +24,81 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(center.y, 160, accuracy: 0.001)
     }
 
+    func testVisibleCoordinateBoundsCenteredNoPadding() {
+        let canvasSize = CGSize(width: 200, height: 200)
+        let bounds = GameBoardLogic.visibleCoordinateBounds(
+            canvasSize: canvasSize,
+            boardOffset: .zero,
+            tileSize: 50,
+            zoom: 1,
+            paddingTiles: 0
+        )
+
+        XCTAssertEqual(bounds.minX, -2)
+        XCTAssertEqual(bounds.maxX, 2)
+        XCTAssertEqual(bounds.minY, -2)
+        XCTAssertEqual(bounds.maxY, 2)
+        XCTAssertTrue(bounds.contains(Coordinate(x: 0, y: 0)))
+    }
+
+    func testVisibleCoordinateBoundsScalesWithZoom() {
+        let canvasSize = CGSize(width: 200, height: 200)
+        let boardOffset: CGSize = .zero
+        let tileSize: CGFloat = 50
+        let paddingTiles = 0
+
+        let zoomOut = GameBoardLogic.visibleCoordinateBounds(canvasSize: canvasSize,
+                                                             boardOffset: boardOffset,
+                                                             tileSize: tileSize,
+                                                             zoom: 0.5,
+                                                             paddingTiles: paddingTiles)
+        let zoom1 = GameBoardLogic.visibleCoordinateBounds(canvasSize: canvasSize,
+                                                           boardOffset: boardOffset,
+                                                           tileSize: tileSize,
+                                                           zoom: 1,
+                                                           paddingTiles: paddingTiles)
+        let zoom2 = GameBoardLogic.visibleCoordinateBounds(canvasSize: canvasSize,
+                                                           boardOffset: boardOffset,
+                                                           tileSize: tileSize,
+                                                           zoom: 2,
+                                                           paddingTiles: paddingTiles)
+
+        let span1X = zoom1.maxX - zoom1.minX
+        let span2X = zoom2.maxX - zoom2.minX
+        let spanOutX = zoomOut.maxX - zoomOut.minX
+        let span1Y = zoom1.maxY - zoom1.minY
+        let span2Y = zoom2.maxY - zoom2.minY
+        let spanOutY = zoomOut.maxY - zoomOut.minY
+
+        XCTAssertLessThan(span2X, span1X)
+        XCTAssertLessThan(span2Y, span1Y)
+        XCTAssertGreaterThan(spanOutX, span1X)
+        XCTAssertGreaterThan(spanOutY, span1Y)
+    }
+
+    func testVisibleCoordinateBoundsShiftsWithBoardOffset() {
+        let canvasSize = CGSize(width: 200, height: 200)
+        let tileSize: CGFloat = 50
+        let zoom: CGFloat = 1
+
+        let offset1 = CGSize(width: 0, height: 0)
+        let offset2 = CGSize(width: 50, height: 0)
+
+        let bounds1 = GameBoardLogic.visibleCoordinateBounds(canvasSize: canvasSize,
+                                                             boardOffset: offset1,
+                                                             tileSize: tileSize,
+                                                             zoom: zoom,
+                                                             paddingTiles: 0)
+        let bounds2 = GameBoardLogic.visibleCoordinateBounds(canvasSize: canvasSize,
+                                                             boardOffset: offset2,
+                                                             tileSize: tileSize,
+                                                             zoom: zoom,
+                                                             paddingTiles: 0)
+
+        XCTAssertLessThan(bounds2.minX, bounds1.minX)
+        XCTAssertLessThan(bounds2.maxX, bounds1.maxX)
+    }
+
     func testSlotRectangleEastCenter() {
         let base = CGRect(x: 0, y: 0, width: 90, height: 90)
         let rect = GameBoardLogic.slotRectangle(slot: .eCenter, baseRect: base)
