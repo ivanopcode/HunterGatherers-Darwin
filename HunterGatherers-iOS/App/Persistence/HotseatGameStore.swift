@@ -46,9 +46,16 @@ actor HotseatGameStore {
 
     func appendMove(_ move: HotseatMove) {
         guard var current = load() else { return }
+        if case let .commitTurn(request) = move,
+           let lastMove = current.moves.last,
+           case let .placeTile(coordinate, _) = lastMove,
+           coordinate == request.coordinate,
+           current.moves.count > current.undoLowerBound {
+            current.moves.removeLast()
+        }
         current.moves.append(move)
         switch move {
-        case .placeMeeple, .placeHut, .passMeepleAction:
+        case .commitTurn, .placeMeeple, .placeHut, .passMeepleAction:
             current.undoLowerBound = current.moves.count
         case .setDraftRotation, .placeTile, .returnMeeple:
             break
@@ -101,7 +108,7 @@ actor HotseatGameStore {
 private extension HotseatMove {
     var isTurnCommitMarker: Bool {
         switch self {
-        case .placeMeeple, .placeHut, .passMeepleAction:
+        case .commitTurn, .placeMeeple, .placeHut, .passMeepleAction:
             return true
         case .setDraftRotation, .placeTile, .returnMeeple:
             return false

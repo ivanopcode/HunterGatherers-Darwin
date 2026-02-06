@@ -45,6 +45,114 @@ struct GameLoopSagaTests {
     }
 
     @Test
+    func rejectsIllegalTilePlacements() async throws {
+        let relux = try await makeRelux()
+        await relux.dispatcher.actions {
+            GameEffect.startGame(makeSetup())
+        }
+
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 2, y: 2), rotation: .degrees0))
+        }
+
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        #expect(snapshot.board.tile(at: .init(x: 2, y: 2)) == nil)
+        #expect(snapshot.phase == .placement)
+        #expect(snapshot.currentTile?.id == "T1")
+
+        await relux.dispatcher.actions {
+            GameEffect.placeTile(.init(coordinate: .init(x: 1, y: 0), rotation: .degrees90))
+        }
+
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+        #expect(snapshot.board.tile(at: .init(x: 1, y: 0)) == nil)
+        #expect(snapshot.phase == .placement)
+        #expect(snapshot.currentTile?.id == "T1")
+    }
+
+    @Test
+    func rotatesCommittedTileDuringMeepleActionWithoutResettingTurn() async throws {
+        let relux = try await makeRelux()
+        await relux.dispatcher.actions {
+            GameEffect.startGame(makeSetup())
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+            GameEffect.rotateCommittedTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees180))
+        }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+        #expect(snapshot.phase == .meepleAction)
+        #expect(snapshot.currentTile == nil)
+        #expect(snapshot.board.tile(at: .init(x: 0, y: 1))?.instance.rotation == .degrees180)
+    }
+
+    @Test
+    func undoCommittedTilePlacementRestoresPlacementPhaseWithoutReplay() async throws {
+        let relux = try await makeRelux()
+        await relux.dispatcher.actions {
+            GameEffect.startGame(makeSetup())
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+            GameEffect.undoCommittedTilePlacement
+        }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+        #expect(snapshot.phase == .placement)
+        #expect(snapshot.currentTile?.id == "T1")
+        #expect(snapshot.board.tile(at: .init(x: 0, y: 1)) == nil)
+    }
+
+    @Test
+    func commitTurnPlacesTileAndPassesInSingleEffect() async throws {
+        let relux = try await makeRelux()
+        let setup = makeSetup()
+        await relux.dispatcher.actions {
+            GameEffect.startGame(setup)
+        }
+
+        await relux.dispatcher.actions {
+            GameEffect.commitTurn(.init(
+                coordinate: .init(x: 0, y: 1),
+                rotation: .degrees0,
+                pieceAction: .pass
+            ))
+        }
+
+        let state = await MainActor.run { relux.store.getState(GameState.self) }
+        let snapshot = await state.snapshot()
+        #expect(snapshot.board.tile(at: Coordinate(x: 0, y: 1)) != nil)
+        #expect(snapshot.phase == .finalScoring)
+    }
+
+    @Test
+    func commitTurnPassResolvesExistingMeeplePhase() async throws {
+        let relux = try await makeRelux()
+        let setup = makeSetup()
+        await relux.dispatcher.actions {
+            GameEffect.startGame(setup)
+            GameEffect.placeTile(.init(coordinate: .init(x: 0, y: 1), rotation: .degrees0))
+        }
+
+        var state = await MainActor.run { relux.store.getState(GameState.self) }
+        var snapshot = await state.snapshot()
+        #expect(snapshot.phase == .meepleAction)
+
+        await relux.dispatcher.actions {
+            GameEffect.commitTurn(.init(
+                coordinate: .init(x: 0, y: 1),
+                rotation: .degrees0,
+                pieceAction: .pass
+            ))
+        }
+
+        state = await MainActor.run { relux.store.getState(GameState.self) }
+        snapshot = await state.snapshot()
+        #expect(snapshot.phase == .finalScoring)
+    }
+
+    @Test
     func returnsMeepleAfterScoringClosedFeature() async throws {
         let relux = try await makeRelux()
         let setup = makeScoringSetup()

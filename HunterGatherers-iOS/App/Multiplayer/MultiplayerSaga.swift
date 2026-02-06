@@ -603,6 +603,8 @@ public actor MultiplayerSaga: Relux.Saga {
     private func apply(commandID: UUID, command: GameCommand) async {
         let effect: GameEffect
         switch command {
+        case let .commitTurn(request):
+            effect = .commitTurn(request)
         case let .placeTile(coordinate, rotation):
             effect = .placeTile(.init(coordinate: coordinate, rotation: rotation))
         case let .placeMeeple(featureID, pose, coordinate, connectionID):

@@ -10,6 +10,8 @@ import HunterGatherersCore
 /// - Commands must be self-contained (e.g. `placeTile` includes the final rotation).
 /// - Avoid encoding transient UI state (hover/preview interactions).
 public enum GameCommand: Codable, Sendable, Equatable {
+    /// Atomically commits tile placement and optional follower action.
+    case commitTurn(TurnCommitRequest)
     /// Places the current tile at a coordinate with a specific rotation.
     case placeTile(coordinate: Coordinate, rotation: Rotation)
     /// Places a meeple on a specific feature connection.

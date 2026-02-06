@@ -80,8 +80,14 @@ public actor GameLoopSaga: Relux.Saga {
             await drawNextTile()
         case let .setDraftRotation(rotation):
             await setDraftRotation(rotation)
+        case let .commitTurn(request):
+            await commitTurn(request)
         case let .placeTile(request):
             await placeTile(request)
+        case let .rotateCommittedTile(request):
+            await rotateCommittedTile(request)
+        case .undoCommittedTilePlacement:
+            await undoCommittedTilePlacement()
         case let .placeMeeple(request):
             await placeMeeple(request)
         case let .placeHut(request):
@@ -235,6 +241,48 @@ public actor GameLoopSaga: Relux.Saga {
         }
     }
 
+    private func commitTurn(_ request: TurnCommitRequest) async {
+        if currentTile != nil {
+            await placeTile(.init(coordinate: request.coordinate, rotation: request.rotation))
+            guard currentMeepleOptions != nil else {
+                // No follower action was available for this placement, or placement failed.
+                return
+            }
+        } else {
+            guard currentMeepleOptions != nil else {
+                await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+                return
+            }
+            guard lastPlacedTile?.instance.coordinate == request.coordinate else {
+                await actions { GameAction.setPlacementMessage("Meeple action must target the current tile.") }
+                return
+            }
+            if lastPlacedTile?.instance.rotation != request.rotation {
+                await rotateCommittedTile(.init(coordinate: request.coordinate, rotation: request.rotation))
+                guard lastPlacedTile?.instance.rotation == request.rotation else { return }
+            }
+        }
+
+        switch request.pieceAction {
+        case .pass:
+            pendingMeepleAction = .pass
+            await resolveMeeplePhase()
+        case let .placeMeeple(featureID, pose, connectionID):
+            await placeMeeple(.init(
+                featureID: featureID,
+                pose: pose,
+                coordinate: request.coordinate,
+                connectionID: connectionID
+            ))
+        case let .placeHut(featureID, connectionID):
+            await placeHut(.init(
+                featureID: featureID,
+                coordinate: request.coordinate,
+                connectionID: connectionID
+            ))
+        }
+    }
+
     private func placeTile(_ request: TilePlacementRequest) async {
         guard let definition = currentTile else {
             await actions {
@@ -250,6 +298,11 @@ public actor GameLoopSaga: Relux.Saga {
         }
         if !isBonus && definition.deck == .menhir {
             await actions { GameAction.setPlacementMessage("Cannot play a Menhir tile during a regular turn.") }
+            return
+        }
+
+        if !board.isEmpty, board.neighbors(of: request.coordinate).isEmpty {
+            await actions { GameAction.setPlacementMessage("Tile must be placed adjacent to existing tiles.") }
             return
         }
 
@@ -373,6 +426,173 @@ public actor GameLoopSaga: Relux.Saga {
         }
         await resolveImmediateActions(tile: boardTile, topology: topologySnapshot)
         await prepareMeeplePhase(tile: boardTile, topology: topologySnapshot)
+    }
+
+    private func rotateCommittedTile(_ request: TilePlacementRequest) async {
+        guard currentTile == nil else { return }
+        guard currentMeepleOptions != nil else {
+            await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            return
+        }
+        guard let placedTile = lastPlacedTile else {
+            await actions { GameAction.setPlacementMessage("No placed tile to rotate.") }
+            return
+        }
+        guard placedTile.instance.coordinate == request.coordinate else {
+            await actions { GameAction.setPlacementMessage("Rotation must target the current tile.") }
+            return
+        }
+        guard request.rotation != placedTile.instance.rotation else { return }
+
+        var tiles = board.tilesMap
+        tiles.removeValue(forKey: request.coordinate)
+        let boardWithoutCurrentTile = BoardSnapshot(tiles: tiles)
+
+        let validation = placementValidator.validate(
+            definition: placedTile.definition,
+            at: request.coordinate,
+            rotation: request.rotation,
+            on: boardWithoutCurrentTile
+        )
+        guard validation.isValid else {
+            await actions { GameAction.setPlacementMessage("Cannot rotate tile to this orientation.") }
+            return
+        }
+
+        let rotated = BoardTile(
+            instance: TileInstance(
+                definitionID: placedTile.definition.id,
+                coordinate: request.coordinate,
+                rotation: request.rotation
+            ),
+            definition: placedTile.definition
+        )
+        var updatedBoard = boardWithoutCurrentTile
+        updatedBoard.place(rotated)
+
+        let previousTopology = await topologyManager.snapshot()
+        let rebuiltTopology = await rebuildTopology(for: updatedBoard, preserving: previousTopology)
+
+        board = updatedBoard
+        lastPlacedTile = rotated
+        currentRotation = request.rotation
+        pendingClosedFeatures = rebuiltTopology.features.values
+            .filter { $0.openConnectors == 0 && !scoredFeatures.contains($0.id) }
+            .map(\.id)
+
+        let inventory = players.indices.contains(activePlayerIndex)
+            ? players[activePlayerIndex].inventory
+            : players.first?.inventory ?? PlayerInventory()
+        let options = buildMeeplePlacementOptions(tile: rotated, topology: rebuiltTopology, inventory: inventory)
+        let highlights = buildMeepleHighlights(tile: rotated, topology: rebuiltTopology, options: options)
+        currentMeepleOptions = options
+        currentMeepleHighlights = highlights.anchors.isEmpty ? nil : highlights
+
+        let boardSnapshot = updatedBoard
+        let topologySnapshot = rebuiltTopology
+        let optionsSnapshot = options
+        let highlightsSnapshot = highlights
+        await actions {
+            GameAction.updateBoard(boardSnapshot)
+            GameAction.updateTopology(topologySnapshot)
+            GameAction.setMeepleOptions(optionsSnapshot)
+            GameAction.setMeepleHighlights(highlightsSnapshot)
+            GameAction.setPlacementMessage(nil)
+        }
+    }
+
+    private func undoCommittedTilePlacement() async {
+        guard currentTile == nil else { return }
+        guard let placedTile = lastPlacedTile else { return }
+
+        var tiles = board.tilesMap
+        guard tiles.removeValue(forKey: placedTile.instance.coordinate) != nil else { return }
+
+        let updatedBoard = BoardSnapshot(tiles: tiles)
+        let previousTopology = await topologyManager.snapshot()
+        let rebuiltTopology = await rebuildTopology(for: updatedBoard, preserving: previousTopology)
+
+        board = updatedBoard
+        currentTile = placedTile.definition
+        currentRotation = placedTile.instance.rotation
+        lastPlacedTile = nil
+        currentMeepleOptions = nil
+        currentMeepleHighlights = nil
+        pendingClosedFeatures.removeAll()
+        pendingMoveDescription = nil
+        pendingMeepleAction = .none
+
+        if placedTile.definition.deck == .regular {
+            placedRegularCount = max(0, placedRegularCount - 1)
+            shouldFinalizeAfterMeeple = false
+        }
+
+        if players.indices.contains(activePlayerIndex) {
+            let player = players[activePlayerIndex].id
+            if let groupID = currentTurnMoveGroupID, var highlights = lastMovesHighlights.byPlayer[player] {
+                highlights.removeAll { $0.moveGroupID == groupID && $0.coordinate == placedTile.instance.coordinate }
+                lastMovesHighlights.byPlayer[player] = highlights
+            }
+            lastMovesHighlights.latestMoveGroupID = lastMovesHighlights.byPlayer.values
+                .flatMap { $0 }
+                .map(\.moveGroupID)
+                .max() ?? 0
+        }
+        currentTurnMoveGroupID = nil
+        pendingMenhirMoveGroupID = nil
+
+        let boardSnapshot = updatedBoard
+        let topologySnapshot = rebuiltTopology
+        let highlightsSnapshot = lastMovesHighlights
+        await actions {
+            GameAction.updateBoard(boardSnapshot)
+            GameAction.updateTopology(topologySnapshot)
+            GameAction.setCurrentTile(placedTile.definition)
+            GameAction.setDraftRotation(placedTile.instance.rotation)
+            GameAction.setMeepleOptions(nil)
+            GameAction.setMeepleHighlights(.empty)
+            GameAction.setLastMovesHighlights(highlightsSnapshot)
+            GameAction.setPlacementMessage(nil)
+            GameAction.setPhase(.placement)
+        }
+    }
+
+    private func rebuildTopology(
+        for board: BoardSnapshot,
+        preserving previousTopology: TopologySnapshot
+    ) async -> TopologySnapshot {
+        await topologyManager.reset()
+
+        let orderedTiles = board.tilesMap.values.sorted { lhs, rhs in
+            let lc = lhs.instance.coordinate
+            let rc = rhs.instance.coordinate
+            if lc.y == rc.y { return lc.x < rc.x }
+            return lc.y < rc.y
+        }
+
+        var progressiveBoard = BoardSnapshot()
+        for tile in orderedTiles {
+            _ = await topologyManager.integrate(tile: tile, board: progressiveBoard)
+            progressiveBoard.place(tile)
+        }
+
+        var rebuilt = await topologyManager.snapshot()
+        let occupants = previousTopology.features.values.flatMap(\.occupants)
+        for occupant in occupants {
+            guard let placement = occupant.placement else { continue }
+
+            let featureID: FeatureID? = {
+                if let connectionID = placement.connectionID {
+                    return rebuilt.tileFeatures[placement.coordinate]?[connectionID]
+                }
+                return rebuilt.tileFeatures[placement.coordinate]?.values.first
+            }()
+
+            guard let featureID else { continue }
+            rebuilt = await topologyManager.occupy(feature: featureID, with: occupant)
+        }
+
+        return rebuilt
     }
 
     private func recordLastMoveDescriptionIfPossible() async {

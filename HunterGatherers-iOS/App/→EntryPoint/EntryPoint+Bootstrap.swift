@@ -78,6 +78,11 @@ extension EntryPoint {
     }
 
     @MainActor
+    static func popLastHotseatMove() async {
+        _ = await HotseatGameStore.shared.popLastMove()
+    }
+
+    @MainActor
     private static func restoreHotseatGame(_ save: HotseatSave) async {
         await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(true) }
         defer { Task { @MainActor in await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(false) } } }
@@ -91,6 +96,8 @@ extension EntryPoint {
 
     private static func makeEffect(for move: HotseatMove) -> GameEffect {
         switch move {
+        case let .commitTurn(request):
+            return .commitTurn(request)
         case let .setDraftRotation(rotation):
             return .setDraftRotation(rotation)
         case let .placeTile(coordinate, rotation):

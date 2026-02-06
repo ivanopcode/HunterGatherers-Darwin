@@ -2,6 +2,7 @@ import Foundation
 import HunterGatherersCore
 
 public enum HotseatMove: Codable, Sendable {
+    case commitTurn(TurnCommitRequest)
     case setDraftRotation(Rotation)
     case placeTile(coordinate: Coordinate, rotation: Rotation)
     case placeMeeple(featureID: FeatureID, pose: MeeplePose, coordinate: Coordinate, connectionID: Int)

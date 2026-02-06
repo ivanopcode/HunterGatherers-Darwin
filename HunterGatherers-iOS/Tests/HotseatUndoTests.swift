@@ -35,6 +35,57 @@ struct HotseatUndoTests {
     }
 
     @Test
+    func commitTurnCompactsTrailingProvisionalTileMove() async throws {
+        let suiteName = "HotseatUndoTests.commitTurnCompactsTrailingProvisionalTileMove"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = HotseatGameStore(defaults: { UserDefaults(suiteName: suiteName) ?? .standard })
+        let setup = makeSetup()
+        await store.startNewGame(setup: setup)
+
+        let coordinate = Coordinate(x: 1, y: 2)
+        let rotation = Rotation.degrees90
+        await store.appendMove(.placeTile(coordinate: coordinate, rotation: rotation))
+        await store.appendMove(.commitTurn(.init(
+            coordinate: coordinate,
+            rotation: rotation,
+            pieceAction: .pass
+        )))
+
+        let save = try #require(await store.load())
+        #expect(save.moves.count == 1)
+        #expect(save.moves[0].isCommitTurn)
+        #expect(save.undoLowerBound == 1)
+    }
+
+    @Test
+    func commitTurnCompactsTrailingProvisionalTileMoveWhenRotationChanged() async throws {
+        let suiteName = "HotseatUndoTests.commitTurnCompactsTrailingProvisionalTileMoveWhenRotationChanged"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = HotseatGameStore(defaults: { UserDefaults(suiteName: suiteName) ?? .standard })
+        let setup = makeSetup()
+        await store.startNewGame(setup: setup)
+
+        let coordinate = Coordinate(x: 1, y: 2)
+        await store.appendMove(.placeTile(coordinate: coordinate, rotation: .degrees0))
+        await store.appendMove(.commitTurn(.init(
+            coordinate: coordinate,
+            rotation: .degrees90,
+            pieceAction: .pass
+        )))
+
+        let save = try #require(await store.load())
+        #expect(save.moves.count == 1)
+        #expect(save.moves[0].isCommitTurn)
+        #expect(save.undoLowerBound == 1)
+    }
+
+    @Test
     func undoTurnToStartReturnsNilWhenNoMovesRecorded() async throws {
         let suiteName = "HotseatUndoTests.undoTurnToStartReturnsNilWhenNoMovesRecorded"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -134,6 +185,11 @@ struct HotseatUndoTests {
 private extension HotseatMove {
     var isPlaceTile: Bool {
         if case .placeTile = self { return true }
+        return false
+    }
+
+    var isCommitTurn: Bool {
+        if case .commitTurn = self { return true }
         return false
     }
 
