@@ -245,6 +245,12 @@ extension UI.GameBoard {
                 preferences.set(turnBackgroundNotificationsEnabled, for: .turnBackgroundNotificationsEnabled)
             }
         }
+
+        @Published var tileControlsEdgePriority: GameBoardLogic.TileControlsEdgePriority = .southRightLeftNorth {
+            didSet {
+                preferences.set(tileControlsEdgePriority.rawValue, for: .tileControlsEdgePriority)
+            }
+        }
         
         enum FeatureOverlayMode: String, CaseIterable, Identifiable {
             case hidden = "Hidden"
@@ -351,6 +357,9 @@ extension UI.GameBoard {
             self.turnHapticsEnabled = preferences.bool(for: .turnHapticsEnabled) ?? true
             self.turnSoundsEnabled = preferences.bool(for: .turnSoundsEnabled) ?? true
             self.turnBackgroundNotificationsEnabled = preferences.bool(for: .turnBackgroundNotificationsEnabled) ?? false
+            self.tileControlsEdgePriority = preferences.string(for: .tileControlsEdgePriority)
+                .flatMap(GameBoardLogic.TileControlsEdgePriority.init(rawValue:))
+                ?? .southRightLeftNorth
         }
 
         func reduce(with action: any Relux.Action) async {

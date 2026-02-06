@@ -22,6 +22,7 @@ extension UI.GameBoard {
             let activePlayer: PlayerColor
         }
 
+        private let placementValidator = PlacementValidator()
         @State private var lastSignaledTurnStart: TurnStartSignature?
 
         var body: some SwiftUI.View {
@@ -42,7 +43,7 @@ extension UI.GameBoard {
 	                    viewerPlayerColor: viewerPlayerColor,
 	                    displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
 	                    onPlaceTile: placeTile,
-	                    onSetDraftRotation: setDraftRotation,
+                    onRotatePlacedTile: rotatePlacedTile,
 	                    onPlaceMeeple: placeMeeple,
 	                    onPlaceHut: placeHut,
 	                    onReturnMeeple: returnMeeple,
@@ -267,8 +268,24 @@ extension UI.GameBoard {
         private func placeTile(_ request: TilePlacementRequest) {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
+                guard let definition = state.currentTile else { return }
+                if !state.boardSnapshot.isEmpty,
+                   state.boardSnapshot.neighbors(of: request.coordinate).isEmpty {
+                    await actions { GameAction.setPlacementMessage("Cannot place tile there.") }
+                    return
+                }
+                let validation = placementValidator.validate(
+                    definition: definition,
+                    at: request.coordinate,
+                    rotation: request.rotation,
+                    on: state.boardSnapshot
+                )
+                guard validation.isValid else {
+                    await actions { GameAction.setPlacementMessage("Cannot place tile there.") }
+                    return
+                }
+
                 if isMultiplayerMatchActive {
-                    guard let tile = state.currentTile else { return }
                     let commandID = UUID()
                     // Optimistic UI: immediately show the placed tile locally (overlay only), but keep the
                     // underlying game loop authoritative. The optimistic state is cleared only when we observe
@@ -276,54 +293,41 @@ extension UI.GameBoard {
                     await actions {
                         UI.GameBoard.Action.setOptimisticPlacement(.init(
                             commandID: commandID,
-                            tile: tile,
+                            tile: definition,
                             coordinate: request.coordinate,
                             rotation: request.rotation
                         ))
                         MultiplayerEffect.submit(commandID: commandID, command: .placeTile(coordinate: request.coordinate, rotation: request.rotation))
                     }
                 } else {
-                    let tileID = state.currentTile?.id
+                    let tileID = definition.id
                     let wasEmpty = state.boardSnapshot.tile(at: request.coordinate) == nil
                     await actions { GameEffect.placeTile(request) }
-                    guard wasEmpty, let tileID else { return }
+                    guard wasEmpty else { return }
                     guard state.boardSnapshot.tile(at: request.coordinate)?.definition.id == tileID else { return }
                     await EntryPoint.recordHotseatMove(.placeTile(coordinate: request.coordinate, rotation: request.rotation))
                 }
             }
         }
 
-        private func setDraftRotation(_ rotation: Rotation) {
-            guard isGameInputEnabled else { return }
-            Task { @MainActor in
-                await actions { GameEffect.setDraftRotation(rotation) }
-                guard !isMultiplayerMatchActive else { return }
-                guard state.currentTile != nil else { return }
-                await EntryPoint.recordHotseatMove(.setDraftRotation(rotation))
-            }
-        }
-
         private func placeMeeple(_ request: MeeplePlacementRequest) {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
-                if isMultiplayerMatchActive {
-                    let commandID = UUID()
-                    await actions {
-                        MultiplayerEffect.submit(commandID: commandID, command: .placeMeeple(
-                            featureID: request.featureID,
-                            pose: request.pose,
-                            coordinate: request.coordinate,
-                            connectionID: request.connectionID
-                        ))
-                    }
-                } else {
-                    await actions { GameEffect.placeMeeple(request) }
-                    await EntryPoint.recordHotseatMove(.placeMeeple(
+                let commit = TurnCommitRequest(
+                    coordinate: request.coordinate,
+                    rotation: committedRotation(at: request.coordinate),
+                    pieceAction: .placeMeeple(
                         featureID: request.featureID,
                         pose: request.pose,
-                        coordinate: request.coordinate,
                         connectionID: request.connectionID
-                    ))
+                    )
+                )
+                if isMultiplayerMatchActive {
+                    let commandID = UUID()
+                    await actions { MultiplayerEffect.submit(commandID: commandID, command: .commitTurn(commit)) }
+                } else {
+                    await actions { GameEffect.commitTurn(commit) }
+                    await EntryPoint.recordHotseatMove(.commitTurn(commit))
                 }
             }
         }
@@ -331,22 +335,17 @@ extension UI.GameBoard {
         private func placeHut(_ request: HutPlacementRequest) {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
+                let commit = TurnCommitRequest(
+                    coordinate: request.coordinate,
+                    rotation: committedRotation(at: request.coordinate),
+                    pieceAction: .placeHut(featureID: request.featureID, connectionID: request.connectionID)
+                )
                 if isMultiplayerMatchActive {
                     let commandID = UUID()
-                    await actions {
-                        MultiplayerEffect.submit(commandID: commandID, command: .placeHut(
-                            featureID: request.featureID,
-                            coordinate: request.coordinate,
-                            connectionID: request.connectionID
-                        ))
-                    }
+                    await actions { MultiplayerEffect.submit(commandID: commandID, command: .commitTurn(commit)) }
                 } else {
-                    await actions { GameEffect.placeHut(request) }
-                    await EntryPoint.recordHotseatMove(.placeHut(
-                        featureID: request.featureID,
-                        coordinate: request.coordinate,
-                        connectionID: request.connectionID
-                    ))
+                    await actions { GameEffect.commitTurn(commit) }
+                    await EntryPoint.recordHotseatMove(.commitTurn(commit))
                 }
             }
         }
@@ -354,14 +353,33 @@ extension UI.GameBoard {
         private func passMeepleAction() {
             guard isGameInputEnabled else { return }
             Task { @MainActor in
+                let coordinate = state.meepleHighlights.tileCoordinate
+                let commit = TurnCommitRequest(
+                    coordinate: coordinate,
+                    rotation: committedRotation(at: coordinate),
+                    pieceAction: .pass
+                )
                 if isMultiplayerMatchActive {
                     let commandID = UUID()
-                    await actions { MultiplayerEffect.submit(commandID: commandID, command: .passMeepleAction) }
+                    await actions { MultiplayerEffect.submit(commandID: commandID, command: .commitTurn(commit)) }
                 } else {
-                    await actions { GameEffect.passMeepleAction }
-                    await EntryPoint.recordHotseatMove(.passMeepleAction)
+                    await actions { GameEffect.commitTurn(commit) }
+                    await EntryPoint.recordHotseatMove(.commitTurn(commit))
                 }
             }
+        }
+
+        private func rotatePlacedTile(_ coordinate: Coordinate, _ rotation: Rotation) {
+            guard !isMultiplayerMatchActive else { return }
+            guard isGameInputEnabled else { return }
+            guard state.phase == .meepleAction else { return }
+            Task { @MainActor in
+                await actions { GameEffect.rotateCommittedTile(.init(coordinate: coordinate, rotation: rotation)) }
+            }
+        }
+
+        private func committedRotation(at coordinate: Coordinate) -> Rotation {
+            state.boardSnapshot.tile(at: coordinate)?.instance.rotation ?? state.draftRotation
         }
 
         private func returnMeeple(_ target: ShamanTarget) {
@@ -393,6 +411,11 @@ extension UI.GameBoard {
             guard !isMultiplayerMatchActive else { return }
             guard state.phase == .placement || state.phase == .meepleAction else { return }
             Task { @MainActor in
+                if state.phase == .meepleAction {
+                    await actions { GameEffect.undoCommittedTilePlacement }
+                    await EntryPoint.popLastHotseatMove()
+                    return
+                }
                 await EntryPoint.undoLastHotseatMove()
             }
         }

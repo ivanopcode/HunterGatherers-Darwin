@@ -7,6 +7,28 @@ import HunterGatherersGameLoop
 /// Pure helper functions for GameBoard rendering and geometry.
 enum GameBoardLogic {
     static let baseTileSize: CGFloat = 96
+    enum TileControlsEdgePriority: String, CaseIterable, Sendable {
+        case southRightLeftNorth
+        case southLeftRightNorth
+
+        var displayLabel: String {
+            switch self {
+            case .southRightLeftNorth:
+                return "Bottom, Right, Left, Top"
+            case .southLeftRightNorth:
+                return "Bottom, Left, Right, Top"
+            }
+        }
+
+        var directions: [Direction] {
+            switch self {
+            case .southRightLeftNorth:
+                return [.south, .east, .west, .north]
+            case .southLeftRightNorth:
+                return [.south, .west, .east, .north]
+            }
+        }
+    }
     enum Palette {
         case forest
         case grass
@@ -199,14 +221,83 @@ enum GameBoardLogic {
 
     /// Chooses an edge for per-tile controls around the active tile.
     ///
-    /// Priority: S → E → W → N. Picks the first edge with no adjacent tile.
+    /// Picks the first unoccupied edge according to the provided priority.
     /// Falls back to `.south` if all edges have adjacent tiles.
-    static func tileControlsEdge(for coordinate: Coordinate, board: BoardSnapshot) -> Direction {
+    static func tileControlsEdge(
+        for coordinate: Coordinate,
+        board: BoardSnapshot,
+        priority: TileControlsEdgePriority = .southRightLeftNorth
+    ) -> Direction {
         let neighbors = board.neighbors(of: coordinate)
-        for direction in [Direction.south, .east, .west, .north] {
+        for direction in priority.directions {
             if neighbors[direction] == nil { return direction }
         }
         return .south
+    }
+
+    static func edgeControlPoint(
+        for edge: Direction,
+        tileRect: CGRect,
+        controlSize: CGSize,
+        gap: CGFloat
+    ) -> CGPoint {
+        switch edge {
+        case .north:
+            let offset = (controlSize.height / 2) + gap
+            return CGPoint(x: tileRect.midX, y: tileRect.minY - offset)
+        case .east:
+            let offset = (controlSize.width / 2) + gap
+            return CGPoint(x: tileRect.maxX + offset, y: tileRect.midY)
+        case .west:
+            let offset = (controlSize.width / 2) + gap
+            return CGPoint(x: tileRect.minX - offset, y: tileRect.midY)
+        case .south, .center:
+            let offset = (controlSize.height / 2) + gap
+            return CGPoint(x: tileRect.midX, y: tileRect.maxY + offset)
+        }
+    }
+
+    /// Clamps controls to the visible region while preserving their selected side of the tile.
+    ///
+    /// - South/North controls clamp only on X.
+    /// - East/West controls clamp only on Y.
+    static func clampedControlPointPreservingEdge(
+        _ point: CGPoint,
+        edge: Direction,
+        controlSize: CGSize,
+        boardSize: CGSize,
+        reservedBottomFraction: CGFloat,
+        padding: CGFloat
+    ) -> CGPoint {
+        guard boardSize != .zero else { return point }
+
+        let halfWidth = controlSize.width / 2
+        let halfHeight = controlSize.height / 2
+
+        let minX = padding + halfWidth
+        let maxX = boardSize.width - padding - halfWidth
+
+        let minY = padding + halfHeight
+        let maxY = (boardSize.height * (1 - reservedBottomFraction)) - padding - halfHeight
+
+        switch edge {
+        case .north, .south, .center:
+            let clampedX: CGFloat
+            if maxX < minX {
+                clampedX = boardSize.width / 2
+            } else {
+                clampedX = min(max(point.x, minX), maxX)
+            }
+            return CGPoint(x: clampedX, y: point.y)
+        case .east, .west:
+            let clampedY: CGFloat
+            if maxY < minY {
+                clampedY = boardSize.height / 2
+            } else {
+                clampedY = min(max(point.y, minY), maxY)
+            }
+            return CGPoint(x: point.x, y: clampedY)
+        }
     }
 
     /// Clamps a control point so the control stays within the visible board area.

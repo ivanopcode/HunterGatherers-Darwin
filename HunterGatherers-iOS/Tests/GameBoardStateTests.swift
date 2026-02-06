@@ -169,6 +169,29 @@ struct GameBoardStateTests {
         #expect(renderable.connectionLookup[3]?.featureType == .lake)
         #expect(renderable.connectionLookup[99] == nil) // non-existent ID
     }
+
+    @Test
+    @MainActor
+    func defaultsTileControlsPriorityWhenNotPersisted() {
+        let state = UI.GameBoard.GameBoardState(
+            sorter: FakeSorter(result: []),
+            preferences: InMemoryPreferencesStore()
+        )
+        #expect(state.tileControlsEdgePriority == .southRightLeftNorth)
+    }
+
+    @Test
+    @MainActor
+    func loadsPersistedTileControlsPriority() {
+        let preferences = InMemoryPreferencesStore()
+        preferences.set(GameBoardLogic.TileControlsEdgePriority.southLeftRightNorth.rawValue, for: .tileControlsEdgePriority)
+
+        let state = UI.GameBoard.GameBoardState(
+            sorter: FakeSorter(result: []),
+            preferences: preferences
+        )
+        #expect(state.tileControlsEdgePriority == .southLeftRightNorth)
+    }
 }
 
 private actor FakeSorter: GameBoardTileSorting {
@@ -192,5 +215,46 @@ private extension Dictionary where Key == Coordinate, Value == BoardTile {
             snapshot.place(tile)
         }
         return snapshot
+    }
+}
+
+@MainActor
+private final class InMemoryPreferencesStore: GameBoardPreferencesStoring {
+    private var boolValues: [GameBoardPreferenceKey: Bool] = [:]
+    private var intValues: [GameBoardPreferenceKey: Int] = [:]
+    private var stringValues: [GameBoardPreferenceKey: String] = [:]
+
+    func bool(for key: GameBoardPreferenceKey) -> Bool? {
+        boolValues[key]
+    }
+
+    func set(_ value: Bool, for key: GameBoardPreferenceKey) {
+        boolValues[key] = value
+    }
+
+    func integer(for key: GameBoardPreferenceKey) -> Int? {
+        intValues[key]
+    }
+
+    func set(_ value: Int, for key: GameBoardPreferenceKey) {
+        intValues[key] = value
+    }
+
+    func string(for key: GameBoardPreferenceKey) -> String? {
+        stringValues[key]
+    }
+
+    func set(_ value: String, for key: GameBoardPreferenceKey) {
+        stringValues[key] = value
+    }
+
+    func hasValue(for key: GameBoardPreferenceKey) -> Bool {
+        boolValues[key] != nil || intValues[key] != nil || stringValues[key] != nil
+    }
+
+    func removeValue(for key: GameBoardPreferenceKey) {
+        boolValues.removeValue(forKey: key)
+        intValues.removeValue(forKey: key)
+        stringValues.removeValue(forKey: key)
     }
 }

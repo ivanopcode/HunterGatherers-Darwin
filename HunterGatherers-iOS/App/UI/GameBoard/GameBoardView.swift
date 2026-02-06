@@ -59,6 +59,7 @@ extension UI.GameBoard {
 		            let displayLinkLayer: AnyView
 		            let optimisticPlacementOverlayView: AnyView
 		            let dragGhostOverlayView: AnyView
+                    let temporaryIllegalRotationOverlayView: AnyView
 		            let stagedPlacementControlsOverlay: AnyView
 		            let shamanSelectionMenusOverlay: AnyView
 		            let meepleActionMenusOverlay: AnyView
@@ -88,6 +89,8 @@ extension UI.GameBoard {
 		                    optimisticPlacementOverlayView
 
 		                    dragGhostOverlayView
+
+		                    temporaryIllegalRotationOverlayView
 		                    
 		                    stagedPlacementControlsOverlay
 
@@ -178,6 +181,14 @@ extension UI.GameBoard {
                         .foregroundStyle(.primary)
                         .tint(.blue)
 
+                    Picker("Controls Priority", selection: $state.tileControlsEdgePriority) {
+                        ForEach(GameBoardLogic.TileControlsEdgePriority.allCases, id: \.self) { priority in
+                            Text(priority.displayLabel).tag(priority)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .font(.caption)
+
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle("Keep screen awake", isOn: $state.keepScreenAwakeEnabled)
                             .font(.caption)
@@ -242,7 +253,7 @@ extension UI.GameBoard {
 	        let viewerPlayerColor: PlayerColor?
 	        let displayNameOverrides: [PlayerColor: String]
         let onPlaceTile: (TilePlacementRequest) -> Void
-        let onSetDraftRotation: (Rotation) -> Void
+        let onRotatePlacedTile: (Coordinate, Rotation) -> Void
 	        let onPlaceMeeple: (MeeplePlacementRequest) -> Void
 	        let onPlaceHut: (HutPlacementRequest) -> Void
 	        let onReturnMeeple: (ShamanTarget) -> Void
@@ -266,6 +277,8 @@ extension UI.GameBoard {
         @State private var moveSummaryDismissTask: Task<Void, Never>?
         @State private var huntingTrapSummary: HuntingTrapSummary?
         @State private var huntingTrapDismissTask: Task<Void, Never>?
+        @State private var stagedRotation: Rotation = .degrees0
+        @State private var temporaryIllegalCommittedRotation: Rotation?
         @GestureState private var isDraggingTile: Bool = false
         /// Active camera animation driven by `CADisplayLink` (`DisplayLinkView`).
         @State private var cameraAnimation: CameraAnimation?
@@ -315,6 +328,10 @@ extension UI.GameBoard {
             )
         }
 
+        private var isMeepleRotationTemporarilyIllegal: Bool {
+            state.phase == .meepleAction && temporaryIllegalCommittedRotation != nil
+        }
+
 	        var body: some View {
 	            GeometryReader { proxy in
 	                boardContent(proxy: proxy)
@@ -329,7 +346,8 @@ extension UI.GameBoard {
 		                displayLinkLayer: AnyView(displayLinkLayer),
 		                optimisticPlacementOverlayView: AnyView(optimisticPlacementOverlayView),
 		                dragGhostOverlayView: AnyView(dragGhostOverlayView),
-		                stagedPlacementControlsOverlay: AnyView(stagedPlacementControlsOverlay(boardSize: proxy.size)),
+                        temporaryIllegalRotationOverlayView: AnyView(temporaryIllegalRotationOverlayView(boardSize: proxy.size)),
+		                stagedPlacementControlsOverlay: AnyView(EmptyView()),
 		                shamanSelectionMenusOverlay: AnyView(shamanSelectionMenusOverlay(boardSize: proxy.size)),
 		                meepleActionMenusOverlay: AnyView(meepleActionMenusOverlay(boardSize: proxy.size)),
 		                meepleActionTileControlsOverlay: AnyView(meepleActionTileControlsOverlay(boardSize: proxy.size)),
@@ -349,6 +367,7 @@ extension UI.GameBoard {
 	            view = AnyView(view.onAppear {
 	                boardSize = proxy.size
 	                boardFrame = proxy.frame(in: .global)
+                stagedRotation = state.draftRotation
 	                refreshTurnNotificationsAuthorization()
 	            })
 
@@ -380,6 +399,8 @@ extension UI.GameBoard {
 
 		            view = AnyView(view.onChange(of: state.currentTile?.id) { _, _ in
 		                resetDrag()
+                    stagedRotation = state.draftRotation
+                        temporaryIllegalCommittedRotation = nil
 		                updateSuppressedPreviewState()
 		                if state.phase == .placement, state.currentTile != nil {
 		                    placementOverlay = nil
@@ -387,7 +408,8 @@ extension UI.GameBoard {
 		                }
 		            })
 
-		            view = AnyView(view.onChange(of: state.draftRotation) { _, _ in
+		            view = AnyView(view.onChange(of: state.draftRotation) { _, newRotation in
+                    stagedRotation = newRotation
 		                updatePlacementValidityForStagedCoordinateIfNeeded()
 		            })
 
@@ -482,12 +504,20 @@ extension UI.GameBoard {
 
 	            view = AnyView(view.onChange(of: state.tiles.count) { _, _ in
 	                clearPlacementOverlayIfCommitted()
+                updatePlacementValidityForStagedCoordinateIfNeeded()
 	            })
 
 	            view = AnyView(view.onChange(of: state.phase) { _, newPhase in
+                    if newPhase != .meepleAction {
+                        temporaryIllegalCommittedRotation = nil
+                    }
 	                restoreCameraAfterTurnIfNeeded(for: newPhase)
 	                restoreCameraAfterUndoIfNeeded(for: newPhase)
 	            })
+
+                view = AnyView(view.onChange(of: state.meepleHighlights.tileCoordinate) { _, _ in
+                    temporaryIllegalCommittedRotation = nil
+                })
 
 	            view = AnyView(view.onChange(of: state.focusCoordinate) { _, coordinate in
 	                guard let coordinate else { return }
@@ -601,6 +631,20 @@ extension UI.GameBoard {
 	            }
 	        }
 
+        @ViewBuilder
+        private func temporaryIllegalRotationOverlayView(boardSize: CGSize) -> some View {
+            if state.phase == .meepleAction,
+               let rotation = temporaryIllegalCommittedRotation,
+               let tile = state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) {
+                optimisticOverlay(
+                    tile: tile.definition,
+                    coordinate: tile.instance.coordinate,
+                    rotation: rotation,
+                    canvasSize: boardSize
+                )
+            }
+        }
+
 	        @ViewBuilder
 	        private func stagedPlacementControlsOverlay(boardSize: CGSize) -> some View {
 	            if state.phase == .placement,
@@ -612,6 +656,7 @@ extension UI.GameBoard {
 	                StagedPlacementControlsOverlay(
 	                    coordinate: coordinate,
 	                    board: state.boardSnapshot,
+                    edgePriority: state.tileControlsEdgePriority,
 	                    zoom: zoom,
 	                    boardOffset: boardOffset,
 	                    boardSize: boardSize,
@@ -627,6 +672,7 @@ extension UI.GameBoard {
         @ViewBuilder
         private func meepleActionMenusOverlay(boardSize: CGSize) -> some View {
             if state.phase == .meepleAction,
+               !isMeepleRotationTemporarilyIllegal,
                !state.isShamanSelectionActive,
                isInputEnabled,
                !isCameraAnimating,
@@ -657,13 +703,17 @@ extension UI.GameBoard {
 	                MeepleActionTileControlsOverlay(
 	                    coordinate: state.meepleHighlights.tileCoordinate,
 	                    board: state.boardSnapshot,
+                    edgePriority: state.tileControlsEdgePriority,
 	                    zoom: zoom,
 	                    boardOffset: boardOffset,
 	                    boardSize: boardSize,
 	                    tileSize: tileSize,
 	                    showsUndo: !isMultiplayerMatchActive,
 	                    onUndo: onUndo,
-	                    onPassMeepleAction: onPassMeepleAction
+                    onRotateCounterClockwise: rotateCommittedCounterClockwise,
+                    onRotateClockwise: rotateCommittedClockwise,
+                    isConfirmEnabled: !isMeepleRotationTemporarilyIllegal,
+                    onConfirmTurn: confirmMeepleAction
 	                )
 	            }
 	        }
@@ -698,9 +748,25 @@ extension UI.GameBoard {
 
 	        private func confirmStagedPlacement() {
 	            guard isInputEnabled else { return }
+            guard state.phase == .placement else { return }
 	            guard let coordinate = dragCoordinate else { return }
-	            guard placementIsValid else { return }
 	            guard let tile = state.currentTile else { return }
+            if !state.boardSnapshot.isEmpty,
+               state.boardSnapshot.neighbors(of: coordinate).isEmpty {
+                placementIsValid = false
+                return
+            }
+            let validation = validator.validate(
+                definition: tile,
+                at: coordinate,
+                rotation: draftRotation,
+                on: state.boardSnapshot
+            )
+            guard validation.isValid else {
+                placementIsValid = false
+                return
+            }
+            placementIsValid = true
 
 	            acknowledgeLastMoves()
 
@@ -717,6 +783,7 @@ extension UI.GameBoard {
 	        private struct StagedPlacementControlsOverlay: View {
 	            let coordinate: Coordinate
 	            let board: BoardSnapshot
+            let edgePriority: GameBoardLogic.TileControlsEdgePriority
 	            let zoom: CGFloat
 	            let boardOffset: CGSize
 	            let boardSize: CGSize
@@ -737,18 +804,27 @@ extension UI.GameBoard {
 	                    height: scaledTileSize
 	                )
 
+	                let edge = GameBoardLogic.tileControlsEdge(for: coordinate, board: board, priority: edgePriority)
 	                let scale = max(0.5, min(3.0, zoom))
-	                let buttonSize = 32 * scale
-	                let spacing = 10 * scale
+                    let spacingRatio = CGFloat(10.0 / 32.0)
+                    let isVertical = edge == .east || edge == .west
+                    let maxButtonSize = scaledTileSize / (3 + (2 * spacingRatio))
+	                let buttonSize = min(32 * scale, maxButtonSize)
+	                let spacing = min(10 * scale, buttonSize * spacingRatio)
 	                let controlSize = CGSize(
-	                    width: (buttonSize * 3) + (spacing * 2),
-	                    height: buttonSize
+                        width: isVertical ? buttonSize : ((buttonSize * 3) + (spacing * 2)),
+                        height: isVertical ? ((buttonSize * 3) + (spacing * 2)) : buttonSize
 	                )
 
-	                let edge = GameBoardLogic.tileControlsEdge(for: coordinate, board: board)
-	                let rawPoint = controlPoint(for: edge, tileRect: tileRect, controlSize: controlSize, scale: scale)
-	                let point = GameBoardLogic.clampedControlPoint(
+	                let rawPoint = GameBoardLogic.edgeControlPoint(
+                        for: edge,
+                        tileRect: tileRect,
+                        controlSize: controlSize,
+                        gap: 6
+                    )
+	                let point = GameBoardLogic.clampedControlPointPreservingEdge(
 	                    rawPoint,
+                        edge: edge,
 	                    controlSize: controlSize,
 	                    boardSize: boardSize,
 	                    reservedBottomFraction: UI.GameBoard.SheetDetent.peekFraction,
@@ -756,50 +832,68 @@ extension UI.GameBoard {
 	                )
 
 	                return ZStack(alignment: .topLeading) {
-	                    HStack(spacing: spacing) {
-	                        TileControlButton(
-	                            systemImage: "rotate.left",
-	                            size: buttonSize,
-	                            scale: scale,
-	                            isEnabled: true,
-	                            tint: .white,
-	                            onTap: onRotateCounterClockwise
-	                        )
-	                        TileControlButton(
-	                            systemImage: "checkmark",
-	                            size: buttonSize,
-	                            scale: scale,
-	                            isEnabled: isPlacementValid,
-	                            tint: isPlacementValid ? .white : .white.opacity(0.4),
-	                            fill: isPlacementValid ? Color.green.opacity(0.85) : Color.black.opacity(0.55),
-	                            onTap: onConfirm
-	                        )
-	                        TileControlButton(
-	                            systemImage: "rotate.right",
-	                            size: buttonSize,
-	                            scale: scale,
-	                            isEnabled: true,
-	                            tint: .white,
-	                            onTap: onRotateClockwise
-	                        )
-	                    }
-	                    .position(point)
+                    Group {
+                        if isVertical {
+                            VStack(spacing: spacing) {
+                                TileControlButton(
+                                    systemImage: "rotate.left",
+                                    size: buttonSize,
+                                    scale: scale,
+                                    isEnabled: true,
+                                    tint: .white,
+                                    onTap: onRotateCounterClockwise
+                                )
+                                TileControlButton(
+                                    systemImage: "checkmark",
+                                    size: buttonSize,
+                                    scale: scale,
+                                    isEnabled: isPlacementValid,
+                                    tint: isPlacementValid ? .white : .white.opacity(0.4),
+                                    fill: isPlacementValid ? Color.green.opacity(0.85) : Color.black.opacity(0.55),
+                                    onTap: onConfirm
+                                )
+                                TileControlButton(
+                                    systemImage: "rotate.right",
+                                    size: buttonSize,
+                                    scale: scale,
+                                    isEnabled: true,
+                                    tint: .white,
+                                    onTap: onRotateClockwise
+                                )
+                            }
+                        } else {
+                            HStack(spacing: spacing) {
+                                TileControlButton(
+                                    systemImage: "rotate.left",
+                                    size: buttonSize,
+                                    scale: scale,
+                                    isEnabled: true,
+                                    tint: .white,
+                                    onTap: onRotateCounterClockwise
+                                )
+                                TileControlButton(
+                                    systemImage: "checkmark",
+                                    size: buttonSize,
+                                    scale: scale,
+                                    isEnabled: isPlacementValid,
+                                    tint: isPlacementValid ? .white : .white.opacity(0.4),
+                                    fill: isPlacementValid ? Color.green.opacity(0.85) : Color.black.opacity(0.55),
+                                    onTap: onConfirm
+                                )
+                                TileControlButton(
+                                    systemImage: "rotate.right",
+                                    size: buttonSize,
+                                    scale: scale,
+                                    isEnabled: true,
+                                    tint: .white,
+                                    onTap: onRotateClockwise
+                                )
+                            }
+                        }
+                    }
+                    .position(point)
 	                }
 	                .frame(width: boardSize.width, height: boardSize.height, alignment: .topLeading)
-	            }
-
-	            private func controlPoint(for edge: Direction, tileRect: CGRect, controlSize: CGSize, scale: CGFloat) -> CGPoint {
-	                let offset = (controlSize.height / 2) + (8 * scale)
-	                switch edge {
-	                case .north:
-	                    return CGPoint(x: tileRect.midX, y: tileRect.minY - offset)
-	                case .east:
-	                    return CGPoint(x: tileRect.maxX + offset, y: tileRect.midY)
-	                case .west:
-	                    return CGPoint(x: tileRect.minX - offset, y: tileRect.midY)
-	                case .south, .center:
-	                    return CGPoint(x: tileRect.midX, y: tileRect.maxY + offset)
-	                }
 	            }
 
 	            private struct TileControlButton: View {
@@ -836,13 +930,17 @@ extension UI.GameBoard {
 	        private struct MeepleActionTileControlsOverlay: View {
 	            let coordinate: Coordinate
 	            let board: BoardSnapshot
+            let edgePriority: GameBoardLogic.TileControlsEdgePriority
 	            let zoom: CGFloat
 	            let boardOffset: CGSize
 	            let boardSize: CGSize
 	            let tileSize: CGFloat
 	            let showsUndo: Bool
 	            let onUndo: () -> Void
-	            let onPassMeepleAction: () -> Void
+            let onRotateCounterClockwise: () -> Void
+            let onRotateClockwise: () -> Void
+            let isConfirmEnabled: Bool
+	            let onConfirmTurn: () -> Void
 
 	            var body: some View {
 	                let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: boardOffset)
@@ -855,19 +953,34 @@ extension UI.GameBoard {
 	                    height: scaledTileSize
 	                )
 
+	                let edge = GameBoardLogic.tileControlsEdge(for: coordinate, board: board, priority: edgePriority)
 	                let scale = max(0.5, min(3.0, zoom))
-	                let badgeSize = 28 * scale
-	                let passBadgeWidth = 56 * scale
-	                let spacing = 10 * scale
+                    let spacingRatio = CGFloat(10.0 / 28.0)
+                    let isVertical = edge == .east || edge == .west
+                    let canRotate = showsUndo
+                    let itemCount = (showsUndo ? 1 : 0) + (canRotate ? 2 : 0) + 1
+                    let maxBadgeSize: CGFloat = {
+                        let denominator = CGFloat(itemCount) + (CGFloat(max(0, itemCount - 1)) * spacingRatio)
+                        return scaledTileSize / max(1, denominator)
+                    }()
+	                let badgeSize = min(28 * scale, maxBadgeSize)
+	                let spacing = min(10 * scale, badgeSize * spacingRatio)
 	                let controlSize = CGSize(
-	                    width: showsUndo ? badgeSize + spacing + passBadgeWidth : passBadgeWidth,
-	                    height: badgeSize
+                        width: isVertical
+                            ? badgeSize
+                            : (CGFloat(itemCount) * badgeSize) + (CGFloat(max(0, itemCount - 1)) * spacing),
+                        height: isVertical ? (CGFloat(itemCount) * badgeSize) + (CGFloat(max(0, itemCount - 1)) * spacing) : badgeSize
 	                )
 
-	                let edge = GameBoardLogic.tileControlsEdge(for: coordinate, board: board)
-	                let rawPoint = controlPoint(for: edge, tileRect: tileRect, controlSize: controlSize, scale: scale)
-	                let point = GameBoardLogic.clampedControlPoint(
+	                let rawPoint = GameBoardLogic.edgeControlPoint(
+                        for: edge,
+                        tileRect: tileRect,
+                        controlSize: controlSize,
+                        gap: 6
+                    )
+	                let point = GameBoardLogic.clampedControlPointPreservingEdge(
 	                    rawPoint,
+                        edge: edge,
 	                    controlSize: controlSize,
 	                    boardSize: boardSize,
 	                    reservedBottomFraction: UI.GameBoard.SheetDetent.peekFraction,
@@ -875,44 +988,78 @@ extension UI.GameBoard {
 	                )
 
 	                return ZStack(alignment: .topLeading) {
-	                    HStack(spacing: spacing) {
-	                        if showsUndo {
-	                            Menu {
-	                                Button(action: onUndo) {
-	                                    Label("Undo Turn", systemImage: "arrow.uturn.backward")
-	                                }
-	                            } label: {
-	                                UndoTurnBadge(size: badgeSize, scale: scale)
-	                            }
-	                            .buttonStyle(.plain)
-	                        }
+                    Group {
+                        if isVertical {
+                            VStack(spacing: spacing) {
+                                if showsUndo {
+                                    Menu {
+                                        Button("Undo Placement", role: .destructive, action: onUndo)
+                                    } label: {
+                                        UndoTurnBadge(size: badgeSize, scale: scale)
+                                    }
+                                    .menuStyle(.button)
+                                    .buttonStyle(.plain)
+                                }
 
-	                        Menu {
-	                            Button(action: onPassMeepleAction) {
-	                                Label("Pass", systemImage: "arrow.right.circle")
+                                if canRotate {
+                                    Button(action: onRotateCounterClockwise) {
+                                        RotateBadge(systemImage: "rotate.left", size: badgeSize, scale: scale)
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button(action: onRotateClockwise) {
+                                        RotateBadge(systemImage: "rotate.right", size: badgeSize, scale: scale)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+
+                                Menu {
+                                    Button("Confirm Turn", action: onConfirmTurn)
+                                } label: {
+                                    ConfirmTurnCircleBadge(size: badgeSize, scale: scale, isEnabled: isConfirmEnabled)
+                                }
+                                .menuStyle(.button)
+                                .buttonStyle(.plain)
+                                .disabled(!isConfirmEnabled)
+                            }
+                        } else {
+	                        HStack(spacing: spacing) {
+	                            if showsUndo {
+                                    Menu {
+                                        Button("Undo Placement", role: .destructive, action: onUndo)
+                                    } label: {
+		                                    UndoTurnBadge(size: badgeSize, scale: scale)
+	                                }
+                                    .menuStyle(.button)
+		                                .buttonStyle(.plain)
 	                            }
-	                        } label: {
-	                            PassBadge(width: passBadgeWidth, height: badgeSize, scale: scale)
-	                        }
-	                        .buttonStyle(.plain)
-	                    }
-	                    .position(point)
+
+                            if canRotate {
+                                Button(action: onRotateCounterClockwise) {
+                                    RotateBadge(systemImage: "rotate.left", size: badgeSize, scale: scale)
+                                }
+                                .buttonStyle(.plain)
+
+                                Button(action: onRotateClockwise) {
+                                    RotateBadge(systemImage: "rotate.right", size: badgeSize, scale: scale)
+                                }
+	                                .buttonStyle(.plain)
+	                            }
+
+                                Menu {
+                                    Button("Confirm Turn", action: onConfirmTurn)
+                                } label: {
+	                                ConfirmTurnCircleBadge(size: badgeSize, scale: scale, isEnabled: isConfirmEnabled)
+	                            }
+                                .menuStyle(.button)
+		                            .buttonStyle(.plain)
+	                                .disabled(!isConfirmEnabled)
+		                        }
+                        }
+                    }
+                    .position(point)
 	                }
 	                .frame(width: boardSize.width, height: boardSize.height, alignment: .topLeading)
-	            }
-
-	            private func controlPoint(for edge: Direction, tileRect: CGRect, controlSize: CGSize, scale: CGFloat) -> CGPoint {
-	                let offset = (controlSize.height / 2) + (8 * scale)
-	                switch edge {
-	                case .north:
-	                    return CGPoint(x: tileRect.midX, y: tileRect.minY - offset)
-	                case .east:
-	                    return CGPoint(x: tileRect.maxX + offset, y: tileRect.midY)
-	                case .west:
-	                    return CGPoint(x: tileRect.minX - offset, y: tileRect.midY)
-	                case .south, .center:
-	                    return CGPoint(x: tileRect.midX, y: tileRect.maxY + offset)
-	                }
 	            }
 
 	            private struct UndoTurnBadge: View {
@@ -936,25 +1083,52 @@ extension UI.GameBoard {
 	                }
 	            }
 
-	            private struct PassBadge: View {
-	                let width: CGFloat
-	                let height: CGFloat
-	                let scale: CGFloat
+	            private struct ConfirmTurnCircleBadge: View {
+                let size: CGFloat
+                let scale: CGFloat
+                let isEnabled: Bool
 
-	                var body: some View {
-	                    Text("PASS")
-	                        .font(.system(size: 10 * scale, weight: .bold))
-	                        .foregroundStyle(.white)
-	                        .frame(width: width, height: height)
-	                        .background(Color.black.opacity(0.7))
-	                        .overlay(
-	                            RoundedRectangle(cornerRadius: 7 * scale)
-	                                .stroke(Color.white.opacity(0.65), lineWidth: 2 * scale)
-	                        )
-	                        .clipShape(RoundedRectangle(cornerRadius: 7 * scale))
-	                        .contentShape(RoundedRectangle(cornerRadius: 7 * scale))
-	                }
-	            }
+                var body: some View {
+                    let fill = isEnabled ? Color.black.opacity(0.7) : Color.black.opacity(0.45)
+                    let strokeOpacity = isEnabled ? 0.65 : 0.35
+                    let iconOpacity = isEnabled ? 1.0 : 0.45
+                    Circle()
+                        .fill(fill)
+                        .frame(width: size, height: size)
+                        .overlay(
+                            Circle()
+                                .stroke(Color.white.opacity(strokeOpacity), lineWidth: 2 * scale)
+                        )
+                        .overlay(
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10 * scale, weight: .bold))
+                                .foregroundStyle(.white.opacity(iconOpacity))
+                        )
+                        .contentShape(Circle())
+                }
+            }
+
+            private struct RotateBadge: View {
+                let systemImage: String
+                let size: CGFloat
+                let scale: CGFloat
+
+                var body: some View {
+                    Circle()
+                        .fill(Color.black.opacity(0.7))
+                        .frame(width: size, height: size)
+                        .overlay(
+                            Circle()
+                                .stroke(Color.white.opacity(0.65), lineWidth: 2 * scale)
+                        )
+                        .overlay(
+                            Image(systemName: systemImage)
+                                .font(.system(size: 10 * scale, weight: .bold))
+                                .foregroundStyle(.white)
+                        )
+                        .contentShape(Circle())
+                }
+            }
 	        }
 
         @ViewBuilder
@@ -1229,44 +1403,25 @@ extension UI.GameBoard {
             animateCamera(to: targetZoom, offset: targetOffset)
         }
 
-	        /// Zooms to the active tile for meeple placement, ensuring the tile remains visible above the
-	        /// peek sheet.
-	        private func focusMeepleAction(on coordinate: Coordinate) {
-	            guard boardSize != .zero else { return }
+        /// Zooms to the active tile for follower placement while preserving tile-centered framing.
+        private func focusMeepleAction(on coordinate: Coordinate) {
+            guard boardSize != .zero else { return }
 
-	            let desiredZoom = (boardSize.width * 0.8) / tileSize
-	            let targetZoom = max(zoom, min(maxZoom, max(minZoom, desiredZoom)))
-	            let centeredOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
-
-	            let scale = max(0.5, min(3.0, targetZoom))
-	            let badgeSize = 28 * scale
-	            let passBadgeWidth = 56 * scale
-	            let spacing = 10 * scale
-	            let showsUndo = !isMultiplayerMatchActive
-	            let controlSize = CGSize(
-	                width: showsUndo ? badgeSize + spacing + passBadgeWidth : passBadgeWidth,
-	                height: badgeSize
-	            )
-	            let edge = GameBoardLogic.tileControlsEdge(for: coordinate, board: state.boardSnapshot)
-	            let adjustedForControls = offsetEnsuringTileControlVisible(
-	                at: coordinate,
-	                zoom: targetZoom,
-	                offset: centeredOffset,
-	                edge: edge,
-	                controlSize: controlSize,
-	                scale: scale,
-	                padding: 10 * scale
-	            )
-
-	            let sheetFraction = SheetDetent.peekFraction
-	            let targetOffset = offsetEnsuringTileVisible(
-	                at: coordinate,
-	                zoom: targetZoom,
-	                offset: adjustedForControls,
-	                sheetFraction: sheetFraction,
-	                padding: 16
-	            )
-
+            let desiredZoom = (boardSize.width * 0.8) / tileSize
+            let targetZoom = fittedCenteredZoomAcrossEdges(
+                at: coordinate,
+                desiredZoom: desiredZoom,
+                minimumZoom: max(zoom, minZoomForMeepleMenus),
+                edges: [.south, .east, .west, .north]
+            ) { candidateZoom, edge in
+                meepleControlsSize(
+                    for: candidateZoom,
+                    showsUndo: !isMultiplayerMatchActive,
+                    showsRotate: !isMultiplayerMatchActive,
+                    edge: edge
+                )
+            }
+            let targetOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
             animateCamera(to: targetZoom, offset: targetOffset)
         }
 
@@ -1293,82 +1448,147 @@ extension UI.GameBoard {
             )
         }
 
-	        /// Adjusts a centered camera offset so the tile's bottom edge stays above a sheet detent.
-	        ///
-	        /// This is intentionally a pure calculation: the returned offset bakes in the final position so
-	        /// the auto-zoom lands correctly without needing a second “correction” animation.
-        private func offsetEnsuringTileVisible(
+        private func fittedCenteredZoom(
+            at coordinate: Coordinate,
+            desiredZoom: CGFloat,
+            minimumZoom: CGFloat,
+            controlSizeProvider: ((CGFloat) -> CGSize?)? = nil
+        ) -> CGFloat {
+            let floorZoom = max(minZoom, min(maxZoom, minimumZoom))
+            var candidate = max(floorZoom, min(maxZoom, desiredZoom))
+            while candidate >= floorZoom {
+                let controlSize = controlSizeProvider?(candidate)
+                if centeredLayoutFits(at: coordinate, zoom: candidate, controlSize: controlSize) {
+                    return candidate
+                }
+                candidate -= 0.05
+            }
+            return floorZoom
+        }
+
+        private func fittedCenteredZoomAcrossEdges(
+            at coordinate: Coordinate,
+            desiredZoom: CGFloat,
+            minimumZoom: CGFloat,
+            edges: [Direction],
+            controlSizeProvider: (CGFloat, Direction) -> CGSize?
+        ) -> CGFloat {
+            let floorZoom = max(minZoom, min(maxZoom, minimumZoom))
+            var candidate = max(floorZoom, min(maxZoom, desiredZoom))
+            while candidate >= floorZoom {
+                let fitsAllEdges = edges.allSatisfy { edge in
+                    centeredLayoutFits(
+                        at: coordinate,
+                        zoom: candidate,
+                        controlSize: controlSizeProvider(candidate, edge),
+                        edgeOverride: edge
+                    )
+                }
+                if fitsAllEdges {
+                    return candidate
+                }
+                candidate -= 0.05
+            }
+            return floorZoom
+        }
+
+        private func centeredLayoutFits(
             at coordinate: Coordinate,
             zoom: CGFloat,
-            offset: CGSize,
-            sheetFraction: CGFloat,
-            padding: CGFloat
+            controlSize: CGSize?,
+            edgeOverride: Direction? = nil
+        ) -> Bool {
+            guard boardSize != .zero else { return false }
+
+            let offset = offsetCenteringTile(at: coordinate, zoom: zoom)
+            let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: offset)
+            let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+            let scaledTileSize = tileSize * zoom
+            let tileRect = CGRect(
+                x: center.x - scaledTileSize / 2,
+                y: center.y - scaledTileSize / 2,
+                width: scaledTileSize,
+                height: scaledTileSize
+            )
+
+            let scale = max(0.5, min(3.0, zoom))
+            let padding = 10 * scale
+            let safeRect = CGRect(
+                x: padding,
+                y: padding,
+                width: boardSize.width - (padding * 2),
+                height: (boardSize.height * (1 - SheetDetent.peekFraction)) - (padding * 2)
+            )
+            guard safeRect.width > 0, safeRect.height > 0 else { return false }
+            guard safeRect.contains(tileRect) else { return false }
+            guard let controlSize else { return true }
+
+            let edge = edgeOverride ?? GameBoardLogic.tileControlsEdge(
+                for: coordinate,
+                board: state.boardSnapshot,
+                priority: state.tileControlsEdgePriority
+            )
+            let rawPoint = GameBoardLogic.edgeControlPoint(
+                for: edge,
+                tileRect: tileRect,
+                controlSize: controlSize,
+                gap: 6
+            )
+            let point = GameBoardLogic.clampedControlPointPreservingEdge(
+                rawPoint,
+                edge: edge,
+                controlSize: controlSize,
+                boardSize: boardSize,
+                reservedBottomFraction: SheetDetent.peekFraction,
+                padding: padding
+            )
+            let controlRect = CGRect(
+                x: point.x - (controlSize.width / 2),
+                y: point.y - (controlSize.height / 2),
+                width: controlSize.width,
+                height: controlSize.height
+            )
+
+            return safeRect.contains(controlRect) && !controlRect.intersects(tileRect)
+        }
+
+        private func stagedControlsSize(for zoom: CGFloat, edge: Direction) -> CGSize {
+            let scaledTileSize = tileSize * zoom
+            let scale = max(0.5, min(3.0, zoom))
+            let spacingRatio = CGFloat(10.0 / 32.0)
+            let isVertical = edge == .east || edge == .west
+            let maxButtonSize = scaledTileSize / (3 + (2 * spacingRatio))
+            let buttonSize = min(32 * scale, maxButtonSize)
+            let spacing = min(10 * scale, buttonSize * spacingRatio)
+            return CGSize(
+                width: isVertical ? buttonSize : ((buttonSize * 3) + (spacing * 2)),
+                height: isVertical ? ((buttonSize * 3) + (spacing * 2)) : buttonSize
+            )
+        }
+
+        private func meepleControlsSize(
+            for zoom: CGFloat,
+            showsUndo: Bool,
+            showsRotate: Bool,
+            edge: Direction
         ) -> CGSize {
-            guard boardSize != .zero else { return offset }
-
-            let boardCenterY = boardSize.height / 2
-            let tileRelativeY = -CGFloat(coordinate.y) * tileSize * zoom
-            let tileCenterY = boardCenterY + tileRelativeY + offset.height
-            let tileBottomY = tileCenterY + (tileSize * zoom / 2)
-
-            let sheetTopY = boardSize.height * (1 - sheetFraction)
-            let overlap = tileBottomY - sheetTopY + padding
-            guard overlap > 0 else { return offset }
-
-	            return CGSize(width: offset.width, height: offset.height - overlap)
-	        }
-
-	        /// Adjusts an offset so a per-tile control (e.g. undo/pass bar, staged rotate/confirm bar) stays visible.
-	        ///
-	        /// This keeps the control within the visible board rect and above the peek sheet area.
-	        private func offsetEnsuringTileControlVisible(
-	            at coordinate: Coordinate,
-	            zoom: CGFloat,
-	            offset: CGSize,
-	            edge: Direction,
-	            controlSize: CGSize,
-	            scale: CGFloat,
-	            padding: CGFloat
-	        ) -> CGSize {
-	            guard boardSize != .zero else { return offset }
-
-	            let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: offset)
-	            let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-	            let scaledTileSize = tileSize * zoom
-	            let tileRect = CGRect(
-	                x: center.x - scaledTileSize / 2,
-	                y: center.y - scaledTileSize / 2,
-	                width: scaledTileSize,
-	                height: scaledTileSize
-	            )
-
-	            let rawPoint = tileControlPoint(for: edge, tileRect: tileRect, controlSize: controlSize, scale: scale)
-	            let clamped = GameBoardLogic.clampedControlPoint(
-	                rawPoint,
-	                controlSize: controlSize,
-	                boardSize: boardSize,
-	                reservedBottomFraction: UI.GameBoard.SheetDetent.peekFraction,
-	                padding: padding
-	            )
-
-	            let dx = clamped.x - rawPoint.x
-	            let dy = clamped.y - rawPoint.y
-	            return CGSize(width: offset.width + dx, height: offset.height + dy)
-	        }
-
-	        private func tileControlPoint(for edge: Direction, tileRect: CGRect, controlSize: CGSize, scale: CGFloat) -> CGPoint {
-	            let offset = (controlSize.height / 2) + (8 * scale)
-	            switch edge {
-	            case .north:
-	                return CGPoint(x: tileRect.midX, y: tileRect.minY - offset)
-	            case .east:
-	                return CGPoint(x: tileRect.maxX + offset, y: tileRect.midY)
-	            case .west:
-	                return CGPoint(x: tileRect.minX - offset, y: tileRect.midY)
-	            case .south, .center:
-	                return CGPoint(x: tileRect.midX, y: tileRect.maxY + offset)
-	            }
-	        }
+            let scaledTileSize = tileSize * zoom
+            let scale = max(0.5, min(3.0, zoom))
+            let spacingRatio = CGFloat(10.0 / 28.0)
+            let isVertical = edge == .east || edge == .west
+            let itemCount = (showsUndo ? 1 : 0) + (showsRotate ? 2 : 0) + 1
+            let denominator = CGFloat(itemCount) + (CGFloat(max(0, itemCount - 1)) * spacingRatio)
+            let maxBadgeSize = scaledTileSize / max(1, denominator)
+            let badgeSize = min(28 * scale, maxBadgeSize)
+            let spacing = min(10 * scale, badgeSize * spacingRatio)
+            let horizontalWidth = CGFloat(itemCount) * badgeSize + CGFloat(max(0, itemCount - 1)) * spacing
+            return CGSize(
+                width: isVertical ? badgeSize : horizontalWidth,
+                height: isVertical
+                    ? (CGFloat(itemCount) * badgeSize) + (CGFloat(max(0, itemCount - 1)) * spacing)
+                    : badgeSize
+            )
+        }
 
 	        /// Zooms in and centers the tile that was just dropped.
 	        ///
@@ -1383,32 +1603,20 @@ extension UI.GameBoard {
 	            animateCamera(to: targetZoom, offset: targetOffset)
 	        }
 
-	        /// Zooms in and frames the staged (pre-commit) placement, keeping its controls visible.
+	        /// Zooms in on the staged placement while keeping controls visible with tile-centered framing.
 	        private func zoomToStagedPlacement(at coordinate: Coordinate) {
 	            guard boardSize != .zero else { return }
 
 	            let desiredZoom = (boardSize.width * 0.8) / tileSize
-	            let targetZoom = max(zoom, min(maxZoom, max(minZoom, desiredZoom)))
-	            let baseOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
-
-	            let scale = max(0.5, min(3.0, targetZoom))
-	            let buttonSize = 32 * scale
-	            let spacing = 10 * scale
-	            let controlSize = CGSize(
-	                width: (buttonSize * 3) + (spacing * 2),
-	                height: buttonSize
-	            )
-	            let edge = GameBoardLogic.tileControlsEdge(for: coordinate, board: state.boardSnapshot)
-	            let targetOffset = offsetEnsuringTileControlVisible(
-	                at: coordinate,
-	                zoom: targetZoom,
-	                offset: baseOffset,
-	                edge: edge,
-	                controlSize: controlSize,
-	                scale: scale,
-	                padding: 10 * scale
-	            )
-
+	            let targetZoom = fittedCenteredZoom(at: coordinate, desiredZoom: desiredZoom, minimumZoom: zoom) { candidateZoom in
+                    let edge = GameBoardLogic.tileControlsEdge(
+                        for: coordinate,
+                        board: state.boardSnapshot,
+                        priority: state.tileControlsEdgePriority
+                    )
+                    return stagedControlsSize(for: candidateZoom, edge: edge)
+                }
+	            let targetOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
 	            animateCamera(to: targetZoom, offset: targetOffset)
 	        }
 
@@ -1524,7 +1732,7 @@ extension UI.GameBoard {
             cameraAnimation = nil
         }
 
-        private var draftRotation: Rotation { state.draftRotation }
+        private var draftRotation: Rotation { stagedRotation }
 
         private var optionalBoardSize: CGSize? {
             boardSize == .zero ? nil : boardSize
@@ -1717,13 +1925,18 @@ extension UI.GameBoard {
 	                        return
 	                    }
 	                    updateGhost(for: point)
-	                    guard let coordinate = dragCoordinate else { return }
+	                    guard dragCoordinate != nil else { return }
+                    guard placementIsValid else {
+                        resetDrag()
+                        return
+                    }
 
 	                    if state.autoZoomEnabled, zoomReturnState == nil {
 	                        // Restore this camera once the move completes and the game advances.
 	                        zoomReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
-	                        zoomToStagedPlacement(at: coordinate)
 	                    }
+                    // Commit tile placement immediately; follower selection + confirm remains in one phase.
+                    confirmStagedPlacement()
 	                }
 	        }
         
@@ -2199,14 +2412,62 @@ extension UI.GameBoard {
         
         private func rotateClockwise() {
             acknowledgeLastMoves()
-            let next = draftRotation.rotatedClockwise
-            onSetDraftRotation(next)
+            stagedRotation = draftRotation.rotatedClockwise
+            updatePlacementValidityForStagedCoordinateIfNeeded()
         }
         
         private func rotateCounterClockwise() {
             acknowledgeLastMoves()
-            let next = draftRotation.rotatedCounterClockwise
-            onSetDraftRotation(next)
+            stagedRotation = draftRotation.rotatedCounterClockwise
+            updatePlacementValidityForStagedCoordinateIfNeeded()
+        }
+
+        private func confirmMeepleAction() {
+            guard !isMeepleRotationTemporarilyIllegal else { return }
+            onPassMeepleAction()
+        }
+
+        private func committedRotationIsLegal(_ rotation: Rotation, at coordinate: Coordinate) -> Bool {
+            guard let tile = state.boardSnapshot.tile(at: coordinate) else { return false }
+
+            var tiles = state.boardSnapshot.tilesMap
+            tiles.removeValue(forKey: coordinate)
+            let boardWithoutCurrentTile = BoardSnapshot(tiles: tiles)
+
+            let validation = validator.validate(
+                definition: tile.definition,
+                at: coordinate,
+                rotation: rotation,
+                on: boardWithoutCurrentTile
+            )
+            return validation.isValid
+        }
+
+        private func rotateCommitted(_ transform: (Rotation) -> Rotation) {
+            guard state.phase == .meepleAction else { return }
+            let coordinate = state.meepleHighlights.tileCoordinate
+            guard let committedRotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation else { return }
+
+            acknowledgeLastMoves()
+            let baseRotation = temporaryIllegalCommittedRotation ?? committedRotation
+            let targetRotation = transform(baseRotation)
+
+            guard committedRotationIsLegal(targetRotation, at: coordinate) else {
+                temporaryIllegalCommittedRotation = targetRotation
+                return
+            }
+
+            temporaryIllegalCommittedRotation = nil
+            guard targetRotation != committedRotation else { return }
+            onRotatePlacedTile(coordinate, targetRotation)
+        }
+
+        private func rotateCommittedClockwise() {
+            rotateCommitted { $0.rotatedClockwise }
+        }
+
+        private func rotateCommittedCounterClockwise() {
+            rotateCommitted { $0.rotatedCounterClockwise }
         }
         
         private var debugPanel: some View {

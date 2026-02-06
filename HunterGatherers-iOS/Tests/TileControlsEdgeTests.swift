@@ -4,7 +4,7 @@ import HunterGatherersCore
 
 struct TileControlsEdgeTests {
     @Test
-    func choosesFirstUnoccupiedEdgeByPriority() {
+    func choosesFirstUnoccupiedEdgeByDefaultPriority() {
         let active = Coordinate(x: 0, y: 0)
 
         #expect(GameBoardLogic.tileControlsEdge(for: active, board: makeBoard(occupied: [active])) == .south)
@@ -36,6 +36,20 @@ struct TileControlsEdgeTests {
                 active.neighbor(in: .south),
             ])
         ) == .south)
+    }
+
+    @Test
+    func choosesFirstUnoccupiedEdgeByAlternatePriority() {
+        let active = Coordinate(x: 0, y: 0)
+        let board = makeBoard(occupied: [active, active.neighbor(in: .south)])
+
+        #expect(
+            GameBoardLogic.tileControlsEdge(
+                for: active,
+                board: board,
+                priority: .southLeftRightNorth
+            ) == .west
+        )
     }
 }
 
