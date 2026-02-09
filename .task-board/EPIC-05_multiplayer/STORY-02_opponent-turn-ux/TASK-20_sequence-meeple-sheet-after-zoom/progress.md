@@ -1,5 +1,5 @@
 ## Status
-open
+to-dev
 
 ## Assigned To
 (none)
@@ -8,7 +8,7 @@ open
 2026-01-30T20:58:42Z
 
 ## Last Update
-2026-01-30T21:01:35Z
+2026-02-09T17:04:38Z
 
 ## Blocked By
 - TASK-04
@@ -20,3 +20,4 @@ open
 (empty)
 
 ## Notes
+Intake classification (2026-02-09): implementation-ready.

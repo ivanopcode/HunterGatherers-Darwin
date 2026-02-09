@@ -1,5 +1,5 @@
 ## Status
-open
+analysis
 
 ## Assigned To
 (none)
@@ -8,7 +8,7 @@ open
 2026-02-06T20:01:16Z
 
 ## Last Update
-2026-02-06T20:02:12Z
+2026-02-09T17:04:38Z
 
 ## Blocked By
 - (none)
@@ -32,3 +32,4 @@ open
 - [ ] Run `xcgen`, build, and targeted tests before closing task
 
 ## Notes
+Intake classification (2026-02-09): needs protocol compatibility/release-plan confirmation before implementation.
