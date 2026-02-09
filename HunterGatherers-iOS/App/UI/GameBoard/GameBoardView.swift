@@ -1858,7 +1858,6 @@ extension UI.GameBoard {
                     let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
                     let scaledTileSize = tileSize * zoomValue
                     let scale = max(0.5, scaledTileSize / tileSize)
-                    let time = timeline.date.timeIntervalSinceReferenceDate
 
                     let orderedPlayers = lastMoveHighlightPlayerOrder()
                     let fallbackOrder = groupsByPlayer.keys.sorted(by: { $0.rawValue < $1.rawValue })
@@ -1910,28 +1909,8 @@ extension UI.GameBoard {
                         let path = Path(rect)
 
                         let lineWidth = 3 * scale
-                        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .square, lineJoin: .miter)
                         context.stroke(path, with: .color(color.opacity(0.95 * alpha)), style: style)
-
-                        guard highlight.kind == .menhir else { return }
-
-                        let pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(time * 2 * .pi / 1.4))
-                        let dashPhase = CGFloat((time * 70).truncatingRemainder(dividingBy: 240))
-                        let magicRect = rect.insetBy(dx: -2.5 * scale, dy: -2.5 * scale)
-                        let magicPath = Path(magicRect)
-                        let magicStyle = StrokeStyle(
-                            lineWidth: max(2, lineWidth),
-                            lineCap: .round,
-                            lineJoin: .round,
-                            dash: [7 * scale, 7 * scale],
-                            dashPhase: dashPhase
-                        )
-
-                        context.drawLayer { layer in
-                            var magic = layer
-                            magic.addFilter(.shadow(color: color.opacity(0.65 * alpha * pulse), radius: 7 * scale))
-                            magic.stroke(magicPath, with: .color(color.opacity(0.85 * alpha * pulse)), style: magicStyle)
-                        }
                     }
 
                     for player in playersToDraw {
@@ -2008,11 +1987,12 @@ extension UI.GameBoard {
                             guard state.players.indices.contains(state.activePlayerIndex) else { return .clear }
                             return state.players[state.activePlayerIndex].id.tint
                         }()
+                        let borderScale = max(0.5, min(3.0, previewSize / tileSize))
 	                    previewTile(for: tile)
 	                        .frame(width: previewSize, height: previewSize)
                             .overlay {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(activePlayerTint, lineWidth: 4)
+                                Rectangle()
+                                    .strokeBorder(activePlayerTint, lineWidth: 3 * borderScale)
                                     .allowsHitTesting(false)
                             }
 	                        .opacity((shouldHidePreviewTile || isPreviewSuppressedByTileID) ? 0 : 1)
