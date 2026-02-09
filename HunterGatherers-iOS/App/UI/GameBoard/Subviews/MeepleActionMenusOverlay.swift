@@ -168,6 +168,10 @@ extension UI.GameBoard.BoardView {
             private func badgeLabelText() -> String {
                 guard showFriendlyFeatureIndicators else { return "F\(featureID.rawValue)" }
 
+                if actions.contains(where: { $0.featureType.isRiver }) {
+                    return "F"
+                }
+
                 if actions.contains(where: { highlight in
                     if case .hut = highlight.kind { return true }
                     return false
