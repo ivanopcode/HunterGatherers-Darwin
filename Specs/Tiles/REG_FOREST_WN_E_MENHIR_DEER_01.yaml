@@ -53,6 +53,6 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.25, y: 0.25 }  # Forest (Menhir)
-  - { id: 1, x: 0.85, y: 0.50 }  # East Forest
-  - { id: 2, x: 0.50, y: 0.85 }  # Grassland (Deer)
+  - { id: 0, x: 0.34, y: 0.34 }  # Forest (Menhir)
+  - { id: 1, x: 0.81, y: 0.50 }  # East Forest
+  - { id: 2, x: 0.50, y: 0.81 }  # Grassland (Deer)

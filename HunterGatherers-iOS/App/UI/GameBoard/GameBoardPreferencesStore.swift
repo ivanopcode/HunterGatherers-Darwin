@@ -57,6 +57,7 @@ final class UserDefaultsKeyValueStore: KeyValueStoring {
 
 enum GameBoardPreferenceKey: String {
     case featureOverlayMode
+    case showFriendlyFeatureIndicators
     case showConnectionIndicators
     case renderMode
     case tileDatabaseMode

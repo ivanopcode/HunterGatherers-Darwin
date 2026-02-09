@@ -61,8 +61,8 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.30 }  # River (N->W curve)
-  - { id: 1, x: 0.70, y: 0.70 }  # River (S->E curve)
-  - { id: 2, x: 0.15, y: 0.15 }  # NW pocket (Tiger)
-  - { id: 3, x: 0.85, y: 0.85 }  # SE pocket (Deer)
+  - { id: 0, x: 0.34, y: 0.34 }  # River (N->W curve)
+  - { id: 1, x: 0.66, y: 0.66 }  # River (S->E curve)
+  - { id: 2, x: 0.24, y: 0.24 }  # NW pocket (Tiger)
+  - { id: 3, x: 0.76, y: 0.76 }  # SE pocket (Deer)
   - { id: 4, x: 0.50, y: 0.50 }  # Outer diagonal

@@ -78,10 +78,10 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.20, y: 0.50 }  # River (West arm)
-  - { id: 1, x: 0.80, y: 0.50 }  # River (East arm)
-  - { id: 2, x: 0.50, y: 0.15 }  # Forest
-  - { id: 3, x: 0.25, y: 0.30 }  # NW pocket (Deer)
-  - { id: 4, x: 0.75, y: 0.30 }  # NE pocket
-  - { id: 5, x: 0.50, y: 0.85 }  # South field
+  - { id: 0, x: 0.18, y: 0.50 }  # River (West arm)
+  - { id: 1, x: 0.81, y: 0.50 }  # River (East arm)
+  - { id: 2, x: 0.50, y: 0.18 }  # Forest
+  - { id: 3, x: 0.18, y: 0.29 }  # NW pocket (Deer)
+  - { id: 4, x: 0.81, y: 0.29 }  # NE pocket
+  - { id: 5, x: 0.50, y: 0.77 }  # South field
   - { id: 6, x: 0.50, y: 0.50 }  # Lake

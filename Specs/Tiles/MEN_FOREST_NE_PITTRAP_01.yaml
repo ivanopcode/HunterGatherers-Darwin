@@ -46,5 +46,5 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.75, y: 0.25 }  # Forest
-  - { id: 1, x: 0.25, y: 0.75 }  # Grassland (Pit Trap)
+  - { id: 0, x: 0.66, y: 0.34 }  # Forest
+  - { id: 1, x: 0.34, y: 0.66 }  # Grassland (Pit Trap)

@@ -74,9 +74,9 @@ features:
 # ------------------------------------------------------------------
 visual_anchors:
   - { id: 0, x: 0.50, y: 0.50 }  # River (straight)
-  - { id: 1, x: 0.15, y: 0.50 }  # West Forest
-  - { id: 2, x: 0.85, y: 0.50 }  # East Forest
-  - { id: 3, x: 0.30, y: 0.15 }  # NW pocket
-  - { id: 4, x: 0.70, y: 0.15 }  # NE pocket
-  - { id: 5, x: 0.30, y: 0.85 }  # SW pocket (Deer)
-  - { id: 6, x: 0.70, y: 0.85 }  # SE pocket
+  - { id: 1, x: 0.18, y: 0.50 }  # West Forest
+  - { id: 2, x: 0.81, y: 0.50 }  # East Forest
+  - { id: 3, x: 0.29, y: 0.18 }  # NW pocket
+  - { id: 4, x: 0.71, y: 0.18 }  # NE pocket
+  - { id: 5, x: 0.29, y: 0.81 }  # SW pocket (Deer)
+  - { id: 6, x: 0.71, y: 0.81 }  # SE pocket

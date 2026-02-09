@@ -53,6 +53,6 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.70, y: 0.30 } # River
-  - { id: 1, x: 0.85, y: 0.15 } # Inner Grass
+  - { id: 0, x: 0.66, y: 0.34 } # River
+  - { id: 1, x: 0.76, y: 0.24 } # Inner Grass
   - { id: 2, x: 0.40, y: 0.60 } # Outer Grass

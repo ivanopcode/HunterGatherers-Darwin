@@ -7,6 +7,7 @@ extension UI.GameBoard.BoardView {
         let highlights: MeepleHighlights
         let tile: BoardTile
         let topology: TopologySnapshot?
+        let showFriendlyFeatureIndicators: Bool
         let zoom: CGFloat
         let boardOffset: CGSize
         let boardSize: CGSize
@@ -60,6 +61,7 @@ extension UI.GameBoard.BoardView {
                                 connectionID: badge.connectionID,
                                 actions: actions,
                                 topology: topology,
+                                showFriendlyFeatureIndicators: showFriendlyFeatureIndicators,
                                 zoom: zoom,
                                 inventory: inventory,
                                 coordinate: highlights.tileCoordinate,
@@ -106,6 +108,7 @@ extension UI.GameBoard.BoardView {
             let connectionID: Int
             let actions: [MeepleHighlights.AnchorHighlight]
             let topology: TopologySnapshot
+            let showFriendlyFeatureIndicators: Bool
             let zoom: CGFloat
             let inventory: PlayerInventory?
             let coordinate: Coordinate
@@ -118,6 +121,10 @@ extension UI.GameBoard.BoardView {
                 let hutCount = inventory?.hutCount ?? 0
 
                 let scale = max(0.5, min(4.0, zoom))
+                let showsHutAction = actions.contains { highlight in
+                    if case .hut = highlight.kind { return true }
+                    return false
+                }
 
                 return Menu {
                     if let meeple = actions.first(where: { highlight in
@@ -151,9 +158,53 @@ extension UI.GameBoard.BoardView {
                         .disabled(hutCount <= 0)
                     }
                 } label: {
-                    FeatureIDBadge(label: "F\(featureID.rawValue)", isOpen: isOpen, scale: scale)
+                    let label = badgeLabelText()
+                    FeatureIDBadge(label: label, isOpen: isOpen, scale: scale)
+                        .accessibilityLabel(badgeAccessibilityLabelText(for: label, showsHutAction: showsHutAction))
                 }
                 .buttonStyle(.plain)
+            }
+
+            private func badgeLabelText() -> String {
+                guard showFriendlyFeatureIndicators else { return "F\(featureID.rawValue)" }
+
+                if actions.contains(where: { highlight in
+                    if case .hut = highlight.kind { return true }
+                    return false
+                }) {
+                    return "H"
+                }
+
+                if let meeple = actions.first(where: { highlight in
+                    if case .meeple = highlight.kind { return true }
+                    return false
+                }) {
+                    if case let .meeple(pose) = meeple.kind {
+                        switch pose {
+                        case .lying:
+                            return "H"
+                        case .standing:
+                            return meeple.featureType.isRiver ? "F" : "G"
+                        }
+                    }
+                }
+
+                return "F\(featureID.rawValue)"
+            }
+
+            private func badgeAccessibilityLabelText(for label: String, showsHutAction: Bool) -> String {
+                guard showFriendlyFeatureIndicators else { return "Feature \(featureID.rawValue) actions" }
+
+                switch label {
+                case "F":
+                    return "Fisherman actions"
+                case "G":
+                    return "Gatherer actions"
+                case "H":
+                    return showsHutAction ? "Hut actions" : "Hunter actions"
+                default:
+                    return "Feature \(featureID.rawValue) actions"
+                }
             }
 
             private func menuTitle(for pose: MeeplePose, featureType: FeatureType) -> String {

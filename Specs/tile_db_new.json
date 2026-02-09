@@ -56,14 +56,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           }
         ]
       }
@@ -121,14 +121,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           }
         ]
       }
@@ -187,13 +187,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.35
+            "y": 0.4
           }
         ]
       }
@@ -255,13 +255,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.35
+            "y": 0.4
           }
         ]
       }
@@ -443,43 +443,43 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "RIVER",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.76,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.24,
+            "y": 0.76
           },
           {
             "connection_id": 6,
             "type": "GRASSLAND",
-            "x": 0.5,
-            "y": 0.5
+            "x": 0.29,
+            "y": 0.18
           }
         ]
       },
@@ -604,37 +604,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -755,37 +755,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -906,37 +906,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -1057,37 +1057,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.18,
+            "y": 0.71
           }
         ]
       },
@@ -1187,25 +1187,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.81,
+            "y": 0.71
           }
         ]
       },
@@ -1302,13 +1302,13 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.3,
-            "y": 0.7
+            "x": 0.34,
+            "y": 0.66
           }
         ]
       },
@@ -1407,25 +1407,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.75
+            "x": 0.67,
+            "y": 0.59
           }
         ]
       },
@@ -1510,26 +1510,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.48,
+            "y": 0.67
           }
         ]
       }
@@ -1611,26 +1611,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.48,
+            "y": 0.67
           }
         ]
       }
@@ -1725,31 +1725,31 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.8
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.4
+            "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.1
+            "y": 0.18
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.9
+            "x": 0.71,
+            "y": 0.81
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.9
+            "x": 0.29,
+            "y": 0.81
           }
         ]
       }
@@ -1821,20 +1821,20 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 1,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.6,
-            "y": 0.4
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -1904,19 +1904,19 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.3,
-            "y": 0.7
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.81,
             "y": 0.5
           }
         ]
@@ -1987,20 +1987,20 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.3
+            "x": 0.66,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2085,24 +2085,24 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           }
         ]
@@ -2164,13 +2164,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.35
+            "y": 0.4
           }
         ]
       }
@@ -2231,13 +2231,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.35
+            "y": 0.4
           }
         ]
       }
@@ -2298,13 +2298,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.35
+            "y": 0.4
           }
         ]
       }
@@ -2377,19 +2377,19 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.3
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -2466,13 +2466,13 @@
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2549,13 +2549,13 @@
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2634,13 +2634,13 @@
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2719,13 +2719,13 @@
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2784,13 +2784,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.3
+            "y": 0.4
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2851,13 +2851,13 @@
             "connection_id": 0,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.3
+            "y": 0.4
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -2927,20 +2927,20 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.25
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -3012,20 +3012,20 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.25
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           }
         ]
       }
@@ -3083,14 +3083,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3148,14 +3148,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3213,14 +3213,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3280,14 +3280,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3347,14 +3347,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3414,14 +3414,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3481,14 +3481,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3548,14 +3548,14 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.25
+            "x": 0.66,
+            "y": 0.34
           }
         ]
       }
@@ -3627,13 +3627,13 @@
           {
             "connection_id": 0,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
@@ -3886,49 +3886,49 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "RIVER",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.76,
+            "y": 0.24
           },
           {
             "connection_id": 6,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.85
+            "x": 0.76,
+            "y": 0.76
           },
           {
             "connection_id": 7,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -4073,49 +4073,49 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.8,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.9
+            "y": 0.81
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.76,
+            "y": 0.24
           },
           {
             "connection_id": 6,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.18,
+            "y": 0.71
           },
           {
             "connection_id": 7,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.85
+            "x": 0.81,
+            "y": 0.71
           }
         ]
       },
@@ -4236,37 +4236,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -4389,37 +4389,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -4542,37 +4542,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -4695,37 +4695,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -4848,37 +4848,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -4999,37 +4999,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -5154,37 +5154,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.24,
+            "y": 0.76
           }
         ]
       },
@@ -5307,24 +5307,24 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "RIVER",
-            "x": 0.4,
-            "y": 0.8
+            "x": 0.5,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -5448,37 +5448,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 3,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.4
+            "x": 0.79,
+            "y": 0.42
           },
           {
             "connection_id": 6,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.18,
+            "y": 0.71
           }
         ]
       },
@@ -5575,25 +5575,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.4
+            "x": 0.21,
+            "y": 0.42
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           }
         ]
       },
@@ -5692,25 +5692,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.4
+            "x": 0.21,
+            "y": 0.42
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.4
+            "x": 0.79,
+            "y": 0.42
           },
           {
             "connection_id": 4,
@@ -5825,31 +5825,31 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           }
         ]
       },
@@ -5958,31 +5958,31 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.5
+            "x": 0.79,
+            "y": 0.42
           }
         ]
       },
@@ -6115,43 +6115,43 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.5,
-            "y": 0.5
+            "x": 0.18,
+            "y": 0.71
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.9
+            "x": 0.71,
+            "y": 0.81
           },
           {
             "connection_id": 6,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.9
+            "x": 0.29,
+            "y": 0.81
           }
         ]
       },
@@ -6248,25 +6248,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.8
+            "y": 0.81
           },
           {
             "connection_id": 1,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.25
+            "y": 0.18
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.9
+            "x": 0.29,
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.9
+            "x": 0.71,
+            "y": 0.81
           },
           {
             "connection_id": 4,
@@ -6394,38 +6394,38 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.2,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.8,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.18
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.3
+            "x": 0.18,
+            "y": 0.29
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.3
+            "x": 0.81,
+            "y": 0.29
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.77
           },
           {
             "connection_id": 6,
@@ -6551,38 +6551,38 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.2,
-            "y": 0.4
+            "x": 0.18,
+            "y": 0.5
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.8,
-            "y": 0.4
+            "x": 0.81,
+            "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
             "x": 0.5,
-            "y": 0.15
+            "y": 0.23
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.7
+            "x": 0.18,
+            "y": 0.71
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.7
+            "x": 0.81,
+            "y": 0.71
           },
           {
             "connection_id": 6,
@@ -6673,26 +6673,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.45
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.6,
-            "y": 0.6
+            "x": 0.48,
+            "y": 0.58
           }
         ]
       }
@@ -6774,26 +6774,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.7
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.45,
+            "y": 0.55
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.5,
-            "y": 0.3
+            "x": 0.4,
+            "y": 0.42
           }
         ]
       }
@@ -6865,14 +6865,14 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.7,
-            "y": 0.3
+            "x": 0.66,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.76,
+            "y": 0.24
           },
           {
             "connection_id": 2,
@@ -6972,32 +6972,32 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.7,
-            "y": 0.3
+            "x": 0.66,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.76,
+            "y": 0.24
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.4,
-            "y": 0.6
+            "x": 0.55,
+            "y": 0.45
           }
         ]
       }
@@ -7069,20 +7069,20 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.6,
+            "y": 0.6
           }
         ]
       }
@@ -7154,20 +7154,20 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.6,
+            "y": 0.6
           }
         ]
       }
@@ -7239,20 +7239,20 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.6,
+            "y": 0.6
           }
         ]
       }
@@ -7324,20 +7324,20 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.6,
+            "y": 0.6
           }
         ]
       }
@@ -7419,26 +7419,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.5,
-            "y": 0.5
+            "x": 0.45,
+            "y": 0.45
           }
         ]
       }
@@ -7520,26 +7520,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.5,
-            "y": 0.5
+            "x": 0.45,
+            "y": 0.45
           }
         ]
       }
@@ -7623,26 +7623,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.4,
-            "y": 0.6
+            "x": 0.45,
+            "y": 0.45
           }
         ]
       }
@@ -7738,32 +7738,32 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.85
+            "x": 0.18,
+            "y": 0.71
           }
         ]
       }
@@ -7859,26 +7859,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           }
         ]
       }
@@ -7962,26 +7962,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.5,
-            "y": 0.8
+            "x": 0.48,
+            "y": 0.67
           }
         ]
       }
@@ -8075,32 +8075,32 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.5,
-            "y": 0.5
+            "x": 0.45,
+            "y": 0.45
           }
         ]
       }
@@ -8184,26 +8184,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 2,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.5
+            "x": 0.67,
+            "y": 0.48
           }
         ]
       }
@@ -8301,26 +8301,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.3,
-            "y": 0.3
+            "x": 0.34,
+            "y": 0.34
           },
           {
             "connection_id": 1,
             "type": "RIVER",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
-            "y": 0.15
+            "x": 0.24,
+            "y": 0.24
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.85
+            "x": 0.76,
+            "y": 0.76
           },
           {
             "connection_id": 4,
@@ -8409,25 +8409,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.3
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.4
+            "x": 0.21,
+            "y": 0.42
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.4
+            "x": 0.79,
+            "y": 0.42
           }
         ]
       }
@@ -8522,31 +8522,31 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.25
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.3,
-            "y": 0.7
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.2,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.25
+            "x": 0.71,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.85,
-            "y": 0.6
+            "x": 0.81,
+            "y": 0.5
           }
         ]
       }
@@ -8641,31 +8641,31 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.3
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.7
+            "x": 0.66,
+            "y": 0.66
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.2
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.2
+            "x": 0.71,
+            "y": 0.18
           }
         ]
       }
@@ -8774,37 +8774,37 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.3
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
             "x": 0.5,
-            "y": 0.85
+            "y": 0.81
           },
           {
             "connection_id": 3,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.6,
-            "y": 0.5
+            "x": 0.71,
+            "y": 0.18
           }
         ]
       }
@@ -8910,38 +8910,38 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.25,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 1,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.75
+            "y": 0.81
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.7,
-            "y": 0.3
+            "x": 0.66,
+            "y": 0.34
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.25
+            "x": 0.18,
+            "y": 0.29
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.25,
-            "y": 0.75
+            "x": 0.24,
+            "y": 0.76
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.75,
-            "y": 0.75
+            "x": 0.71,
+            "y": 0.81
           }
         ]
       }
@@ -9019,13 +9019,13 @@
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.2,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -9104,13 +9104,13 @@
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.2,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -9189,13 +9189,13 @@
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.2,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -9276,13 +9276,13 @@
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.2,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -9367,26 +9367,26 @@
           {
             "connection_id": 0,
             "type": "RIVER",
-            "x": 0.4,
+            "x": 0.5,
             "y": 0.5
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.9,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.15,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.65,
-            "y": 0.6
+            "x": 0.71,
+            "y": 0.5
           }
         ]
       }
@@ -9474,19 +9474,19 @@
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.3,
+            "x": 0.29,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -9589,25 +9589,25 @@
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.3,
+            "x": 0.29,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.7,
+            "x": 0.71,
             "y": 0.5
           }
         ]
@@ -9734,38 +9734,38 @@
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.3,
-            "y": 0.15
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.15
+            "x": 0.71,
+            "y": 0.18
           },
           {
             "connection_id": 5,
             "type": "GRASSLAND",
-            "x": 0.3,
-            "y": 0.85
+            "x": 0.29,
+            "y": 0.81
           },
           {
             "connection_id": 6,
             "type": "GRASSLAND",
-            "x": 0.7,
-            "y": 0.85
+            "x": 0.71,
+            "y": 0.81
           }
         ]
       }
@@ -9865,25 +9865,25 @@
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.3,
+            "x": 0.29,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.7,
+            "x": 0.71,
             "y": 0.5
           }
         ]
@@ -9986,25 +9986,25 @@
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.15,
+            "x": 0.18,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "FOREST",
-            "x": 0.85,
+            "x": 0.81,
             "y": 0.5
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.3,
+            "x": 0.29,
             "y": 0.5
           },
           {
             "connection_id": 4,
             "type": "GRASSLAND",
-            "x": 0.7,
+            "x": 0.71,
             "y": 0.5
           }
         ]
@@ -10083,13 +10083,13 @@
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.2,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -10168,13 +10168,13 @@
           {
             "connection_id": 1,
             "type": "GRASSLAND",
-            "x": 0.2,
+            "x": 0.23,
             "y": 0.5
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.8,
+            "x": 0.77,
             "y": 0.5
           }
         ]
@@ -10260,25 +10260,25 @@
             "connection_id": 0,
             "type": "RIVER",
             "x": 0.5,
-            "y": 0.2
+            "y": 0.18
           },
           {
             "connection_id": 1,
             "type": "FOREST",
-            "x": 0.3,
-            "y": 0.7
+            "x": 0.34,
+            "y": 0.66
           },
           {
             "connection_id": 2,
             "type": "GRASSLAND",
-            "x": 0.1,
-            "y": 0.1
+            "x": 0.29,
+            "y": 0.18
           },
           {
             "connection_id": 3,
             "type": "GRASSLAND",
-            "x": 0.8,
-            "y": 0.4
+            "x": 0.79,
+            "y": 0.42
           }
         ]
       }

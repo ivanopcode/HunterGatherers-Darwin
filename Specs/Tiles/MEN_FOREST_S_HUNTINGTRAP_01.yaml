@@ -46,5 +46,5 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.50, y: 0.85 }  # Forest
-  - { id: 1, x: 0.50, y: 0.35 }  # Grassland (Hunting Trap)
+  - { id: 0, x: 0.50, y: 0.81 }  # Forest
+  - { id: 1, x: 0.50, y: 0.40 }  # Grassland (Hunting Trap)

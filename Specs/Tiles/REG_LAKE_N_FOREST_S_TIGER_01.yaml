@@ -67,8 +67,8 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
-  - { id: 1, x: 0.50, y: 0.85 }  # Forest
-  - { id: 2, x: 0.20, y: 0.40 }  # West Grass
-  - { id: 3, x: 0.80, y: 0.40 }  # East Grass (Tiger)
+  - { id: 0, x: 0.50, y: 0.18 }  # River (North arm)
+  - { id: 1, x: 0.50, y: 0.81 }  # Forest
+  - { id: 2, x: 0.21, y: 0.42 }  # West Grass
+  - { id: 3, x: 0.79, y: 0.42 }  # East Grass (Tiger)
   - { id: 4, x: 0.50, y: 0.50 }  # Lake

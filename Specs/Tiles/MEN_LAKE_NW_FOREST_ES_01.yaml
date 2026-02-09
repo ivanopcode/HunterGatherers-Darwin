@@ -75,9 +75,9 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
-  - { id: 1, x: 0.20, y: 0.50 }  # River (West arm)
-  - { id: 2, x: 0.70, y: 0.70 }  # Forest
-  - { id: 3, x: 0.15, y: 0.15 }  # Northwest Grass
-  - { id: 4, x: 0.85, y: 0.15 }  # Northeast Grass pocket
-  - { id: 5, x: 0.15, y: 0.85 }  # Southwest Grass pocket
+  - { id: 0, x: 0.50, y: 0.18 }  # River (North arm)
+  - { id: 1, x: 0.18, y: 0.50 }  # River (West arm)
+  - { id: 2, x: 0.66, y: 0.66 }  # Forest
+  - { id: 3, x: 0.24, y: 0.24 }  # Northwest Grass
+  - { id: 4, x: 0.71, y: 0.18 }  # Northeast Grass pocket
+  - { id: 5, x: 0.18, y: 0.71 }  # Southwest Grass pocket

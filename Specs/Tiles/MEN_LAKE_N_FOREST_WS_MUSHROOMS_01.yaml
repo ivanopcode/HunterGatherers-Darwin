@@ -67,5 +67,5 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
-  - { id: 1, x: 0.30, y: 0.70 }
+  - { id: 0, x: 0.50, y: 0.18 }  # River (North arm)
+  - { id: 1, x: 0.34, y: 0.66 }

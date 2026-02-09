@@ -51,6 +51,6 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.15, y: 0.50 }  # West Forest
-  - { id: 1, x: 0.85, y: 0.50 }  # East Forest
+  - { id: 0, x: 0.18, y: 0.50 }  # West Forest
+  - { id: 1, x: 0.81, y: 0.50 }  # East Forest
   - { id: 2, x: 0.50, y: 0.50 }  # Grassland (Deer)

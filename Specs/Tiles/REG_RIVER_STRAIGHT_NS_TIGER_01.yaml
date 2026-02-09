@@ -50,5 +50,5 @@ features:
 # ------------------------------------------------------------------
 visual_anchors:
   - { id: 0, x: 0.50, y: 0.50 }  # River (straight)
-  - { id: 1, x: 0.20, y: 0.50 }  # West Grass
-  - { id: 2, x: 0.80, y: 0.50 }  # East Grass (Tiger)
+  - { id: 1, x: 0.23, y: 0.50 }  # West Grass
+  - { id: 2, x: 0.77, y: 0.50 }  # East Grass (Tiger)

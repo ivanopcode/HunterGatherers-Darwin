@@ -54,6 +54,6 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.70 } # Forest
-  - { id: 1, x: 0.50, y: 0.20 } # North Grass
-  - { id: 2, x: 0.80, y: 0.50 } # East Grass
+  - { id: 0, x: 0.34, y: 0.66 } # Forest
+  - { id: 1, x: 0.50, y: 0.18 } # North Grass
+  - { id: 2, x: 0.81, y: 0.50 } # East Grass

@@ -67,8 +67,8 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.50, y: 0.80 }  # River (South arm)
-  - { id: 1, x: 0.50, y: 0.25 }  # Forest (Menhir)
-  - { id: 2, x: 0.25, y: 0.90 }  # SW pocket
-  - { id: 3, x: 0.75, y: 0.90 }  # SE pocket
+  - { id: 0, x: 0.50, y: 0.81 }  # River (South arm)
+  - { id: 1, x: 0.50, y: 0.18 }  # Forest (Menhir)
+  - { id: 2, x: 0.29, y: 0.81 }  # SW pocket
+  - { id: 3, x: 0.71, y: 0.81 }  # SE pocket
   - { id: 4, x: 0.50, y: 0.50 }  # Lake

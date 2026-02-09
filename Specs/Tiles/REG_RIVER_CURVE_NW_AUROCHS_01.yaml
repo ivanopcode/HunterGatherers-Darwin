@@ -50,6 +50,6 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.30 }  # River (curve)
-  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass (Aurochs)
-  - { id: 2, x: 0.70, y: 0.70 }  # Outer Grass
+  - { id: 0, x: 0.34, y: 0.34 }  # River (curve)
+  - { id: 1, x: 0.24, y: 0.24 }  # Inner Grass (Aurochs)
+  - { id: 2, x: 0.60, y: 0.60 }  # Outer Grass

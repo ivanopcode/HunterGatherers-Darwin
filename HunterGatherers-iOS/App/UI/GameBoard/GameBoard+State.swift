@@ -271,6 +271,12 @@ extension UI.GameBoard {
             }
         }
 
+        @Published var showFriendlyFeatureIndicators: Bool = true {
+            didSet {
+                preferences.set(showFriendlyFeatureIndicators, for: .showFriendlyFeatureIndicators)
+            }
+        }
+
         @Published var renderMode: RenderMode {
             didSet {
                 preferences.set(renderMode.rawValue, for: .renderMode)
@@ -351,6 +357,8 @@ extension UI.GameBoard {
             if preferences.hasValue(for: .showConnectionIndicators) {
                 self.showConnectionIndicators = preferences.bool(for: .showConnectionIndicators) ?? false
             }
+
+            self.showFriendlyFeatureIndicators = preferences.bool(for: .showFriendlyFeatureIndicators) ?? true
 
             self.autoZoomEnabled = preferences.bool(for: .autoZoomEnabled) ?? true
             self.keepScreenAwakeEnabled = preferences.bool(for: .keepScreenAwakeEnabled) ?? true

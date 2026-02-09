@@ -1,27 +1,20 @@
-# Use pictograms for active-tile features
+# Add friendly feature menu indicators
 
 ## Description
-Draft: заменить дебаг названия feature (F69, F70, …) на более абстрактные пиктограммы.
-
-We currently show feature IDs (F##) in two places:
-- SwiftUI action menus on the active tile during meeple action.
-- Canvas debug overlay (depending on FeatureOverlayMode).
-
-Goal:
-- In the default “Active Tile” mode, show abstract per-feature pictograms (forest/grassland/river/lake) instead of numeric F## identifiers.
-- Keep full identifiers available in “Always” mode for debugging.
-- Preserve the existing “closed feature” visual identity (currently green fill when openConnectors == 0).
+Replace numeric F## badges in active-tile meeple/hut menus with user-friendly role indicators, controlled by a preference (default enabled).
 
 ## Scope
-- Active tile menu badges: `HunterGatherers-iOS/App/UI/GameBoard/Subviews/MeepleActionMenusOverlay.swift`
-- Canvas debug badges (always-mode): `HunterGatherers-iOS/App/UI/GameBoard/GameBoardDebugRenderer.swift` + `HunterGatherers-iOS/App/UI/GameBoard/GameBoardLogic.swift`
-- Overlay mode selection persists via preferences: `HunterGatherers-iOS/App/UI/GameBoard/GameBoard+State.swift` (FeatureOverlayMode)
-
-Out of scope: changing gameplay rules or topology; this is purely presentation.
+- Add a persisted GameBoard preference (default: enabled).
+- Expose the preference in the in-game debug panel.
+- Update active-tile action menu badges in HunterGatherers-iOS/App/UI/GameBoard/Subviews/MeepleActionMenusOverlay.swift to render role letters (F/H/G) when enabled.
+- Keep existing numeric feature IDs available when the preference is disabled.
 
 ## Acceptance Criteria
-- In FeatureOverlayMode.Active Tile, action menus on the active tile display a distinct pictogram per FeatureType (forest/grassland/river/lake) instead of “F##”.
-- Closed/completed features remain visually distinguishable (e.g. green fill) consistent with current debug styling.
-- In FeatureOverlayMode.Always, Canvas debug overlay still shows full feature identifiers (F##) on all tiles.
-- New visuals have reasonable accessibility labels (so VoiceOver does not read “image” only).
-- Manual QA: enter meeple action on a tile with multiple feature types → badges show pictograms; switch overlay mode to Always → full F## badges appear across tiles.
+- New toggle exists (default ON) to control friendly menu indicators.
+- When ON, active-tile action menu badges show:
+  - H when hut placement is available for that feature.
+  - Otherwise F for fisherman (standing meeple on river).
+  - Otherwise G for gatherer (standing meeple on forest).
+  - Otherwise H for hunter (lying meeple on grassland).
+- When OFF, badges show the existing F## label.
+- Manual QA: enter meeple action on a tile with multiple feature types; toggle setting; badge labels update immediately.

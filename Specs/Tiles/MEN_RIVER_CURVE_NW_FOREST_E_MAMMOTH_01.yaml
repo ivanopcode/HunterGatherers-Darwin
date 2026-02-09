@@ -56,7 +56,7 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.30 }  # River (curve)
-  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass (Mammoth)
-  - { id: 2, x: 0.85, y: 0.50 }  # Forest
-  - { id: 3, x: 0.40, y: 0.80 }  # Outer Grass
+  - { id: 0, x: 0.34, y: 0.34 }  # River (curve)
+  - { id: 1, x: 0.24, y: 0.24 }  # Inner Grass (Mammoth)
+  - { id: 2, x: 0.81, y: 0.50 }  # Forest
+  - { id: 3, x: 0.48, y: 0.67 }  # Outer Grass

@@ -72,8 +72,8 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.50, y: 0.20 }  # River (North arm)
-  - { id: 1, x: 0.25, y: 0.75 }  # West-South Forest (Menhir)
-  - { id: 2, x: 0.85, y: 0.50 }  # East Forest
-  - { id: 3, x: 0.25, y: 0.15 }  # NW pocket
-  - { id: 4, x: 0.75, y: 0.15 }  # NE pocket
+  - { id: 0, x: 0.50, y: 0.18 }  # River (North arm)
+  - { id: 1, x: 0.34, y: 0.66 }  # West-South Forest (Menhir)
+  - { id: 2, x: 0.81, y: 0.50 }  # East Forest
+  - { id: 3, x: 0.29, y: 0.18 }  # NW pocket
+  - { id: 4, x: 0.71, y: 0.18 }  # NE pocket

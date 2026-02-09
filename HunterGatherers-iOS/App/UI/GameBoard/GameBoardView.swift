@@ -179,6 +179,11 @@ extension UI.GameBoard {
                     .pickerStyle(.segmented)
                     .labelsHidden()
 
+                    Toggle("Friendly feature indicators", isOn: $state.showFriendlyFeatureIndicators)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
+
                     Toggle("Hide my highlights", isOn: $state.hideMyLastMoveHighlights)
                         .font(.caption)
                         .foregroundStyle(.primary)
@@ -698,6 +703,7 @@ extension UI.GameBoard {
                     highlights: state.meepleHighlights,
                     tile: tile,
                     topology: topologySnapshot,
+                    showFriendlyFeatureIndicators: state.showFriendlyFeatureIndicators,
                     zoom: zoom,
                     boardOffset: boardOffset,
                     boardSize: boardSize,

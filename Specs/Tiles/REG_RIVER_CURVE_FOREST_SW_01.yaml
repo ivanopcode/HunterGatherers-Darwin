@@ -57,7 +57,7 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.70 } # River
-  - { id: 1, x: 0.85, y: 0.50 } # Forest
-  - { id: 2, x: 0.15, y: 0.85 } # Inner Grass
-  - { id: 3, x: 0.50, y: 0.30 } # Outer Grass
+  - { id: 0, x: 0.34, y: 0.66 } # River
+  - { id: 1, x: 0.81, y: 0.50 } # Forest
+  - { id: 2, x: 0.45, y: 0.55 } # Inner Grass
+  - { id: 3, x: 0.40, y: 0.42 } # Outer Grass

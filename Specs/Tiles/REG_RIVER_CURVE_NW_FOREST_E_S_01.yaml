@@ -60,8 +60,8 @@ features:
 # UI METADATA
 # ------------------------------------------------------------------
 visual_anchors:
-  - { id: 0, x: 0.30, y: 0.30 }  # River (curve)
-  - { id: 1, x: 0.15, y: 0.15 }  # Inner Grass
-  - { id: 2, x: 0.85, y: 0.50 }  # East Forest
-  - { id: 3, x: 0.50, y: 0.85 }  # South Forest
-  - { id: 4, x: 0.50, y: 0.50 }  # Outer Grass pocket
+  - { id: 0, x: 0.34, y: 0.34 }  # River (curve)
+  - { id: 1, x: 0.24, y: 0.24 }  # Inner Grass
+  - { id: 2, x: 0.81, y: 0.50 }  # East Forest
+  - { id: 3, x: 0.50, y: 0.81 }  # South Forest
+  - { id: 4, x: 0.45, y: 0.45 }  # Outer Grass pocket
