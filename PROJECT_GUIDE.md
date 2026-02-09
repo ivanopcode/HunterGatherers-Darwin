@@ -482,6 +482,17 @@ The `GameBoardView` includes a debug overlay that renders topology information d
 | Debug Badges | **Geometric Center** of the connection's slots (via `fallbackVisualAnchor`) | Intentionally **ignores** JSON `visual_anchors`. Ensures the badge reflects the *code's* understanding of the topology, revealing mismatches between logic and assets. |
 | Meeple Placement/Occupants | **JSON `visual_anchors`** if available | Allows artists to manually position "clickable" spots and meeples for visual polish. |
 
+**Anchor Sources (Code Pointers):**
+- Interactive meeple/hut menus: prefers `tile.definition.visualAnchors?.features` (from `Specs/tile_db.json`) and falls back to `GameBoardLogic.fallbackVisualAnchor(for:)` per `TileConnection`.
+  - Menu code: `HunterGatherers-iOS/App/UI/GameBoard/Subviews/MeepleActionMenusOverlay.swift`
+- Debug feature badges: always use `GameBoardLogic.fallbackVisualAnchor(for:)` (ignore JSON anchors on purpose).
+  - Badge generation: `HunterGatherers-iOS/App/UI/GameBoard/GameBoardLogic.swift` (`debugFeatureVMs`, `fallbackVisualAnchor`)
+  - Badge rendering: `HunterGatherers-iOS/App/UI/GameBoard/GameBoardDebugRenderer.swift`
+
+**Coordinate Space & Rotation:**
+- `VisualAnchor.x`/`.y` are normalized within the tile rect (`x: 0 = left, 1 = right`, `y: 0 = top, 1 = bottom`).
+- Anchors are authored in the unrotated tile orientation and then rotated around the tile center with `GameBoardLogic.rotatedAnchorPoint(for:in:rotation:)`.
+
 ---
 
 ## Coding Style & Naming Conventions

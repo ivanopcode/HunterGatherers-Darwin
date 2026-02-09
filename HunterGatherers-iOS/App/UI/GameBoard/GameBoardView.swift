@@ -39,6 +39,14 @@ extension UI.GameBoard {
             let message: String
         }
 
+        private struct CurrentTilePreviewFramePreferenceKey: PreferenceKey {
+            static var defaultValue: CGRect { .zero }
+
+            static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+                value = nextValue()
+            }
+        }
+
         private struct HighlightCycleSignature: Equatable {
             var latestMoveGroupID: Int
             var lastMoveHighlightMode: UI.GameBoard.LastMoveHighlightMode
@@ -249,6 +257,7 @@ extension UI.GameBoard {
 	        @Environment(\.scenePhase) private var scenePhase
 	        @ObservedObject var state: GameBoardState
 	        let isMultiplayerMatchActive: Bool
+        let isMultiplayerPaused: Bool
 	        let isInputEnabled: Bool
 	        let viewerPlayerColor: PlayerColor?
 	        let displayNameOverrides: [PlayerColor: String]
@@ -263,6 +272,7 @@ extension UI.GameBoard {
         @State private var zoom: CGFloat = 1.0
         @State private var boardSize: CGSize = .zero
         @State private var boardFrame: CGRect = .zero
+        @State private var currentTilePreviewFrame: CGRect = .zero
         @State private var dragCoordinate: Coordinate?
         @State private var placementIsValid: Bool = false
         @State private var isDebugMenuVisible: Bool = false
@@ -309,7 +319,6 @@ extension UI.GameBoard {
         private let validator = PlacementValidator()
         private let singleModeCycleInterval: TimeInterval = 1.2
         private let cameraAnimationDuration: TimeInterval = 0.35
-        private let opponentFollowPauseDuration: TimeInterval = 1.2
         
         private var highlightCycleSignature: HighlightCycleSignature {
             HighlightCycleSignature(
@@ -425,7 +434,7 @@ extension UI.GameBoard {
 
 	            view = AnyView(view.onChange(of: opponentFollowCancellationSignature) { _, newValue in
 	                if newValue.isInputEnabled || !newValue.autoZoomEnabled {
-	                    cancelOpponentFollow()
+                        restoreOpponentFollowIfNeeded()
 	                }
 	            })
 
@@ -511,6 +520,7 @@ extension UI.GameBoard {
                     if newPhase != .meepleAction {
                         temporaryIllegalCommittedRotation = nil
                     }
+                    restoreOpponentFollowAfterTurnIfNeeded(for: newPhase)
 	                restoreCameraAfterTurnIfNeeded(for: newPhase)
 	                restoreCameraAfterUndoIfNeeded(for: newPhase)
 	            })
@@ -566,6 +576,11 @@ extension UI.GameBoard {
                         case .activeTileOnly:
                             shouldDrawDebug = (state.phase == .meepleAction) &&
                             (coordinate == state.meepleHighlights.tileCoordinate)
+                            if isMultiplayerMatchActive, !isInputEnabled {
+                                // Active-tile overlays are only actionable for the active player. Keep
+                                // "Always" as the explicit debug option for observers.
+                                shouldDrawDebug = false
+                            }
                         }
 
                         if isInputEnabled,
@@ -1312,29 +1327,29 @@ extension UI.GameBoard {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
 
-        private var inHandPreviewOpacity: Double {
-            let fadeStart: CGFloat = 1.5
-            let fadeEnd: CGFloat = 2.0
-
-            guard zoom > fadeStart else { return 1 }
-            guard zoom < fadeEnd else { return 0 }
-
-            let progress = (zoom - fadeStart) / (fadeEnd - fadeStart)
-            return Double(1 - progress)
-        }
-
 	        @ViewBuilder
 	        private var currentTilePreviewOverlayView: some View {
 	            if shouldShowCurrentTilePreview {
 	                currentTilePreview
+                        .background {
+                            GeometryReader { geo in
+                                Color.clear.preference(
+                                    key: CurrentTilePreviewFramePreferenceKey.self,
+                                    value: geo.frame(in: .global)
+                                )
+                            }
+                        }
+                        .onPreferenceChange(CurrentTilePreviewFramePreferenceKey.self) { newFrame in
+                            currentTilePreviewFrame = newFrame
+                        }
 	                    .padding(.trailing)
 	                    // Keep the rotation controls clear of the peek bottom sheet while keeping the preview
 	                    // as low as possible.
 	                    .padding(.bottom, inHandPreviewBottomPadding)
 	                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-	                    .opacity(inHandPreviewOpacity)
-	                    .allowsHitTesting(inHandPreviewOpacity > 0.01)
-	                    .animation(.easeInOut(duration: 0.2), value: inHandPreviewOpacity)
+	                    .opacity(inHandPreviewShouldHide ? 0 : 1)
+	                    .allowsHitTesting(!inHandPreviewShouldHide)
+	                    .animation(.easeInOut(duration: 0.2), value: inHandPreviewShouldHide)
 	            }
 	        }
 
@@ -1343,6 +1358,33 @@ extension UI.GameBoard {
 	            let peekHeight = boardSize.height * UI.GameBoard.SheetDetent.peekFraction
 	            return peekHeight + 24
 	        }
+
+        private var inHandPreviewShouldHide: Bool {
+            guard currentTilePreviewFrame != .zero else { return false }
+            guard boardSize != .zero else { return false }
+            guard boardFrame != .zero else { return false }
+
+            let previewRect = currentTilePreviewFrame.insetBy(dx: 1, dy: 1)
+            let scaledTileSize = tileSize * zoom
+            guard scaledTileSize > 0.0001 else { return false }
+
+            let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: boardOffset)
+            let boardOriginGlobal = CGPoint(x: boardFrame.minX, y: boardFrame.minY)
+
+            for tile in state.tiles {
+                let center = GameBoardLogic.point(for: tile.coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+                let localRect = CGRect(
+                    x: center.x - (scaledTileSize / 2),
+                    y: center.y - (scaledTileSize / 2),
+                    width: scaledTileSize,
+                    height: scaledTileSize
+                )
+                let globalRect = localRect.offsetBy(dx: boardOriginGlobal.x, dy: boardOriginGlobal.y)
+                if globalRect.intersects(previewRect) { return true }
+            }
+
+            return false
+        }
 
         private func cancelOpponentFollow() {
             opponentFollowTask?.cancel()
@@ -1353,7 +1395,9 @@ extension UI.GameBoard {
         private func maybeFollowOpponentMove(for moveGroupID: Int) {
             guard state.autoZoomEnabled else { return }
             guard !isInputEnabled else { return }
+            guard !isMultiplayerPaused else { return }
             guard zoomReturnState == nil else { return }
+            guard opponentFollowReturnState == nil else { return }
             guard moveGroupID != lastFollowedMoveGroupID else { return }
 
             let highlights = state.lastMovesHighlights.byPlayer
@@ -1374,13 +1418,14 @@ extension UI.GameBoard {
 
             opponentFollowTask?.cancel()
             opponentFollowReturnState = ZoomReturnState(zoom: zoom, offset: boardOffset)
-            zoomToPlacedTile(at: coordinate)
 
-            let delay = cameraAnimationDuration + opponentFollowPauseDuration
-            opponentFollowTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
-                restoreOpponentFollowIfNeeded()
-            }
+            // Follow is intentionally less aggressive than local placement auto-zoom.
+            // Aim for ~50% of the local zoom delta so the observer keeps broader context.
+            let desiredZoom = (boardSize.width * 0.8) / tileSize
+            let fullTargetZoom = max(zoom, min(maxZoom, max(minZoom, desiredZoom)))
+            let targetZoom = max(minZoom, min(maxZoom, zoom + (fullTargetZoom - zoom) * 0.5))
+            let targetOffset = offsetCenteringTile(at: coordinate, zoom: targetZoom)
+            animateCamera(to: targetZoom, offset: targetOffset)
         }
 
         @MainActor
@@ -1395,12 +1440,19 @@ extension UI.GameBoard {
                 return
             }
 
+            opponentFollowTask?.cancel()
             self.opponentFollowReturnState = nil
             opponentFollowTask = nil
 
             let targetZoom = max(minZoom, min(maxZoom, opponentFollowReturnState.zoom))
             let targetOffset = opponentFollowReturnState.offset
             animateCamera(to: targetZoom, offset: targetOffset)
+        }
+
+        private func restoreOpponentFollowAfterTurnIfNeeded(for phase: GamePhase) {
+            guard GameBoardCameraReturnLogic.isRestorePhase(phase) else { return }
+            guard opponentFollowReturnState != nil else { return }
+            restoreOpponentFollowIfNeeded()
         }
 
         /// Zooms to the active tile for follower placement while preserving tile-centered framing.
@@ -1952,22 +2004,17 @@ extension UI.GameBoard {
             let isPreviewInteractionEnabled = isInputEnabled && !hasPendingPlacement && !isCameraAnimating
 	            return VStack(alignment: .trailing, spacing: 12) {
 	                if let tile = state.currentTile {
-	                    HStack {
-	                        // Turn Indicator
-	                        if state.players.indices.contains(state.activePlayerIndex) {
-	                            Circle()
-	                                .fill(state.players[state.activePlayerIndex].id.tint)
-	                                .frame(width: 10, height: 10)
-	                                .shadow(radius: 2)
-	                        }
-	                        if !isInputEnabled {
-	                            Text("Waiting for the active player…")
-	                                .font(.caption)
-	                                .foregroundStyle(.secondary)
-	                        }
-	                    }
+                        let activePlayerTint: SwiftUI.Color = {
+                            guard state.players.indices.contains(state.activePlayerIndex) else { return .clear }
+                            return state.players[state.activePlayerIndex].id.tint
+                        }()
 	                    previewTile(for: tile)
 	                        .frame(width: previewSize, height: previewSize)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(activePlayerTint, lineWidth: 4)
+                                    .allowsHitTesting(false)
+                            }
 	                        .opacity((shouldHidePreviewTile || isPreviewSuppressedByTileID) ? 0 : 1)
                         .gesture(tileDragGesture)
                         .allowsHitTesting(isPreviewInteractionEnabled)
@@ -2046,9 +2093,43 @@ extension UI.GameBoard {
 
         private var topBanners: some View {
             VStack(spacing: 8) {
+                opponentThinkingBanner
                 lastMoveSummaryBanner
                 huntingTrapSummaryBanner
             }
+        }
+
+        private var opponentThinkingBanner: some View {
+            Group {
+                if shouldShowOpponentThinkingBanner {
+                    Text(opponentThinkingBannerText)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Capsule())
+                        .shadow(radius: 4, y: 2)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+
+        private var shouldShowOpponentThinkingBanner: Bool {
+            guard isMultiplayerMatchActive else { return false }
+            guard !isMultiplayerPaused else { return false }
+            guard !isInputEnabled else { return false }
+            guard state.phase == .meepleAction else { return false }
+            guard state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) != nil else { return false }
+            return true
+        }
+
+        private var opponentThinkingBannerText: String {
+            guard state.players.indices.contains(state.activePlayerIndex) else { return "Opponent is thinking…" }
+            let activeColor = state.players[state.activePlayerIndex].id
+            let name = displayNameOverrides[activeColor] ?? activeColor.defaultName
+            return "\(name) is thinking…"
         }
 
         private var lastMoveSummaryBanner: some View {

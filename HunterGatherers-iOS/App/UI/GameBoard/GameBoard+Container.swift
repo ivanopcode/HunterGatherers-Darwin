@@ -29,6 +29,7 @@ extension UI.GameBoard {
             let isInputEnabled = isGameInputEnabled
             let shouldShowMeepleActions = isInputEnabled
             let multiplayerHUD = multiplayerHUDInfo
+            let isMultiplayerPaused = (multiplayerHUD?.pauseOverlay != nil)
             let viewerPlayerColor: PlayerColor? = {
                 if isMultiplayerMatchActive { return multiplayerState.localPlayerColor }
                 guard state.players.indices.contains(state.activePlayerIndex) else { return nil }
@@ -39,6 +40,7 @@ extension UI.GameBoard {
 	                BoardView(
 	                    state: state,
 	                    isMultiplayerMatchActive: isMultiplayerMatchActive,
+                        isMultiplayerPaused: isMultiplayerPaused,
 	                    isInputEnabled: isInputEnabled,
 	                    viewerPlayerColor: viewerPlayerColor,
 	                    displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
