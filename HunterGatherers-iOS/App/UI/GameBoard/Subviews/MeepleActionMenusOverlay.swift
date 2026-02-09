@@ -121,16 +121,20 @@ extension UI.GameBoard.BoardView {
                 let hutCount = inventory?.hutCount ?? 0
 
                 let scale = max(0.5, min(4.0, zoom))
+                let preferredMeepleAction = actions.first(where: { highlight in
+                    guard case let .meeple(pose) = highlight.kind else { return false }
+                    return pose == .standing && highlight.featureType.isRiver
+                }) ?? actions.first(where: { highlight in
+                    if case .meeple = highlight.kind { return true }
+                    return false
+                })
                 let showsHutAction = actions.contains { highlight in
                     if case .hut = highlight.kind { return true }
                     return false
                 }
 
                 return Menu {
-                    if let meeple = actions.first(where: { highlight in
-                        if case .meeple = highlight.kind { return true }
-                        return false
-                    }) {
+                    if let meeple = preferredMeepleAction {
                         if case let .meeple(pose) = meeple.kind {
                             Button(menuTitle(for: pose, featureType: meeple.featureType)) {
                                 onPlaceMeeple(.init(
@@ -216,7 +220,7 @@ extension UI.GameBoard.BoardView {
                 case .lying:
                     return "Place Hunter"
                 case .standing:
-                    let title = featureType.isRiver ? "Fisherman" : "Meeple"
+                    let title = featureType.isRiver ? "Fisherman" : "Gatherer"
                     return "Place \(title)"
                 }
             }
