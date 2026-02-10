@@ -99,9 +99,14 @@ Input handling is divided by **Game Phase**. The UI View intercepts gestures and
 
 ### 3.3 Navigation (Pan/Zoom)
 *   **Gesture:**
-    *   `DragGesture` (2 fingers) or `DragGesture` (1 finger on empty space) updates `ViewportState.offset`.
-    *   `MagnificationGesture` updates `ViewportState.zoom`.
+    *   **Pan:** A pan gesture updates the camera offset.
+    *   **Pinch:** A pinch gesture updates the camera zoom and keeps the pinch location anchored (no “drift”).
+    *   **Double‑tap‑drag zoom:** Double‑tap, hold on the second tap, then drag up/down to zoom (Maps-style).
+        *   The drag maps to zoom in log2 space (zoom “levels”), then applies a power curve so small drags allow fine
+            control while larger drags accelerate.
+        *   Direction mapping (swipe up = zoom in/out) is configurable (Apple Maps vs Google Maps feel).
 *   **Constraint:** This updates local `UIState` only. It does not generate `GameAction` events (performance optimization).
+*   **Tuning:** See `Docs/DevNotes/GameBoard_DoubleTapDragZoom.md` for parameters and default values.
 
 ---
 
