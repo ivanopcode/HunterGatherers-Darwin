@@ -4,6 +4,7 @@ import UIKit
 struct BoardGestureView: UIViewRepresentable {
     @Binding var zoom: CGFloat
     @Binding var offset: CGSize
+    @Binding var doubleTapDragZoomDirection: UI.GameBoard.DoubleTapDragZoomDirection
     
     // Zoom limits matching the original GameBoardView logic
     private let minZoom: CGFloat = 0.25
@@ -43,7 +44,7 @@ struct BoardGestureView: UIViewRepresentable {
         init(_ parent: BoardGestureView) {
             self.parent = parent
         }
-        
+
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
             return true
         }

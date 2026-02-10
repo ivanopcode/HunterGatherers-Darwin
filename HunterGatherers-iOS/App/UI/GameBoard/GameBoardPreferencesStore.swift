@@ -70,6 +70,7 @@ enum GameBoardPreferenceKey: String {
     case turnSoundsEnabled
     case turnBackgroundNotificationsEnabled
     case tileControlsEdgePriority
+    case doubleTapDragZoomDirection
 
     // Legacy
     case showDebugIndicatorsLegacy = "showDebugIndicators"

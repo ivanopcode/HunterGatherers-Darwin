@@ -194,6 +194,16 @@ extension UI.GameBoard {
                         .foregroundStyle(.primary)
                         .tint(.blue)
 
+                    VStack(alignment: .leading, spacing: 4) {
+                        Picker("Double-tap-drag zoom direction", selection: $state.doubleTapDragZoomDirection) {
+                            ForEach(UI.GameBoard.DoubleTapDragZoomDirection.allCases) { direction in
+                                Text(direction.displayLabel).tag(direction)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .font(.caption)
+                    }
+
                     Picker("Controls Priority", selection: $state.tileControlsEdgePriority) {
                         ForEach(GameBoardLogic.TileControlsEdgePriority.allCases, id: \.self) { priority in
                             Text(priority.displayLabel).tag(priority)
@@ -687,7 +697,11 @@ extension UI.GameBoard {
         }
 
         private var gestureLayer: some View {
-            BoardGestureView(zoom: $zoom, offset: $boardOffset)
+            BoardGestureView(
+                zoom: $zoom,
+                offset: $boardOffset,
+                doubleTapDragZoomDirection: $state.doubleTapDragZoomDirection
+            )
                 .allowsHitTesting(!isCameraAnimating)
         }
 

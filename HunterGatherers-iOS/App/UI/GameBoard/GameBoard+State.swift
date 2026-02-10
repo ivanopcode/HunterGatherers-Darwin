@@ -247,6 +247,12 @@ extension UI.GameBoard {
             }
         }
 
+        @Published var doubleTapDragZoomDirection: DoubleTapDragZoomDirection = .appleMaps {
+            didSet {
+                preferences.set(doubleTapDragZoomDirection.rawValue, for: .doubleTapDragZoomDirection)
+            }
+        }
+
         @Published var keepScreenAwakeEnabled: Bool = true {
             didSet {
                 preferences.set(keepScreenAwakeEnabled, for: .keepScreenAwakeEnabled)
@@ -394,6 +400,9 @@ extension UI.GameBoard {
             self.showFriendlyFeatureIndicators = preferences.bool(for: .showFriendlyFeatureIndicators) ?? true
 
             self.autoZoomEnabled = preferences.bool(for: .autoZoomEnabled) ?? true
+            self.doubleTapDragZoomDirection = preferences.integer(for: .doubleTapDragZoomDirection)
+                .flatMap(DoubleTapDragZoomDirection.init(rawValue:))
+                ?? .appleMaps
             self.keepScreenAwakeEnabled = preferences.bool(for: .keepScreenAwakeEnabled) ?? true
             self.turnHapticsEnabled = preferences.bool(for: .turnHapticsEnabled) ?? true
             self.turnSoundsEnabled = preferences.bool(for: .turnSoundsEnabled) ?? true
