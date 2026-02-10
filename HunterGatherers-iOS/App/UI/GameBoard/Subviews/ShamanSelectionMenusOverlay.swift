@@ -40,7 +40,7 @@ extension UI.GameBoard.BoardView {
             guard feature.occupants.indices.contains(target.occupantIndex) else { return nil }
 
             let occupant = feature.occupants[target.occupantIndex]
-            guard let coordinate = occupant.placement?.coordinate ?? feature.memberTiles.first else { return nil }
+            guard let coordinate = occupant.placement?.coordinate ?? deterministicFallbackCoordinate(for: feature) else { return nil }
             guard let tile = board.tile(at: coordinate) else { return nil }
 
             let scaledTileSize = tileSize * zoom
@@ -54,6 +54,15 @@ extension UI.GameBoard.BoardView {
 
             let anchor = resolvedAnchor(for: occupant, featureID: target.featureID, coordinate: coordinate, tile: tile)
             return GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+        }
+
+        private func deterministicFallbackCoordinate(for feature: Feature) -> Coordinate? {
+            feature.memberTiles.min { lhs, rhs in
+                if lhs.y != rhs.y {
+                    return lhs.y < rhs.y
+                }
+                return lhs.x < rhs.x
+            }
         }
 
         private func resolvedAnchor(
@@ -117,4 +126,3 @@ extension UI.GameBoard.BoardView {
         }
     }
 }
-

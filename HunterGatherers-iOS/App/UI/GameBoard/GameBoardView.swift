@@ -264,7 +264,8 @@ extension UI.GameBoard {
             }
         }
 
-	        @Environment(\.scenePhase) private var scenePhase
+		        @Environment(\.colorScheme) private var colorScheme
+		        @Environment(\.scenePhase) private var scenePhase
 	        @ObservedObject var state: GameBoardState
 	        let isMultiplayerMatchActive: Bool
         let isMultiplayerPaused: Bool
@@ -2562,79 +2563,51 @@ extension UI.GameBoard {
         }
         
         private func drawMeepleOccupants(for tile: BoardTile, in rect: CGRect, scale: CGFloat, topology: TopologySnapshot?, context: inout GraphicsContext) {
-            guard let topology,
-                  let connectionMap = topology.tileFeatures[tile.instance.coordinate]
-            else { return }
+            guard let topology else { return }
             
             let anchorLookup = Dictionary(uniqueKeysWithValues: tile.definition.visualAnchors?.features.map { ($0.connectionID, $0) } ?? [])
-            var featureConnections: [FeatureID: [Int]] = [:]
-            for (connectionID, featureID) in connectionMap {
-                featureConnections[featureID, default: []].append(connectionID)
-            }
-            
-            var legacyRendered: Set<FeatureID> = []
-            
-            for (featureID, connections) in featureConnections {
-                guard let feature = topology.features[featureID], !feature.occupants.isEmpty else { continue }
-                
-                let occupantsPlacedOnTile = feature.occupants.filter { occupant in
-                    occupant.placement?.coordinate == tile.instance.coordinate
-                }
-                
-                if !occupantsPlacedOnTile.isEmpty {
-                    for occupant in occupantsPlacedOnTile {
-                        let anchor = anchorForOccupant(
-                            occupant,
-                            fallbackConnectionID: connections.first,
-                            tile: tile,
-                            anchorLookup: anchorLookup
-                        )
-                        let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-                        draw(occupant: occupant, at: point, scale: scale, in: &context)
-                    }
-                }
-                
-                let occupantsWithoutPlacement = feature.occupants.filter { $0.placement == nil }
-                if !occupantsWithoutPlacement.isEmpty,
-                   let fallbackCoordinate = deterministicFallbackCoordinate(for: feature),
-                   fallbackCoordinate == tile.instance.coordinate {
+            let selections = GameBoardOccupantRenderSelectionLogic.selections(
+                for: tile.instance.coordinate,
+                topology: topology,
+                replicateAcrossFeature: state.replicateOccupantsAcrossFeature,
+                isShamanSelectionActive: state.isShamanSelectionActive
+            )
+
+            for selection in selections {
+                let fallbackConnectionID = selection.fallbackConnectionID
+
+                for occupant in selection.occupantsPlacedOnTile {
                     let anchor = anchorForOccupant(
-                        occupantsWithoutPlacement[0],
-                        fallbackConnectionID: connections.first,
+                        occupant,
+                        fallbackConnectionID: fallbackConnectionID,
                         tile: tile,
                         anchorLookup: anchorLookup
                     )
                     let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-                    draw(occupants: occupantsWithoutPlacement, at: point, scale: scale, in: &context)
+                    draw(occupant: occupant, at: point, scale: scale, in: &context)
                 }
-                
-                guard state.replicateOccupantsAcrossFeature else { continue }
-                guard occupantsPlacedOnTile.isEmpty else { continue }
-                
-                let replicatedOccupants = feature.occupants.filter { $0.placement != nil }
-                guard !replicatedOccupants.isEmpty else { continue }
-                
-                guard !legacyRendered.contains(featureID),
-                      let connectionID = connections.first,
-                      let connection = tile.definition.connections.first(where: { $0.id == connectionID })
-                else { continue }
-                
-                let anchor = anchorLookup[connectionID] ?? GameBoardLogic.fallbackVisualAnchor(for: connection)
-                let basePoint = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-                draw(occupants: replicatedOccupants, at: basePoint, scale: scale, in: &context)
-                legacyRendered.insert(featureID)
+
+                if !selection.occupantsWithoutPlacement.isEmpty {
+                    let anchor = anchorForOccupant(
+                        selection.occupantsWithoutPlacement[0],
+                        fallbackConnectionID: fallbackConnectionID,
+                        tile: tile,
+                        anchorLookup: anchorLookup
+                    )
+                    let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+                    draw(occupants: selection.occupantsWithoutPlacement, at: point, scale: scale, in: &context)
+                }
+
+                if !selection.replicatedOccupants.isEmpty,
+                   let connectionID = fallbackConnectionID,
+                   let connection = tile.definition.connections.first(where: { $0.id == connectionID }) {
+                    let anchor = anchorLookup[connectionID] ?? GameBoardLogic.fallbackVisualAnchor(for: connection)
+                    let basePoint = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+                    draw(occupants: selection.replicatedOccupants, at: basePoint, scale: scale, in: &context)
+                }
             }
         }
 
-        private func deterministicFallbackCoordinate(for feature: Feature) -> Coordinate? {
-            feature.memberTiles.min { lhs, rhs in
-                if lhs.y != rhs.y {
-                    return lhs.y < rhs.y
-                }
-                return lhs.x < rhs.x
-            }
-        }
-        
         private func anchorForOccupant(
             _ occupant: PieceOccupant,
             fallbackConnectionID: Int?,
@@ -2670,22 +2643,81 @@ extension UI.GameBoard {
         private func draw(occupants: [PieceOccupant], at point: CGPoint, scale: CGFloat, spread: Bool = true, in context: inout GraphicsContext) {
             let total = max(1, occupants.count)
             let baseline = spread ? CGFloat(total - 1) / 2.0 : 0
+            let size: CGFloat = max(10, 16 * scale)
+            let spacing = max(14 * scale, size * 0.85)
             for (index, occupant) in occupants.enumerated() {
-                let offsetX = spread ? (CGFloat(index) - baseline) * 14 * scale : 0
+                let offsetX = spread ? (CGFloat(index) - baseline) * spacing : 0
                 let position = CGPoint(x: point.x + offsetX, y: point.y)
-                let size: CGFloat = 16 * scale
-                let rect = CGRect(x: position.x - size / 2, y: position.y - size / 2, width: size, height: size)
-                
-                var circle = Path()
-                circle.addEllipse(in: rect)
-                context.fill(circle, with: .color(occupant.player.tint))
-                context.stroke(circle, with: .color(.black.opacity(0.5)), lineWidth: 1 * scale)
-                
-                let symbol = GameBoardLogic.symbol(for: occupant.piece)
-                let text = Text(symbol)
-                    .font(.system(size: 8 * scale))
-                    .foregroundStyle(Color.black)
-                context.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
+                drawOccupantMarker(occupant, at: position, size: size, scale: scale, in: &context)
+            }
+        }
+
+        private func drawOccupantMarker(
+            _ occupant: PieceOccupant,
+            at position: CGPoint,
+            size: CGFloat,
+            scale: CGFloat,
+            in context: inout GraphicsContext
+        ) {
+            let rect = CGRect(x: position.x - size / 2, y: position.y - size / 2, width: size, height: size)
+
+            let path: Path = {
+                switch occupant.piece {
+                case .hut:
+                    let cornerRadius = max(3, 4 * scale)
+                    return Path(
+                        roundedRect: rect,
+                        cornerSize: CGSize(width: cornerRadius, height: cornerRadius),
+                        style: .continuous
+                    )
+                case .tribeMember:
+                    return Path(ellipseIn: rect)
+                }
+            }()
+
+            let backgroundFill = Color(.systemBackground).opacity(colorScheme == .dark ? 0.55 : 0.78)
+            context.drawLayer { layer in
+                let shadowColor = Color.black.opacity(colorScheme == .dark ? 0.65 : 0.30)
+                layer.addFilter(
+                    .shadow(
+                        color: shadowColor,
+                        radius: max(1, 2 * scale),
+                        x: 0,
+                        y: max(0.5, 1 * scale)
+                    )
+                )
+                layer.fill(path, with: .color(backgroundFill))
+            }
+
+            context.fill(path, with: .color(occupant.player.tint.opacity(colorScheme == .dark ? 0.14 : 0.10)))
+
+            context.stroke(
+                path,
+                with: .color(Color.primary.opacity(colorScheme == .dark ? 0.30 : 0.18)),
+                lineWidth: max(0.75, 1 * scale)
+            )
+            context.stroke(path, with: .color(occupant.player.tint.opacity(0.95)), lineWidth: max(1.25, 1.5 * scale))
+
+            let systemImage = occupantMarkerSystemImage(for: occupant.piece)
+            let iconSize = max(6, size * 0.55)
+
+            let icon = Text(Image(systemName: systemImage))
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.92))
+            let iconShadow = Text(Image(systemName: systemImage))
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(colorScheme == .dark ? 0.30 : 0.25))
+
+            context.draw(iconShadow, at: CGPoint(x: rect.midX, y: rect.midY + max(0.5, 0.8 * scale)))
+            context.draw(icon, at: CGPoint(x: rect.midX, y: rect.midY))
+        }
+
+        private func occupantMarkerSystemImage(for piece: Piece) -> String {
+            switch piece {
+            case .hut:
+                return "house.fill"
+            case .tribeMember:
+                return "person.fill"
             }
         }
         
