@@ -11,6 +11,7 @@ This file is the **root entry point** for project specifications. Detailed specs
 - [Vector art & topology spec](Docs/6_HunterGatherers_Vector_Art_And_Topology_Specification.md)
 - [Multiplayer Architecture RFC](Docs/7_HunterGatherers_Darwin_Multiplayer_Architecture_RFC.md)
 - [Multiplayer Resilience & Recovery](Docs/8_HunterGatherers_Darwin_Multiplayer_Resilience_And_Recovery.md)
+- [Multiplayer Game Restoration](Docs/9_HunterGatherers_Darwin_Multiplayer_Game_Restoration.md)
 
 ## QA & Notes (Docs/)
 - [Manual QA scripts](Docs/QATests)

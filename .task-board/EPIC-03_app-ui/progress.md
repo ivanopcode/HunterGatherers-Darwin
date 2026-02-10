@@ -1,5 +1,5 @@
 ## Status
-open
+development
 
 ## Assigned To
 (none)
@@ -8,10 +8,10 @@ open
 2026-01-30T16:17:05Z
 
 ## Last Update
-2026-01-30T16:17:05Z
+2026-02-10T22:03:35Z
 
 ## Blocked By
-- (none)
+- EPIC-05
 
 ## Blocks
 - (none)
