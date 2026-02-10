@@ -15,6 +15,7 @@ public enum GameAction: Relux.Action {
     case setLastMovesHighlights(LastMovesHighlights)
     case setMeepleOptions(MeeplePlacementOptions?)
     case setMeepleHighlights(MeepleHighlights)
+    case syncMeeplePhase(board: BoardSnapshot, topology: TopologySnapshot, options: MeeplePlacementOptions, highlights: MeepleHighlights)
     case setBonusStatus(BonusStatus?)
     case didScoreFeature(ScoreEvent)
     case updateBoard(BoardSnapshot)

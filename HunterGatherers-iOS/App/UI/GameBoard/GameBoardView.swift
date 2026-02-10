@@ -777,7 +777,7 @@ extension UI.GameBoard {
 	               !isCameraAnimating,
 	               zoom >= minZoomForMeepleMenus,
 	               !state.meepleHighlights.anchors.isEmpty,
-	               let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
+	               let tile = state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) {
 	                MeepleActionMenusOverlay(
 	                    highlights: state.meepleHighlights,
 	                    tile: tile,

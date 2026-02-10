@@ -493,10 +493,12 @@ public actor GameLoopSaga: Relux.Saga {
         let optionsSnapshot = options
         let highlightsSnapshot = highlights
         await actions {
-            GameAction.updateBoard(boardSnapshot)
-            GameAction.updateTopology(topologySnapshot)
-            GameAction.setMeepleOptions(optionsSnapshot)
-            GameAction.setMeepleHighlights(highlightsSnapshot)
+            GameAction.syncMeeplePhase(
+                board: boardSnapshot,
+                topology: topologySnapshot,
+                options: optionsSnapshot,
+                highlights: highlightsSnapshot
+            )
             GameAction.setPlacementMessage(nil)
         }
     }

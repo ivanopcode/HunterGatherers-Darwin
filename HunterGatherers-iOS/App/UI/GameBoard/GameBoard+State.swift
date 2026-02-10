@@ -445,6 +445,13 @@ extension UI.GameBoard {
                 meepleOptions = options
             case let .setMeepleHighlights(highlights):
                 meepleHighlights = highlights
+            case let .syncMeeplePhase(board, snapshot, options, highlights):
+                boardSnapshot = board
+                topology = snapshot
+                topologyRevision &+= 1
+                meepleOptions = options
+                meepleHighlights = highlights
+                await rebuildTiles(from: board.tilesMap)
             case let .updateTopology(snapshot):
                 topology = snapshot
                 topologyRevision &+= 1

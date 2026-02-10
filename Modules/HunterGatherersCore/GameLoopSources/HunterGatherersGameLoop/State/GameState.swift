@@ -53,6 +53,11 @@ public actor GameState: Relux.BusinessState {
             self.meepleOptions = options
         case let .setMeepleHighlights(highlights):
             self.meepleHighlights = highlights
+        case let .syncMeeplePhase(board, topology, options, highlights):
+            self.board = board
+            self.topology = topology
+            self.meepleOptions = options
+            self.meepleHighlights = highlights
         case let .setBonusStatus(status):
             self.bonusStatus = status
         case let .updateBoard(board):

@@ -8,7 +8,7 @@ to-review
 2026-02-10T19:44:27Z
 
 ## Last Update
-2026-02-10T20:30:18Z
+2026-02-10T20:36:35Z
 
 ## Blocked By
 - (none)
@@ -29,3 +29,7 @@ Also changed meeple action menus to use authoritative tile rotation only (remove
 Added tests for new rotation-base helper in GameBoardLogicTests (`displayedCommittedRotation` precedence). Re-ran focused app tests and core package tests successfully.
 Applied requested SwiftUI identity hardening (2026-02-10): menu overlay subtree now has explicit `.id` tied to tile coordinate + committed tile rotation, and each menu badge id includes featureID + connectionID + rotation. This prevents SwiftUI reusing menu views across rotation snapshots.
 Validation after identity change: focused app tests passed (`GameBoardLogicTests` + `MeepleActionMenusOverlayTests`) and `cd Modules/HunterGatherersCore && swift test` passed.
+Third-pass fix (2026-02-10): added atomic `GameAction.syncMeeplePhase(board:topology:options:highlights:)` and switched rotateCommittedTile saga to dispatch this single action instead of four sequential actions. This removes intermediate frames where board rotation updates before highlights/colors.
+In GameBoardState reducer, syncMeeplePhase updates boardSnapshot + topology + options + highlights together and then rebuilds tiles. Also switched menu tile source from `state.tile(for:)` to `state.boardSnapshot.tile(at:)` so overlay reads immediate authoritative rotation instead of lagging sorted-renderable cache.
+.
+Validation after atomic-sync change: focused app tests passed (`xcodebuild ... -only-testing:app-ios-tests/GameBoardLogicTests -only-testing:app-ios-tests/MeepleActionMenusOverlayTests`) and `cd Modules/HunterGatherersCore && swift test` passed.
