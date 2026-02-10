@@ -293,6 +293,8 @@ extension UI.GameBoard {
         @State private var huntingTrapSummary: HuntingTrapSummary?
         @State private var huntingTrapDismissTask: Task<Void, Never>?
         @State private var stagedDraftQuarterTurns: Int = 0
+        @State private var stagedCommittedQuarterTurns: Int = 0
+        @State private var stagedCommittedCoordinate: Coordinate?
         @State private var temporaryIllegalCommittedRotation: Rotation?
         @GestureState private var isDraggingTile: Bool = false
         /// Active camera animation driven by `CADisplayLink` (`DisplayLinkView`).
@@ -346,6 +348,12 @@ extension UI.GameBoard {
             state.phase == .meepleAction && temporaryIllegalCommittedRotation != nil
         }
 
+        private var activeCommittedRotation: Rotation? {
+            guard state.phase == .meepleAction else { return nil }
+            let coordinate = state.meepleHighlights.tileCoordinate
+            return state.boardSnapshot.tile(at: coordinate)?.instance.rotation
+        }
+
 	        var body: some View {
 	            GeometryReader { proxy in
 	                boardContent(proxy: proxy)
@@ -376,14 +384,17 @@ extension UI.GameBoard {
 	                finalScoringBanner: AnyView(finalScoringBanner)
 	            )
 
-	            var view: AnyView = AnyView(stack)
+		            var view: AnyView = AnyView(stack)
 
-		            view = AnyView(view.onAppear {
-		                boardSize = proxy.size
-		                boardFrame = proxy.frame(in: .global)
-		                setStagedDraftRotation(state.draftRotation, resetContinuity: true)
-		                refreshTurnNotificationsAuthorization()
-		            })
+			            view = AnyView(view.onAppear {
+			                boardSize = proxy.size
+			                boardFrame = proxy.frame(in: .global)
+			                setStagedDraftRotation(state.draftRotation, resetContinuity: true)
+			                if let rotation = activeCommittedRotation {
+			                    setStagedCommittedRotation(rotation, at: state.meepleHighlights.tileCoordinate, resetContinuity: true)
+			                }
+			                refreshTurnNotificationsAuthorization()
+			            })
 
 	            view = AnyView(view.onDisappear {
 	                moveSummaryDismissTask?.cancel()
@@ -422,15 +433,20 @@ extension UI.GameBoard {
 			                }
 			            })
 
-			            view = AnyView(view.onChange(of: state.draftRotation) { _, newRotation in
-			                setStagedDraftRotation(newRotation, resetContinuity: false)
-			                updatePlacementValidityForStagedCoordinateIfNeeded()
-			            })
+				            view = AnyView(view.onChange(of: state.draftRotation) { _, newRotation in
+				                setStagedDraftRotation(newRotation, resetContinuity: false)
+				                updatePlacementValidityForStagedCoordinateIfNeeded()
+				            })
 
-	            view = AnyView(view.onChange(of: highlightCycleSignature) { oldValue, newValue in
-	                singleModeCycleStart = .now
-	                if newValue.latestMoveGroupID != oldValue.latestMoveGroupID {
-	                    maybeFollowOpponentMove(for: newValue.latestMoveGroupID)
+				            view = AnyView(view.onChange(of: activeCommittedRotation) { _, newRotation in
+				                guard let newRotation else { return }
+				                setStagedCommittedRotation(newRotation, at: state.meepleHighlights.tileCoordinate, resetContinuity: false)
+				            })
+
+		            view = AnyView(view.onChange(of: highlightCycleSignature) { oldValue, newValue in
+		                singleModeCycleStart = .now
+		                if newValue.latestMoveGroupID != oldValue.latestMoveGroupID {
+		                    maybeFollowOpponentMove(for: newValue.latestMoveGroupID)
 	                }
 	                if newValue.viewerPlayerColor != oldValue.viewerPlayerColor {
 	                    didAcknowledgeDuringDrag = false
@@ -521,18 +537,30 @@ extension UI.GameBoard {
                 updatePlacementValidityForStagedCoordinateIfNeeded()
 	            })
 
-	            view = AnyView(view.onChange(of: state.phase) { _, newPhase in
-                    if newPhase != .meepleAction {
-                        temporaryIllegalCommittedRotation = nil
-                    }
-                    restoreOpponentFollowAfterTurnIfNeeded(for: newPhase)
-	                restoreCameraAfterTurnIfNeeded(for: newPhase)
-	                restoreCameraAfterUndoIfNeeded(for: newPhase)
-	            })
+		            view = AnyView(view.onChange(of: state.phase) { _, newPhase in
+	                    if newPhase == .meepleAction {
+	                        let coordinate = state.meepleHighlights.tileCoordinate
+	                        if let rotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation {
+	                            setStagedCommittedRotation(rotation, at: coordinate, resetContinuity: true)
+	                        }
+	                    } else {
+	                        temporaryIllegalCommittedRotation = nil
+	                        stagedCommittedCoordinate = nil
+	                        stagedCommittedQuarterTurns = 0
+	                    }
+	                    restoreOpponentFollowAfterTurnIfNeeded(for: newPhase)
+		                restoreCameraAfterTurnIfNeeded(for: newPhase)
+		                restoreCameraAfterUndoIfNeeded(for: newPhase)
+		            })
 
-                view = AnyView(view.onChange(of: state.meepleHighlights.tileCoordinate) { _, _ in
-                    temporaryIllegalCommittedRotation = nil
-                })
+	                view = AnyView(view.onChange(of: state.meepleHighlights.tileCoordinate) { _, _ in
+	                    temporaryIllegalCommittedRotation = nil
+	                    guard state.phase == .meepleAction else { return }
+	                    let coordinate = state.meepleHighlights.tileCoordinate
+	                    if let rotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation {
+	                        setStagedCommittedRotation(rotation, at: coordinate, resetContinuity: true)
+	                    }
+	                })
 
 	            view = AnyView(view.onChange(of: state.focusCoordinate) { _, coordinate in
 	                guard let coordinate else { return }
@@ -567,17 +595,44 @@ extension UI.GameBoard {
                                                                           zoom: zoom,
                                                                           paddingTiles: 2)
                 context.drawLayer { layer in
-                    for renderable in state.tiles {
-                        let coordinate = renderable.coordinate
-                        guard visibleBounds.contains(coordinate) else { continue }
-                        let tile = renderable.tile
-                        let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                        draw(tile: tile, at: center, in: &layer, tileSize: tileSize * zoom, topology: state.topology)
-                        
-                        var shouldDrawDebug: Bool
-                        switch state.featureOverlayMode {
-                        case .hidden: shouldDrawDebug = false
-                        case .alwaysVisible: shouldDrawDebug = true
+	                    for renderable in state.tiles {
+	                        let coordinate = renderable.coordinate
+	                        guard visibleBounds.contains(coordinate) else { continue }
+	                        let tile = renderable.tile
+	                        let shouldRenderStagedCommittedRotation = state.phase == .meepleAction
+	                            && temporaryIllegalCommittedRotation == nil
+	                            && coordinate == state.meepleHighlights.tileCoordinate
+	                            && stagedCommittedCoordinate == coordinate
+	                        let tileForRendering: BoardTile
+	                        let renderRotationAngle: Angle?
+	                        if shouldRenderStagedCommittedRotation {
+	                            tileForRendering = BoardTile(
+	                                instance: TileInstance(
+	                                    definitionID: tile.definition.id,
+	                                    coordinate: coordinate,
+	                                    rotation: stagedCommittedRotation
+	                                ),
+	                                definition: tile.definition
+	                            )
+	                            renderRotationAngle = stagedCommittedRotationRenderAngle
+	                        } else {
+	                            tileForRendering = tile
+	                            renderRotationAngle = nil
+	                        }
+	                        let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+	                        draw(
+	                            tile: tileForRendering,
+	                            at: center,
+	                            in: &layer,
+	                            tileSize: tileSize * zoom,
+	                            renderRotationAngle: renderRotationAngle,
+	                            topology: state.topology
+	                        )
+	                        
+	                        var shouldDrawDebug: Bool
+	                        switch state.featureOverlayMode {
+	                        case .hidden: shouldDrawDebug = false
+	                        case .alwaysVisible: shouldDrawDebug = true
                         case .activeTileOnly:
                             shouldDrawDebug = (state.phase == .meepleAction) &&
                             (coordinate == state.meepleHighlights.tileCoordinate)
@@ -594,15 +649,15 @@ extension UI.GameBoard {
                             // The active tile's feature IDs are rendered as SwiftUI menus.
                             shouldDrawDebug = false
                         }
-                        
-                        if shouldDrawDebug, let topologySnapshot {
-                            GameBoardDebugRenderer.renderDebugFeatureInfo(
-                                tile: tile,
-                                topology: topologySnapshot,
-                                connectionLookup: renderable.connectionLookup,
-                                coordinate: coordinate,
-                                tileSize: tileSize * zoom,
-                                origin: origin,
+	                        
+	                        if shouldDrawDebug, let topologySnapshot {
+	                            GameBoardDebugRenderer.renderDebugFeatureInfo(
+	                                tile: tileForRendering,
+	                                topology: topologySnapshot,
+	                                connectionLookup: renderable.connectionLookup,
+	                                coordinate: coordinate,
+	                                tileSize: tileSize * zoom,
+	                                origin: origin,
                                 context: &layer,
                                 showConnectionIndicators: state.showConnectionIndicators
                             )
@@ -652,18 +707,25 @@ extension UI.GameBoard {
 	        }
 
         @ViewBuilder
-        private func temporaryIllegalRotationOverlayView(boardSize: CGSize) -> some View {
-            if state.phase == .meepleAction,
-               let rotation = temporaryIllegalCommittedRotation,
-               let tile = state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) {
-                optimisticOverlay(
-                    tile: tile.definition,
-                    coordinate: tile.instance.coordinate,
-                    rotation: rotation,
-                    canvasSize: boardSize
-                )
-            }
-        }
+	        private func temporaryIllegalRotationOverlayView(boardSize: CGSize) -> some View {
+	            if state.phase == .meepleAction,
+	               let rotation = temporaryIllegalCommittedRotation,
+	               let tile = state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) {
+	                let renderRotationAngle: Angle? = {
+	                    let coordinate = state.meepleHighlights.tileCoordinate
+	                    guard stagedCommittedCoordinate == coordinate else { return nil }
+	                    guard stagedCommittedRotation == rotation else { return nil }
+	                    return stagedCommittedRotationRenderAngle
+	                }()
+	                optimisticOverlay(
+	                    tile: tile.definition,
+	                    coordinate: tile.instance.coordinate,
+	                    rotation: rotation,
+	                    renderRotationAngle: renderRotationAngle,
+	                    canvasSize: boardSize
+	                )
+	            }
+	        }
 
 	        @ViewBuilder
 	        private func stagedPlacementControlsOverlay(boardSize: CGSize) -> some View {
@@ -690,22 +752,35 @@ extension UI.GameBoard {
 	        }
 
         @ViewBuilder
-        private func meepleActionMenusOverlay(boardSize: CGSize) -> some View {
-            if state.phase == .meepleAction,
-               !isMeepleRotationTemporarilyIllegal,
-               !state.isShamanSelectionActive,
-               isInputEnabled,
-               !isCameraAnimating,
-               zoom >= minZoomForMeepleMenus,
-               !state.meepleHighlights.anchors.isEmpty,
-               let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
-                MeepleActionMenusOverlay(
-                    highlights: state.meepleHighlights,
-                    tile: tile,
-                    topology: topologySnapshot,
-                    showFriendlyFeatureIndicators: state.showFriendlyFeatureIndicators,
-                    zoom: zoom,
-                    boardOffset: boardOffset,
+	        private func meepleActionMenusOverlay(boardSize: CGSize) -> some View {
+	            if state.phase == .meepleAction,
+	               !isMeepleRotationTemporarilyIllegal,
+	               !state.isShamanSelectionActive,
+	               isInputEnabled,
+	               !isCameraAnimating,
+	               zoom >= minZoomForMeepleMenus,
+	               !state.meepleHighlights.anchors.isEmpty,
+	               let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
+	                let coordinate = state.meepleHighlights.tileCoordinate
+	                let tileForMenus: BoardTile = {
+	                    guard stagedCommittedCoordinate == coordinate else { return tile }
+	                    guard stagedCommittedRotation != tile.instance.rotation else { return tile }
+	                    return BoardTile(
+	                        instance: TileInstance(
+	                            definitionID: tile.definition.id,
+	                            coordinate: coordinate,
+	                            rotation: stagedCommittedRotation
+	                        ),
+	                        definition: tile.definition
+	                    )
+	                }()
+	                MeepleActionMenusOverlay(
+	                    highlights: state.meepleHighlights,
+	                    tile: tileForMenus,
+	                    topology: topologySnapshot,
+	                    showFriendlyFeatureIndicators: state.showFriendlyFeatureIndicators,
+	                    zoom: zoom,
+	                    boardOffset: boardOffset,
                     boardSize: boardSize,
                     tileSize: tileSize,
                     inventory: state.meepleOptions?.inventory,
@@ -1816,6 +1891,35 @@ extension UI.GameBoard {
             stagedDraftQuarterTurns = liftedQuarterTurns(for: rotation, near: stagedDraftQuarterTurns)
         }
 
+        private var stagedCommittedRotation: Rotation {
+            Rotation(rawValue: normalizedCommittedQuarterTurns) ?? .degrees0
+        }
+
+        private var stagedCommittedRotationRenderAngle: Angle {
+            .degrees(Double(stagedCommittedQuarterTurns) * 90)
+        }
+
+        private var normalizedCommittedQuarterTurns: Int {
+            let normalized = stagedCommittedQuarterTurns % 4
+            return normalized >= 0 ? normalized : normalized + 4
+        }
+
+        private func setStagedCommittedRotation(_ rotation: Rotation, at coordinate: Coordinate, resetContinuity: Bool) {
+            let shouldReset = resetContinuity || stagedCommittedCoordinate != coordinate
+            stagedCommittedCoordinate = coordinate
+
+            if shouldReset {
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    stagedCommittedQuarterTurns = rotation.rawValue
+                }
+                return
+            }
+
+            stagedCommittedQuarterTurns = liftedQuarterTurns(for: rotation, near: stagedCommittedQuarterTurns)
+        }
+
         private func liftedQuarterTurns(for rotation: Rotation, near currentQuarterTurns: Int) -> Int {
             let target = rotation.rawValue
             let k = Int(round(Double(currentQuarterTurns - target) / 4.0))
@@ -2281,8 +2385,14 @@ extension UI.GameBoard {
             self.placementOverlay = nil
         }
         
-        private func optimisticOverlay(tile: TileDefinition, coordinate: Coordinate, rotation: Rotation, canvasSize: CGSize) -> some View {
-            Canvas { context, size in
+        private func optimisticOverlay(
+            tile: TileDefinition,
+            coordinate: Coordinate,
+            rotation: Rotation,
+            renderRotationAngle: Angle? = nil,
+            canvasSize: CGSize
+        ) -> some View {
+            Canvas(rendersAsynchronously: false) { context, size in
                 let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
                 let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
                 let ghostSize = tileSize * zoom
@@ -2292,8 +2402,18 @@ extension UI.GameBoard {
                 )
                 context.drawLayer { layer in
                     var drawingContext = layer
-                    draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: ghostSize)
+                    draw(
+                        tile: ghostTile,
+                        at: center,
+                        in: &drawingContext,
+                        tileSize: ghostSize,
+                        renderRotationAngle: renderRotationAngle
+                    )
                 }
+            }
+            .transaction { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
             }
             .frame(width: canvasSize.width, height: canvasSize.height)
             .allowsHitTesting(false)
@@ -2557,24 +2677,26 @@ extension UI.GameBoard {
             return validation.isValid
         }
 
-        private func rotateCommitted(_ transform: (Rotation) -> Rotation) {
-            guard state.phase == .meepleAction else { return }
-            let coordinate = state.meepleHighlights.tileCoordinate
-            guard let committedRotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation else { return }
+	        private func rotateCommitted(_ transform: (Rotation) -> Rotation) {
+	            guard state.phase == .meepleAction else { return }
+	            let coordinate = state.meepleHighlights.tileCoordinate
+	            guard let committedRotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation else { return }
 
-            acknowledgeLastMoves()
-            let baseRotation = temporaryIllegalCommittedRotation ?? committedRotation
-            let targetRotation = transform(baseRotation)
+	            acknowledgeLastMoves()
+	            let baseRotation = temporaryIllegalCommittedRotation ?? committedRotation
+	            let targetRotation = transform(baseRotation)
+	            setStagedCommittedRotation(baseRotation, at: coordinate, resetContinuity: stagedCommittedCoordinate != coordinate)
+	            setStagedCommittedRotation(targetRotation, at: coordinate, resetContinuity: false)
 
-            guard committedRotationIsLegal(targetRotation, at: coordinate) else {
-                temporaryIllegalCommittedRotation = targetRotation
-                return
-            }
+	            guard committedRotationIsLegal(targetRotation, at: coordinate) else {
+	                temporaryIllegalCommittedRotation = targetRotation
+	                return
+	            }
 
-            temporaryIllegalCommittedRotation = nil
-            guard targetRotation != committedRotation else { return }
-            onRotatePlacedTile(coordinate, targetRotation)
-        }
+	            temporaryIllegalCommittedRotation = nil
+	            guard targetRotation != committedRotation else { return }
+	            onRotatePlacedTile(coordinate, targetRotation)
+	        }
 
         private func rotateCommittedClockwise() {
             rotateCommitted { $0.rotatedClockwise }
