@@ -292,7 +292,7 @@ extension UI.GameBoard {
         @State private var moveSummaryDismissTask: Task<Void, Never>?
         @State private var huntingTrapSummary: HuntingTrapSummary?
         @State private var huntingTrapDismissTask: Task<Void, Never>?
-        @State private var stagedRotation: Rotation = .degrees0
+        @State private var stagedDraftQuarterTurns: Int = 0
         @State private var temporaryIllegalCommittedRotation: Rotation?
         @GestureState private var isDraggingTile: Bool = false
         /// Active camera animation driven by `CADisplayLink` (`DisplayLinkView`).
@@ -378,12 +378,12 @@ extension UI.GameBoard {
 
 	            var view: AnyView = AnyView(stack)
 
-	            view = AnyView(view.onAppear {
-	                boardSize = proxy.size
-	                boardFrame = proxy.frame(in: .global)
-                stagedRotation = state.draftRotation
-	                refreshTurnNotificationsAuthorization()
-	            })
+		            view = AnyView(view.onAppear {
+		                boardSize = proxy.size
+		                boardFrame = proxy.frame(in: .global)
+		                setStagedDraftRotation(state.draftRotation, resetContinuity: true)
+		                refreshTurnNotificationsAuthorization()
+		            })
 
 	            view = AnyView(view.onDisappear {
 	                moveSummaryDismissTask?.cancel()
@@ -411,21 +411,21 @@ extension UI.GameBoard {
 	                boardFrame = newFrame
 	            })
 
-		            view = AnyView(view.onChange(of: state.currentTile?.id) { _, _ in
-		                resetDrag()
-                    stagedRotation = state.draftRotation
-                        temporaryIllegalCommittedRotation = nil
-		                updateSuppressedPreviewState()
-		                if state.phase == .placement, state.currentTile != nil {
-		                    placementOverlay = nil
-		                    suppressedPreviewTileID = nil
-		                }
-		            })
+			            view = AnyView(view.onChange(of: state.currentTile?.id) { _, _ in
+			                resetDrag()
+			                setStagedDraftRotation(state.draftRotation, resetContinuity: true)
+			                        temporaryIllegalCommittedRotation = nil
+			                updateSuppressedPreviewState()
+			                if state.phase == .placement, state.currentTile != nil {
+			                    placementOverlay = nil
+			                    suppressedPreviewTileID = nil
+			                }
+			            })
 
-		            view = AnyView(view.onChange(of: state.draftRotation) { _, newRotation in
-                    stagedRotation = newRotation
-		                updatePlacementValidityForStagedCoordinateIfNeeded()
-		            })
+			            view = AnyView(view.onChange(of: state.draftRotation) { _, newRotation in
+			                setStagedDraftRotation(newRotation, resetContinuity: false)
+			                updatePlacementValidityForStagedCoordinateIfNeeded()
+			            })
 
 	            view = AnyView(view.onChange(of: highlightCycleSignature) { oldValue, newValue in
 	                singleModeCycleStart = .now
@@ -1790,7 +1790,37 @@ extension UI.GameBoard {
             cameraAnimation = nil
         }
 
-        private var draftRotation: Rotation { stagedRotation }
+        private var draftRotation: Rotation {
+            Rotation(rawValue: normalizedDraftQuarterTurns) ?? .degrees0
+        }
+
+        private var draftRotationRenderAngle: Angle {
+            .degrees(Double(stagedDraftQuarterTurns) * 90)
+        }
+
+        private var normalizedDraftQuarterTurns: Int {
+            let normalized = stagedDraftQuarterTurns % 4
+            return normalized >= 0 ? normalized : normalized + 4
+        }
+
+        private func setStagedDraftRotation(_ rotation: Rotation, resetContinuity: Bool) {
+            if resetContinuity {
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    stagedDraftQuarterTurns = rotation.rawValue
+                }
+                return
+            }
+
+            stagedDraftQuarterTurns = liftedQuarterTurns(for: rotation, near: stagedDraftQuarterTurns)
+        }
+
+        private func liftedQuarterTurns(for rotation: Rotation, near currentQuarterTurns: Int) -> Int {
+            let target = rotation.rawValue
+            let k = Int(round(Double(currentQuarterTurns - target) / 4.0))
+            return target + 4 * k
+        }
 
         private var optionalBoardSize: CGSize? {
             boardSize == .zero ? nil : boardSize
@@ -2068,12 +2098,18 @@ extension UI.GameBoard {
                         instance: TileInstance(definitionID: definition.id, coordinate: .init(x: 0, y: 0), rotation: draftRotation),
                         definition: definition
                     )
-                    context.drawLayer { layer in
-                        var mutableLayer = layer
-                        draw(tile: boardTile, at: center, in: &mutableLayer, tileSize: min(geo.size.width, geo.size.height))
-                    }
-                }
-            }
+	                    context.drawLayer { layer in
+	                        var mutableLayer = layer
+	                        draw(
+	                            tile: boardTile,
+	                            at: center,
+	                            in: &mutableLayer,
+	                            tileSize: min(geo.size.width, geo.size.height),
+	                            renderRotationAngle: draftRotationRenderAngle
+	                        )
+	                    }
+	                }
+	            }
             .frame(width: previewSize, height: previewSize)
         }
 
@@ -2184,35 +2220,45 @@ extension UI.GameBoard {
             }
         }
         
-        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some View {
-            Canvas { context, size in
-                let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
-                let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
-                let ghostSize = tileSize * zoom
-                let scale = max(0.5, ghostSize / tileSize)
-                let ghostTile = BoardTile(
+	        private func ghostOverlay(tile: TileDefinition, coordinate: Coordinate, canvasSize: CGSize) -> some View {
+	            Canvas(rendersAsynchronously: false) { context, size in
+	                let origin = GameBoardLogic.boardOrigin(size: size, offset: boardOffset)
+	                let center = GameBoardLogic.point(for: coordinate, origin: origin, tileSize: tileSize, zoom: zoom)
+	                let ghostSize = tileSize * zoom
+	                let scale = max(0.5, ghostSize / tileSize)
+	                let ghostTile = BoardTile(
                     instance: TileInstance(definitionID: tile.id, coordinate: coordinate, rotation: draftRotation),
                     definition: tile
                 )
-                context.drawLayer { layer in
-                    var drawingContext = layer
-                    draw(tile: ghostTile, at: center, in: &drawingContext, tileSize: ghostSize)
-                    
-                    let rect = CGRect(
-                        x: center.x - (ghostSize / 2),
-                        y: center.y - (ghostSize / 2),
+	                context.drawLayer { layer in
+	                    var drawingContext = layer
+	                    draw(
+	                        tile: ghostTile,
+	                        at: center,
+	                        in: &drawingContext,
+	                        tileSize: ghostSize,
+	                        renderRotationAngle: draftRotationRenderAngle
+	                    )
+	                    
+	                    let rect = CGRect(
+	                        x: center.x - (ghostSize / 2),
+	                        y: center.y - (ghostSize / 2),
                         width: ghostSize,
                         height: ghostSize
                     )
                     let overlayColor: Color = placementIsValid ? .white.opacity(0.2) : .red.opacity(0.35)
                     drawingContext.fill(Path(rect), with: .color(overlayColor))
                     let borderColor: Color = placementIsValid ? .green : .red
-                    drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3 * scale)
-                }
-            }
-            .frame(width: canvasSize.width, height: canvasSize.height)
-            .allowsHitTesting(false)
-        }
+	                    drawingContext.stroke(Path(rect), with: .color(borderColor), lineWidth: 3 * scale)
+	                }
+	            }
+	            .transaction { transaction in
+	                transaction.animation = nil
+	                transaction.disablesAnimations = true
+	            }
+	            .frame(width: canvasSize.width, height: canvasSize.height)
+	            .allowsHitTesting(false)
+	        }
 
         private func updateSuppressedPreviewState() {
             guard let suppressedPreviewTileID else { return }
@@ -2253,23 +2299,24 @@ extension UI.GameBoard {
             .allowsHitTesting(false)
         }
         
-        private func draw(
-            tile: BoardTile,
-            at center: CGPoint,
-            in context: inout GraphicsContext,
-            tileSize: CGFloat,
-            topology: TopologySnapshot? = nil
-        ) {
+	        private func draw(
+	            tile: BoardTile,
+	            at center: CGPoint,
+	            in context: inout GraphicsContext,
+	            tileSize: CGFloat,
+	            renderRotationAngle: Angle? = nil,
+	            topology: TopologySnapshot? = nil
+	        ) {
             let scale = max(0.5, tileSize / self.tileSize)
             let rect = CGRect(x: center.x - tileSize / 2, y: center.y - tileSize / 2, width: tileSize, height: tileSize)
             
-            if state.renderMode == .assets {
-                // Asset Mode
-                var layerContext = context
-                layerContext.translateBy(x: center.x, y: center.y)
-                let angle = Angle.degrees(Double(tile.instance.rotation.angle))
-                layerContext.rotate(by: angle)
-                layerContext.translateBy(x: -center.x, y: -center.y)
+	            if state.renderMode == .assets {
+	                // Asset Mode
+	                var layerContext = context
+	                layerContext.translateBy(x: center.x, y: center.y)
+	                let angle = renderRotationAngle ?? Angle.degrees(Double(tile.instance.rotation.angle))
+	                layerContext.rotate(by: angle)
+	                layerContext.translateBy(x: -center.x, y: -center.y)
                 
                 // Draw the image
                 // Assets are namespaced in Xcode (folder: TILES_DEBUG_SVG1)
@@ -2479,13 +2526,13 @@ extension UI.GameBoard {
         
         private func rotateClockwise() {
             acknowledgeLastMoves()
-            stagedRotation = draftRotation.rotatedClockwise
+            stagedDraftQuarterTurns += 1
             updatePlacementValidityForStagedCoordinateIfNeeded()
         }
         
         private func rotateCounterClockwise() {
             acknowledgeLastMoves()
-            stagedRotation = draftRotation.rotatedCounterClockwise
+            stagedDraftQuarterTurns -= 1
             updatePlacementValidityForStagedCoordinateIfNeeded()
         }
 
