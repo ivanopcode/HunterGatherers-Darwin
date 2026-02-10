@@ -2,6 +2,10 @@
 
 This file provides comprehensive guidance for human developers and AI agents working with the Tundra Clans codebase.
 
+### Flight Logbook
+
+Use `/logbook` to record important findings, root causes, architectural decisions, regressions, and anomalies to `LOGBOOK.md` at the project root. Agents should invoke this proactively — if you discovered something worth remembering across sessions, log it. Use `/logbook review` to read back the log before starting a new session or major task.
+
 ---
 
 ## Project Overview
