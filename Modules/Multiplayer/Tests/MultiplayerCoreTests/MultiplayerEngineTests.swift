@@ -91,6 +91,47 @@ struct MultiplayerEngineTests {
     }
 
     @Test
+    func clientProposesRotateAndUndoCommands() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
+
+        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced
+        }
+
+        try await client.submit(.rotateCommittedTile(coordinate: .init(x: 0, y: 1), rotation: .degrees90))
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
+        }
+
+        try await client.submit(.undoCommittedTilePlacement(coordinate: .init(x: 0, y: 1)))
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq == 2 && clientSnapshot.lastAppliedSeq == 2
+        }
+    }
+
+    @Test
     func sharePlayConnectThenBecomeHostSyncsAndAppliesCommands() async throws {
         let hub = InMemoryTransportHub()
         let sessionID = UUID()

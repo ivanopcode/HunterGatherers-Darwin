@@ -1,0 +1,15 @@
+=====================================
+=== SESSION START: 2026-02-10_16-47-53 ===
+Time: 2026-02-10T16:47:53+04:00
+Working dir: /Users/iv/Developer/IV/HunterGatherers/HunterGatherers-Darwin
+=====================================
+
+[16:47:53.776] [INFO] Config loaded, refresh interval: 10s
+[17:03:56.638] [DEBUG] confirmQuit key: "right", selection: 0
+[17:03:56.843] [DEBUG] confirmQuit key: "enter", selection: 1
+[17:03:56.843] [INFO] Saving config and closing session
+
+=== SESSION END ===
+Duration: 16m3s
+Total actions: 4
+=====================================

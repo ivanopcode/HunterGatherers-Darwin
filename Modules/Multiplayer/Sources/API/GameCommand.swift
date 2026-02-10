@@ -14,6 +14,10 @@ public enum GameCommand: Codable, Sendable, Equatable {
     case commitTurn(TurnCommitRequest)
     /// Places the current tile at a coordinate with a specific rotation.
     case placeTile(coordinate: Coordinate, rotation: Rotation)
+    /// Rotates the currently committed tile during the meeple action phase.
+    case rotateCommittedTile(coordinate: Coordinate, rotation: Rotation)
+    /// Undoes the currently committed tile placement during the meeple action phase.
+    case undoCommittedTilePlacement(coordinate: Coordinate)
     /// Places a meeple on a specific feature connection.
     case placeMeeple(featureID: FeatureID, pose: MeeplePose, coordinate: Coordinate, connectionID: Int)
     /// Places a hut on a specific feature connection.

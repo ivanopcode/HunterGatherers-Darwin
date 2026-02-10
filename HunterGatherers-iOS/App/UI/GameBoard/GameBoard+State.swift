@@ -18,6 +18,9 @@ extension UI.GameBoard {
         case setOptimisticPlacement(OptimisticPlacement)
         case clearOptimisticPlacement(commandID: UUID)
         case clearOptimisticPlacementAll
+        case setPendingMeepleActionCommand(PendingMeepleActionCommand)
+        case clearPendingMeepleActionCommand(commandID: UUID)
+        case clearPendingMeepleActionCommandAll
         case setHotseatRestoreInProgress(Bool)
         case resetToSetup
     }
@@ -41,6 +44,26 @@ extension UI.GameBoard {
             self.tile = tile
             self.coordinate = coordinate
             self.rotation = rotation
+        }
+    }
+
+    /// Local-only multiplayer UI state used while awaiting an authoritative commit/reject for a meeple-phase command.
+    ///
+    /// This lets the UI:
+    /// - render an immediate rotation preview (for rotate commands),
+    /// - block meeple actions/confirm/undo while the command is in-flight.
+    struct PendingMeepleActionCommand: Sendable, Equatable {
+        enum Kind: Sendable, Equatable {
+            case rotate(coordinate: Coordinate, rotation: Rotation)
+            case undo(coordinate: Coordinate)
+        }
+
+        let commandID: UUID
+        let kind: Kind
+
+        init(commandID: UUID, kind: Kind) {
+            self.commandID = commandID
+            self.kind = kind
         }
     }
 }
@@ -166,6 +189,8 @@ extension UI.GameBoard {
         /// Set when the local player submits a `.placeTile` command and cleared only when that `commandID`
         /// is committed/rejected (or when the match resets/pauses/resyncs).
         @Published var optimisticPlacement: OptimisticPlacement?
+        /// Local-only in-flight meeple action command (multiplayer only).
+        @Published var pendingMeepleActionCommand: PendingMeepleActionCommand?
         @Published var meepleOptions: MeeplePlacementOptions?
         @Published var isShamanSelectionActive: Bool = false
         @Published var meepleHighlights: MeepleHighlights = .empty
@@ -486,6 +511,16 @@ extension UI.GameBoard {
             case .clearOptimisticPlacementAll:
                 optimisticPlacement = nil
 
+            case let .setPendingMeepleActionCommand(command):
+                pendingMeepleActionCommand = command
+
+            case let .clearPendingMeepleActionCommand(commandID):
+                guard pendingMeepleActionCommand?.commandID == commandID else { return }
+                pendingMeepleActionCommand = nil
+
+            case .clearPendingMeepleActionCommandAll:
+                pendingMeepleActionCommand = nil
+
             case let .setHotseatRestoreInProgress(inProgress):
                 isHotseatRestoreInProgress = inProgress
 
@@ -498,6 +533,7 @@ extension UI.GameBoard {
                 draftRotation = .degrees0
                 placementMessage = nil
                 optimisticPlacement = nil
+                pendingMeepleActionCommand = nil
                 meepleOptions = nil
                 isShamanSelectionActive = false
                 meepleHighlights = .empty
@@ -531,6 +567,7 @@ extension UI.GameBoard {
             draftRotation = .degrees0
             placementMessage = nil
             optimisticPlacement = nil
+            pendingMeepleActionCommand = nil
             meepleOptions = nil
             isShamanSelectionActive = false
             meepleHighlights = .empty

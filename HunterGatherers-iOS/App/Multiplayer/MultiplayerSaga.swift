@@ -128,6 +128,7 @@ public actor MultiplayerSaga: Relux.Saga {
                     await dispatcher.actions {
                         MultiplayerAction.setLastError(reason)
                         UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
+                        UI.GameBoard.Action.clearPendingMeepleActionCommand(commandID: commandID)
                     }
                 case let .needsFullResync(reason):
                     await self.handleNeedsFullResync(reason: reason)
@@ -171,6 +172,7 @@ public actor MultiplayerSaga: Relux.Saga {
                 MultiplayerAction.setLastError(reason)
                 // Any local-only optimistic UI must be cleared before restarting the match state.
                 UI.GameBoard.Action.clearOptimisticPlacementAll
+                UI.GameBoard.Action.clearPendingMeepleActionCommandAll
                 GameEffect.startGame(setup)
             }
             didStartGameSessionID = manifest.sessionID
@@ -209,6 +211,7 @@ public actor MultiplayerSaga: Relux.Saga {
         if !isStable {
             await dispatcher.actions {
                 UI.GameBoard.Action.clearOptimisticPlacementAll
+                UI.GameBoard.Action.clearPendingMeepleActionCommandAll
             }
         }
 
@@ -322,6 +325,7 @@ public actor MultiplayerSaga: Relux.Saga {
         let dispatcher = await self.dispatcher
         await dispatcher.actions {
             UI.GameBoard.Action.clearOptimisticPlacementAll
+            UI.GameBoard.Action.clearPendingMeepleActionCommandAll
         }
     }
 
@@ -369,6 +373,7 @@ public actor MultiplayerSaga: Relux.Saga {
                 MultiplayerAction.setLastError("Failed to send command: \(error)")
                 // If the submit failed locally (notConnected / paused / etc.), clear optimism immediately.
                 UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
+                UI.GameBoard.Action.clearPendingMeepleActionCommand(commandID: commandID)
             }
         }
     }
@@ -394,6 +399,7 @@ public actor MultiplayerSaga: Relux.Saga {
                 await dispatcher.actions {
                     MultiplayerAction.setLastError("Manual resync requested.")
                     UI.GameBoard.Action.clearOptimisticPlacementAll
+                    UI.GameBoard.Action.clearPendingMeepleActionCommandAll
                     GameEffect.startGame(setup)
                 }
                 didStartGameSessionID = manifest.sessionID
@@ -607,6 +613,10 @@ public actor MultiplayerSaga: Relux.Saga {
             effect = .commitTurn(request)
         case let .placeTile(coordinate, rotation):
             effect = .placeTile(.init(coordinate: coordinate, rotation: rotation))
+        case let .rotateCommittedTile(coordinate, rotation):
+            effect = .rotateCommittedTile(.init(coordinate: coordinate, rotation: rotation))
+        case .undoCommittedTilePlacement(_):
+            effect = .undoCommittedTilePlacement
         case let .placeMeeple(featureID, pose, coordinate, connectionID):
             effect = .placeMeeple(.init(featureID: featureID, pose: pose, coordinate: coordinate, connectionID: connectionID))
         case let .placeHut(featureID, coordinate, connectionID):
@@ -619,10 +629,11 @@ public actor MultiplayerSaga: Relux.Saga {
 
         let dispatcher = await self.dispatcher
         await dispatcher.actions {
+            effect
             // Only clear the optimistic placement for this move when we observe the authoritative commit
             // (or an explicit rejection). This keeps the UI unambiguous after reconnect.
             UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
-            effect
+            UI.GameBoard.Action.clearPendingMeepleActionCommand(commandID: commandID)
         }
     }
 

@@ -372,11 +372,25 @@ extension UI.GameBoard {
         }
 
         private func rotatePlacedTile(_ coordinate: Coordinate, _ rotation: Rotation) {
-            guard !isMultiplayerMatchActive else { return }
             guard isGameInputEnabled else { return }
             guard state.phase == .meepleAction else { return }
             Task { @MainActor in
-                await actions { GameEffect.rotateCommittedTile(.init(coordinate: coordinate, rotation: rotation)) }
+                if isMultiplayerMatchActive {
+                    guard state.pendingMeepleActionCommand == nil else { return }
+                    let commandID = UUID()
+                    await actions {
+                        UI.GameBoard.Action.setPendingMeepleActionCommand(.init(
+                            commandID: commandID,
+                            kind: .rotate(coordinate: coordinate, rotation: rotation)
+                        ))
+                        MultiplayerEffect.submit(
+                            commandID: commandID,
+                            command: .rotateCommittedTile(coordinate: coordinate, rotation: rotation)
+                        )
+                    }
+                } else {
+                    await actions { GameEffect.rotateCommittedTile(.init(coordinate: coordinate, rotation: rotation)) }
+                }
             }
         }
 
@@ -410,9 +424,24 @@ extension UI.GameBoard {
         }
 
         private func undo() {
-            guard !isMultiplayerMatchActive else { return }
             guard state.phase == .placement || state.phase == .meepleAction else { return }
+            guard isGameInputEnabled else { return }
             Task { @MainActor in
+                if isMultiplayerMatchActive {
+                    guard state.pendingMeepleActionCommand == nil else { return }
+                    guard state.phase == .meepleAction else { return }
+                    let commandID = UUID()
+                    let coordinate = state.meepleHighlights.tileCoordinate
+                    await actions {
+                        UI.GameBoard.Action.setPendingMeepleActionCommand(.init(
+                            commandID: commandID,
+                            kind: .undo(coordinate: coordinate)
+                        ))
+                        MultiplayerEffect.submit(commandID: commandID, command: .undoCommittedTilePlacement(coordinate: coordinate))
+                    }
+                    return
+                }
+
                 if state.phase == .meepleAction {
                     await actions { GameEffect.undoCommittedTilePlacement }
                     await EntryPoint.popLastHotseatMove()

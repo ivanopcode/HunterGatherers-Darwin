@@ -225,6 +225,7 @@ private extension HunterGatherers.Registry {
             MultiplayerEngine(
                 transport: resolve(SharePlayTransport.self),
                 localClientID: resolve(ClientIDProvider.self).clientID,
+                validator: GameCommandValidator(),
                 matchStore: resolve(MultiplayerMatchStore.self)
             )
         }

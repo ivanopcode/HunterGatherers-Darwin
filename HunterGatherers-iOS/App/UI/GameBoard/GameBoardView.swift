@@ -443,6 +443,16 @@ extension UI.GameBoard {
 				                setStagedCommittedRotation(newRotation, at: state.meepleHighlights.tileCoordinate, resetContinuity: false)
 				            })
 
+                        view = AnyView(view.onChange(of: state.pendingMeepleActionCommand?.commandID) { oldCommandID, newCommandID in
+                            guard isMultiplayerMatchActive else { return }
+                            guard oldCommandID != nil, newCommandID == nil else { return }
+                            guard state.phase == .meepleAction else { return }
+                            guard temporaryIllegalCommittedRotation == nil else { return }
+                            let coordinate = state.meepleHighlights.tileCoordinate
+                            guard let rotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation else { return }
+                            setStagedCommittedRotation(rotation, at: coordinate, resetContinuity: true)
+                        })
+
 		            view = AnyView(view.onChange(of: highlightCycleSignature) { oldValue, newValue in
 		                singleModeCycleStart = .now
 		                if newValue.latestMoveGroupID != oldValue.latestMoveGroupID {
@@ -755,6 +765,7 @@ extension UI.GameBoard {
 	        private func meepleActionMenusOverlay(boardSize: CGSize) -> some View {
 	            if state.phase == .meepleAction,
 	               !isMeepleRotationTemporarilyIllegal,
+                   state.pendingMeepleActionCommand == nil,
 	               !state.isShamanSelectionActive,
 	               isInputEnabled,
 	               !isCameraAnimating,
@@ -796,6 +807,7 @@ extension UI.GameBoard {
 	               isInputEnabled,
 	               !isCameraAnimating,
 	               state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) != nil {
+                    let isInteractionEnabled = (state.pendingMeepleActionCommand == nil)
 	                MeepleActionTileControlsOverlay(
 	                    coordinate: state.meepleHighlights.tileCoordinate,
 	                    board: state.boardSnapshot,
@@ -804,11 +816,13 @@ extension UI.GameBoard {
 	                    boardOffset: boardOffset,
 	                    boardSize: boardSize,
 	                    tileSize: tileSize,
-	                    showsUndo: !isMultiplayerMatchActive,
+	                    showsUndo: true,
+                        showsRotate: true,
+                        isInteractionEnabled: isInteractionEnabled,
 	                    onUndo: onUndo,
                     onRotateCounterClockwise: rotateCommittedCounterClockwise,
                     onRotateClockwise: rotateCommittedClockwise,
-                    isConfirmEnabled: !isMeepleRotationTemporarilyIllegal,
+                    isConfirmEnabled: !isMeepleRotationTemporarilyIllegal && isInteractionEnabled,
                     onConfirmTurn: confirmMeepleAction
 	                )
 	            }
@@ -817,6 +831,7 @@ extension UI.GameBoard {
         @ViewBuilder
 	        private func shamanSelectionMenusOverlay(boardSize: CGSize) -> some View {
 	            if state.phase == .meepleAction,
+                   state.pendingMeepleActionCommand == nil,
 	               state.isShamanSelectionActive,
 	               isInputEnabled,
 	               !isCameraAnimating,
@@ -1032,6 +1047,8 @@ extension UI.GameBoard {
 	            let boardSize: CGSize
 	            let tileSize: CGFloat
 	            let showsUndo: Bool
+                let showsRotate: Bool
+                let isInteractionEnabled: Bool
 	            let onUndo: () -> Void
             let onRotateCounterClockwise: () -> Void
             let onRotateClockwise: () -> Void
@@ -1053,7 +1070,7 @@ extension UI.GameBoard {
 	                let scale = max(0.5, min(3.0, zoom))
                     let spacingRatio = CGFloat(10.0 / 28.0)
                     let isVertical = edge == .east || edge == .west
-                    let canRotate = showsUndo
+                    let canRotate = showsRotate
                     let itemCount = (showsUndo ? 1 : 0) + (canRotate ? 2 : 0) + 1
                     let maxBadgeSize: CGFloat = {
                         let denominator = CGFloat(itemCount) + (CGFloat(max(0, itemCount - 1)) * spacingRatio)
@@ -1095,6 +1112,7 @@ extension UI.GameBoard {
                                     }
                                     .menuStyle(.button)
                                     .buttonStyle(.plain)
+                                    .disabled(!isInteractionEnabled)
                                 }
 
                                 if canRotate {
@@ -1102,11 +1120,13 @@ extension UI.GameBoard {
                                         RotateBadge(systemImage: "rotate.left", size: badgeSize, scale: scale)
                                     }
                                     .buttonStyle(.plain)
+                                    .disabled(!isInteractionEnabled)
 
                                     Button(action: onRotateClockwise) {
                                         RotateBadge(systemImage: "rotate.right", size: badgeSize, scale: scale)
                                     }
                                     .buttonStyle(.plain)
+                                    .disabled(!isInteractionEnabled)
                                 }
 
                                 Menu {
@@ -1128,6 +1148,7 @@ extension UI.GameBoard {
 	                                }
                                     .menuStyle(.button)
 		                                .buttonStyle(.plain)
+		                                .disabled(!isInteractionEnabled)
 	                            }
 
                             if canRotate {
@@ -1135,11 +1156,13 @@ extension UI.GameBoard {
                                     RotateBadge(systemImage: "rotate.left", size: badgeSize, scale: scale)
                                 }
                                 .buttonStyle(.plain)
+                                .disabled(!isInteractionEnabled)
 
                                 Button(action: onRotateClockwise) {
                                     RotateBadge(systemImage: "rotate.right", size: badgeSize, scale: scale)
                                 }
 	                                .buttonStyle(.plain)
+	                                .disabled(!isInteractionEnabled)
 	                            }
 
                                 Menu {
@@ -2658,6 +2681,7 @@ extension UI.GameBoard {
 
         private func confirmMeepleAction() {
             guard !isMeepleRotationTemporarilyIllegal else { return }
+            guard state.pendingMeepleActionCommand == nil else { return }
             onPassMeepleAction()
         }
 
