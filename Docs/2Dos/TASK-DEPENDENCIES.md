@@ -9,7 +9,8 @@ This document maps which tasks can be completed independently and which require 
 Each independent flow has its own worktree. Initialize with:
 ```bash
 cd <worktree-path>
-xcgen fetch TundraClans.xcodeprojless
+# Strict rule: do not use `xcgen`’s `fetch` subcommand.
+# Ensure `.packages` points at a copied `.packages-*` vendor directory.
 xcgen TundraClans.xcodeprojless
 ```
 
@@ -342,7 +343,9 @@ git worktree list
 cd ../HG-final-scoring
 
 # Initialize worktree for development
-xcgen fetch TundraClans.xcodeprojless && xcgen TundraClans.xcodeprojless
+# Strict rule: do not use `xcgen`’s `fetch` subcommand.
+# Ensure `.packages` points at a copied `.packages-*` vendor directory.
+xcgen TundraClans.xcodeprojless
 
 # Remove a worktree after merging
 git worktree remove ../HG-final-scoring

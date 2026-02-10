@@ -33,12 +33,12 @@ This project uses a custom toolchain based on **XcodeGen** and a helper utility 
     xcgen install-hooks
     ```
 
-3.  **Fetch Dependencies:**
-    Recursively fetch SwiftPM dependencies into the local `.packages` directory and checkout exact tags.
-    ```bash
-    xcgen fetch TundraClans.xcodeprojless
-    ```
-    *This ensures you are working against local, editable clones of all vendor libraries, enabling efficient spm based development.*
+3.  **Dependencies (copy/manual only):**
+    We currently maintain **local checkouts** of Relux-related vendor libraries under `.packages-*`. Until those changes are merged upstream, `xcgen`’s `fetch` subcommand is **prohibited** (it can overwrite local vendor state, and is currently broken).
+
+    - **New worktrees:** always create them with dependencies **copied** (default behavior of `xcgen worktree add`; do not use `--skip-dependencies-copy`).
+    - **Manual setup:** if `.packages` is missing/wrong, re-link it to the correct `.packages-*` folder for the current branch/worktree.
+    - **AI agents:** use `xcgen worktree add ...` to spawn worktrees, and never use the `fetch` subcommand.
 
 4.  **Generate Project:**
     Generate the Xcode project linking specifically to the local `.packages`.

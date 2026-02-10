@@ -48,19 +48,18 @@ This project **does not** track the `.xcodeproj` file. You must generate it loca
     ```bash
     mint bootstrap --link
     ```
-2.  **Fetch Dependencies:**
-    Downloads and symlinks dependencies into `.packages/`.
-    ```bash
-    xcgen fetch HunterGatherers.xcodeprojless
-    ```
+2.  **Dependencies (copy/manual only):**
+    We maintain local checkouts of Relux-related vendor libraries under `.packages-*`. Until those changes are merged upstream, `xcgen`’s `fetch` subcommand is prohibited (it can overwrite local vendor state, and is currently broken).
+
+    Ensure this worktree has a valid `.packages` symlink pointing at a known-good `.packages-*` directory (copied from an existing worktree).
 3.  **Generate Project:**
-    Creates `HunterGatherers.xcodeproj`.
+    Creates `TundraClans.xcodeproj`.
     ```bash
-    xcgen HunterGatherers.xcodeprojless
+    xcgen TundraClans.xcodeprojless
     ```
 4.  **Open Project:**
     ```bash
-    open HunterGatherers.xcodeproj
+    open TundraClans.xcodeproj
     ```
 
 ## Development Conventions
@@ -81,7 +80,7 @@ This project **does not** track the `.xcodeproj` file. You must generate it loca
 *   `Modules/HunterGatherersCore/GameLoopSources/HunterGatherersGameLoop/State/GameState.swift`: The central source of truth.
 *   `Modules/HunterGatherersCore/Sources/HunterGatherersCore/Topology/TopologyManager.swift`: Core logic for connecting board features.
 *   `HunterGatherers-iOS/App/EntryPoint/HunterGatherers+AppReluxContainer.swift`: Main DI and Store configuration.
-*   `HunterGatherers.xcodeprojless`: XcodeGen configuration in JSON format with custom extention – source of build settings etc.
+*   `TundraClans.xcodeprojless`: XcodeGen configuration in JSON format with custom extention – source of build settings etc.
 
 ## Testing Standards & Architecture
 

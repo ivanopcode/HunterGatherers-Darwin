@@ -72,7 +72,8 @@ For each worktree, spawn a sub-agent with this pattern:
 ### Initialization Command
 ```bash
 cd /Users/iv/Developer/IV/HunterGatherers/<WORKTREE_NAME>
-xcgen fetch TundraClans.xcodeprojless
+# Strict rule: do not use `xcgen`’s `fetch` subcommand.
+# Ensure `.packages` points at a copied `.packages-*` vendor directory.
 xcgen TundraClans.xcodeprojless
 ```
 

@@ -68,10 +68,11 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
    xcgen install-hooks
    ```
 
-3. **Fetch Dependencies** (clones dependencies into `.packages/`):
-   ```bash
-   xcgen fetch TundraClans.xcodeprojless
-   ```
+3. **Dependencies (copy/manual only)**:
+   We maintain **local checkouts** of Relux-related vendor libraries under `.packages-*`. Until those changes are merged upstream, `xcgen`’s `fetch` subcommand is **prohibited** (it can overwrite local vendor state, and is currently broken).
+
+   - Prefer creating new worktrees with dependencies **copied** (see below).
+   - If you need to bootstrap a worktree manually, copy a known-good `.packages-*` directory into the worktree and ensure `.packages` points at it.
 
 4. **Generate Xcode Project** (creates `TundraClans.xcodeproj`):
    ```bash
@@ -86,8 +87,8 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
 ### Worktrees with `xcgen`
 
 - **Install hooks once:** `xcgen install-hooks` sets up a post-checkout hook so each branch/worktree gets its own `.packages` symlink.
-- **Create a new worktree + branch with deps copied:** from the root worktree run `xcgen worktree add ../HG-feature feature/my-feature --from main`. Omit `--from` to base on the current branch; add `--skip-dependencies-copy` if you prefer a clean fetch.
-- **Initialize the new worktree:** inside the new folder run `xcgen fetch TundraClans.xcodeprojless` then `xcgen TundraClans.xcodeprojless` to wire local dependencies and generate the project.
+- **Create a new worktree + branch with deps copied:** from the root worktree run `xcgen worktree add ../HG-feature feature/my-feature --from main`. Omit `--from` to base on the current branch. **Do not use** `--skip-dependencies-copy` while vendor changes are in-flight (it falls back to a fetch-based bootstrap).
+- **Initialize the new worktree:** dependencies should already be copied. Inside the new folder run `xcgen TundraClans.xcodeprojless` to generate the project.
 - **Resync manually if needed:** run `xcgen worktree post-checkout` in a worktree if the hook did not run (e.g., after manual branch switches).
 
 ---
@@ -513,7 +514,7 @@ The `GameBoardView` includes a debug overlay that renders topology information d
   - UI goes in `HunterGatherers-iOS/UI`.
   - The UI should only dispatch Relux actions; it should never calculate scores or validate moves directly.
 - **Data Consistency:** The `Specs/tile_db.json` file is the source of truth for tile data. Keep counts at 95 tiles (1 start, 78 regular, 16 menhir). If you modify it, ensure you run tile validation tests.
-- **Dependencies:** If adding dependencies, prefer local overrides in `.packages/` pinned via `xcgen fetch`; update `TundraClans.xcodeprojless` accordingly.
+- **Dependencies:** During the vendor-checkout period, do **not** use the `fetch` subcommand. Copy/update the appropriate `.packages-*` directory (or merge upstream changes first), then update `TundraClans.xcodeprojless` accordingly.
 - **New Modules:** Add them under `Modules/` and wire them through `TundraClans.xcodeprojless` so `xcgen` can generate schemes.
 
 ---
@@ -577,6 +578,11 @@ Before presenting work (complete or partial) and before committing, run:
 xcgen TundraClans.xcodeprojless
 ```
 If this command fails, do not present or submit the work until it passes.
+
+Strict dependency rule:
+- Never run `xcgen`’s `fetch` subcommand.
+- When creating a worktree, use `xcgen worktree add ...` with dependency copying enabled (do not use `--skip-dependencies-copy`).
+- If `.packages` looks out of sync after a checkout, run `xcgen worktree post-checkout` to relink it.
 
 ### 1. Propose Command
 
