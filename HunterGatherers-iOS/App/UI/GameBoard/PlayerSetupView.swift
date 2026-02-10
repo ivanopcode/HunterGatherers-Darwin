@@ -395,6 +395,7 @@ extension UI.GameBoard.PlayerSetupView {
         let hasSavedHotseatGame: Bool
 
         var body: some View {
+            let appVersionText = Self.appVersionText()
             ScrollView {
                 VStack(spacing: 16) {
                     ModeCard(
@@ -417,6 +418,20 @@ extension UI.GameBoard.PlayerSetupView {
                 }
                 .padding()
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 8) {
+                    Divider()
+                    Footer(
+                        appVersionText: appVersionText,
+                        protocolVersion: MultiplayerProtocolVersion.current,
+                        authorCreditText: Self.authorCreditText
+                    )
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .background(.ultraThinMaterial)
+            }
         }
 
         private var sharePlaySubtitle: String {
@@ -424,6 +439,39 @@ extension UI.GameBoard.PlayerSetupView {
                 return "\(sharePlayStatusText) • \(sharePlayParticipantCount) players"
             }
             return "Play online with friends in FaceTime"
+        }
+
+        private static var authorCreditText: String {
+            "© Ivan Oparin"
+        }
+
+        private static func appVersionText(bundle: Bundle = .main) -> String {
+            let shortVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+
+            let versionText = shortVersion?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let buildText = build?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            let resolvedVersion = (versionText?.isEmpty == false) ? (versionText ?? "") : "0"
+            guard let buildText, buildText.isEmpty == false else { return resolvedVersion }
+            return "\(resolvedVersion) (\(buildText))"
+        }
+
+        private struct Footer: View {
+            let appVersionText: String
+            let protocolVersion: Int
+            let authorCreditText: String
+
+            var body: some View {
+                VStack(spacing: 2) {
+                    Text("v\(appVersionText) • Multiplayer protocol \(protocolVersion)")
+                    Text(authorCreditText)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            }
         }
     }
 
