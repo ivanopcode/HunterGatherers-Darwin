@@ -16,13 +16,15 @@ extension UI.GameBoard.BoardView {
         let onPlaceHut: (HutPlacementRequest) -> Void
 
         var body: some View {
+            let rotationIdentity = "\(highlights.tileCoordinate.x),\(highlights.tileCoordinate.y),r\(tile.instance.rotation.rawValue)"
             let highlightsByFeature = Dictionary(grouping: highlights.anchors, by: \.featureID)
             let menuBadges = Self.primaryAnchorHighlights(from: highlights).map { highlight in
                 MenuBadge(
                     featureID: highlight.featureID,
                     connectionID: highlight.connectionID,
                     anchor: highlight.anchor,
-                    isOpen: highlight.isOpen
+                    isOpen: highlight.isOpen,
+                    rotation: tile.instance.rotation
                 )
             }
             guard !menuBadges.isEmpty else { return AnyView(EmptyView()) }
@@ -58,6 +60,7 @@ extension UI.GameBoard.BoardView {
                         }
                     }
                 }
+                .id(rotationIdentity)
                 .frame(width: boardSize.width, height: boardSize.height, alignment: .topLeading)
             )
         }
@@ -118,8 +121,11 @@ extension UI.GameBoard.BoardView {
             let connectionID: Int
             let anchor: VisualAnchor
             let isOpen: Bool
+            let rotation: Rotation
 
-            var id: Int { featureID.rawValue }
+            var id: String {
+                "\(featureID.rawValue)-\(connectionID)-r\(rotation.rawValue)"
+            }
         }
 
         private struct FeatureIDMenu: View {

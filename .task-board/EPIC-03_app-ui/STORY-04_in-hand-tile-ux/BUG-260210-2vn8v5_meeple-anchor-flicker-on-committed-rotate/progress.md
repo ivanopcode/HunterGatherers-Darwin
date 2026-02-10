@@ -8,7 +8,7 @@ to-review
 2026-02-10T19:44:27Z
 
 ## Last Update
-2026-02-10T20:23:02Z
+2026-02-10T20:30:18Z
 
 ## Blocked By
 - (none)
@@ -27,3 +27,5 @@ Validation (2026-02-10): `cd Modules/HunterGatherersCore && swift test` passed (
 Follow-up fix (2026-02-10): removed committed-rotation snap-back in rotateCommitted. The next target now advances from the currently displayed rotation (temporary illegal -> staged -> committed) and updates staged committed rotation once per tap. This prevents rapid sequential legal rotates from bouncing 90->0->90 before authoritative state catches up.
 Also changed meeple action menus to use authoritative tile rotation only (removed staged tile override in GameBoardView.meepleActionMenusOverlay), so menu anchors no longer combine old highlights with preview rotation in the interim frame.
 Added tests for new rotation-base helper in GameBoardLogicTests (`displayedCommittedRotation` precedence). Re-ran focused app tests and core package tests successfully.
+Applied requested SwiftUI identity hardening (2026-02-10): menu overlay subtree now has explicit `.id` tied to tile coordinate + committed tile rotation, and each menu badge id includes featureID + connectionID + rotation. This prevents SwiftUI reusing menu views across rotation snapshots.
+Validation after identity change: focused app tests passed (`GameBoardLogicTests` + `MeepleActionMenusOverlayTests`) and `cd Modules/HunterGatherersCore && swift test` passed.
