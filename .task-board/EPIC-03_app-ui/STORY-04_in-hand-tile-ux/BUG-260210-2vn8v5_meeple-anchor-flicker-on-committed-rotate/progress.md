@@ -1,5 +1,5 @@
 ## Status
-to-review
+done
 
 ## Assigned To
 (none)
@@ -8,7 +8,7 @@ to-review
 2026-02-10T19:44:27Z
 
 ## Last Update
-2026-02-10T20:36:35Z
+2026-02-10T20:48:10Z
 
 ## Blocked By
 - (none)
@@ -33,3 +33,4 @@ Third-pass fix (2026-02-10): added atomic `GameAction.syncMeeplePhase(board:topo
 In GameBoardState reducer, syncMeeplePhase updates boardSnapshot + topology + options + highlights together and then rebuilds tiles. Also switched menu tile source from `state.tile(for:)` to `state.boardSnapshot.tile(at:)` so overlay reads immediate authoritative rotation instead of lagging sorted-renderable cache.
 .
 Validation after atomic-sync change: focused app tests passed (`xcodebuild ... -only-testing:app-ios-tests/GameBoardLogicTests -only-testing:app-ios-tests/MeepleActionMenusOverlayTests`) and `cd Modules/HunterGatherersCore && swift test` passed.
+Reviewed on 2026-02-10 after commit audit: fix set merged via ab3579e, 5f9a80f, 5d4edaf; status advanced from to-review to done.

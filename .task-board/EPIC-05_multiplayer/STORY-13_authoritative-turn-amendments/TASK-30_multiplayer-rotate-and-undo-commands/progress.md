@@ -1,5 +1,5 @@
 ## Status
-analysis
+done
 
 ## Assigned To
 (none)
@@ -8,7 +8,7 @@ analysis
 2026-02-06T20:01:16Z
 
 ## Last Update
-2026-02-09T17:04:38Z
+2026-02-10T20:48:10Z
 
 ## Blocked By
 - (none)
@@ -33,3 +33,4 @@ analysis
 
 ## Notes
 Intake classification (2026-02-09): needs protocol compatibility/release-plan confirmation before implementation.
+Reconciled on 2026-02-10 after commit audit: implementation appears landed in 59cfe52 (authoritative turn commit pipeline) and 3883a79 (rotate/undo commands + protocol + tests), but task status remained analysis.
