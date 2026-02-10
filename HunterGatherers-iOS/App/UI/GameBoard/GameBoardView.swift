@@ -290,7 +290,7 @@ extension UI.GameBoard {
 	        let onPassMeepleAction: () -> Void
 	        let onUndo: () -> Void
 	        @State private var boardOffset: CGSize = .zero
-        @State private var zoom: CGFloat = 1.0
+        @State private var zoom: CGFloat = GameBoardCameraHUDLogic.defaultZoom
         @State private var boardSize: CGSize = .zero
         @State private var boardFrame: CGRect = .zero
         @State private var currentTilePreviewFrame: CGRect = .zero
@@ -337,6 +337,7 @@ extension UI.GameBoard {
         private let minZoom: CGFloat = 0.25
         private let maxZoom: CGFloat = 4.0
         private let minZoomForMeepleMenus: CGFloat = 0.5
+        private let zoomHUDStepFactor: CGFloat = 1.25
 
         private let tileSize: CGFloat = GameBoardLogic.baseTileSize
         private let validator = PlacementValidator()
@@ -702,6 +703,7 @@ extension UI.GameBoard {
                 offset: $boardOffset,
                 doubleTapDragZoomDirection: $state.doubleTapDragZoomDirection
             )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .allowsHitTesting(!isCameraAnimating)
         }
 
@@ -1386,51 +1388,119 @@ extension UI.GameBoard {
             }
         }
 
+        private struct CameraZoomHUD: View {
+            let canZoomIn: Bool
+            let canZoomOut: Bool
+            let isInteractionEnabled: Bool
+            let onZoomIn: () -> Void
+            let onZoomOut: () -> Void
+            let onReset: () -> Void
+
+            var body: some View {
+                VStack(spacing: 10) {
+                    HUDButton(
+                        systemImage: "plus",
+                        label: "Zoom in",
+                        isEnabled: isInteractionEnabled && canZoomIn,
+                        action: onZoomIn
+                    )
+                    HUDButton(
+                        systemImage: "minus",
+                        label: "Zoom out",
+                        isEnabled: isInteractionEnabled && canZoomOut,
+                        action: onZoomOut
+                    )
+                    HUDButton(
+                        systemImage: "scope",
+                        label: "Center board",
+                        isEnabled: isInteractionEnabled,
+                        action: onReset
+                    )
+                }
+            }
+
+            private struct HUDButton: View {
+                let systemImage: String
+                let label: String
+                let isEnabled: Bool
+                let action: () -> Void
+
+                var body: some View {
+                    Button(action: action) {
+                        Image(systemName: systemImage)
+                            .font(.system(size: 16))
+                            .foregroundStyle(.primary)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 4, y: 2)
+                            .opacity(isEnabled ? 1 : 0.4)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isEnabled)
+                    .accessibilityLabel(label)
+                }
+            }
+        }
+
         private var topControls: some View {
-            HStack(spacing: 12) {
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        state.cycleLastMoveHighlightMode()
-                        singleModeCycleStart = .now
+            HStack(alignment: .top, spacing: 12) {
+                HStack(spacing: 12) {
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            state.cycleLastMoveHighlightMode()
+                            singleModeCycleStart = .now
+                        }
+                    }) {
+                        Image(systemName: state.lastMoveHighlightMode.systemImageName)
+                            .font(.system(size: 20))
+                            .foregroundColor(state.lastMoveHighlightMode == .off ? .primary : .yellow)
+                            .padding(12)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 4)
                     }
-                }) {
-                    Image(systemName: state.lastMoveHighlightMode.systemImageName)
-                        .font(.system(size: 20))
-                        .foregroundColor(state.lastMoveHighlightMode == .off ? .primary : .yellow)
-                        .padding(12)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                        .shadow(radius: 4)
-                }
-                .accessibilityLabel(state.lastMoveHighlightMode.accessibilityLabel)
+                    .accessibilityLabel(state.lastMoveHighlightMode.accessibilityLabel)
 
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        isDebugMenuVisible.toggle()
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            isDebugMenuVisible.toggle()
+                        }
+                    }) {
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 20))
+                            .foregroundColor(isDebugMenuVisible ? .yellow : .primary)
+                            .padding(12)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 4)
                     }
-                }) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 20))
-                        .foregroundColor(isDebugMenuVisible ? .yellow : .primary)
-                        .padding(12)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                        .shadow(radius: 4)
+
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            isLogVisible.toggle()
+                        }
+                    }) {
+                        Image(systemName: isLogVisible ? "list.bullet.rectangle.portrait.fill" : "list.bullet.rectangle.portrait")
+                            .font(.system(size: 20))
+                            .foregroundColor(isLogVisible ? .yellow : .primary)
+                            .padding(12)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 4)
+                    }
                 }
 
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        isLogVisible.toggle()
-                    }
-                }) {
-                    Image(systemName: isLogVisible ? "list.bullet.rectangle.portrait.fill" : "list.bullet.rectangle.portrait")
-                        .font(.system(size: 20))
-                        .foregroundColor(isLogVisible ? .yellow : .primary)
-                        .padding(12)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                        .shadow(radius: 4)
-                }
+                Spacer(minLength: 12)
+
+                CameraZoomHUD(
+                    canZoomIn: zoom < (maxZoom - 0.0001),
+                    canZoomOut: zoom > (minZoom + 0.0001),
+                    isInteractionEnabled: !isCameraAnimating,
+                    onZoomIn: zoomInViaHUD,
+                    onZoomOut: zoomOutViaHUD,
+                    onReset: resetCameraViaHUD
+                )
             }
             .padding(.horizontal)
             .padding(.top, 50)
@@ -1500,6 +1570,36 @@ extension UI.GameBoard {
             opponentFollowTask?.cancel()
             opponentFollowTask = nil
             opponentFollowReturnState = nil
+        }
+
+        private func zoomInViaHUD() {
+            zoomViaHUD(factor: zoomHUDStepFactor)
+        }
+
+        private func zoomOutViaHUD() {
+            zoomViaHUD(factor: 1 / zoomHUDStepFactor)
+        }
+
+        private func zoomViaHUD(factor: CGFloat) {
+            guard !isCameraAnimating else { return }
+            guard zoom > 0.0001 else { return }
+
+            let targetZoom = max(minZoom, min(maxZoom, zoom * factor))
+            let ratio = targetZoom / zoom
+            let targetOffset = CGSize(
+                width: boardOffset.width * ratio,
+                height: boardOffset.height * ratio
+            )
+            animateCamera(to: targetZoom, offset: targetOffset)
+        }
+
+        private func resetCameraViaHUD() {
+            guard !isCameraAnimating else { return }
+            cancelOpponentFollow()
+            zoomReturnState = nil
+            isCameraReturnQueued = false
+            let target = GameBoardCameraHUDLogic.resetTarget()
+            animateCamera(to: target.zoom, offset: target.offset)
         }
 
         private func maybeFollowOpponentMove(for moveGroupID: Int) {

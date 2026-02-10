@@ -192,6 +192,43 @@ struct GameBoardStateTests {
         )
         #expect(state.tileControlsEdgePriority == .southLeftRightNorth)
     }
+
+    @Test
+    @MainActor
+    func defaultsDoubleTapDragZoomDirectionWhenNotPersisted() {
+        let state = UI.GameBoard.GameBoardState(
+            sorter: FakeSorter(result: []),
+            preferences: InMemoryPreferencesStore()
+        )
+        #expect(state.doubleTapDragZoomDirection == .appleMaps)
+    }
+
+    @Test
+    @MainActor
+    func loadsPersistedDoubleTapDragZoomDirection() {
+        let preferences = InMemoryPreferencesStore()
+        preferences.set(UI.GameBoard.DoubleTapDragZoomDirection.googleMaps.rawValue, for: .doubleTapDragZoomDirection)
+
+        let state = UI.GameBoard.GameBoardState(
+            sorter: FakeSorter(result: []),
+            preferences: preferences
+        )
+        #expect(state.doubleTapDragZoomDirection == .googleMaps)
+    }
+
+    @Test
+    @MainActor
+    func persistsDoubleTapDragZoomDirectionOnChange() {
+        let preferences = InMemoryPreferencesStore()
+        let state = UI.GameBoard.GameBoardState(
+            sorter: FakeSorter(result: []),
+            preferences: preferences
+        )
+
+        state.doubleTapDragZoomDirection = .googleMaps
+
+        #expect(preferences.integer(for: .doubleTapDragZoomDirection) == Optional(UI.GameBoard.DoubleTapDragZoomDirection.googleMaps.rawValue))
+    }
 }
 
 private actor FakeSorter: GameBoardTileSorting {
