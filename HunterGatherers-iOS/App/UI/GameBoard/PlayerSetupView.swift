@@ -441,9 +441,9 @@ extension UI.GameBoard.PlayerSetupView {
             return "Play online with friends in FaceTime"
         }
 
-        private static var authorCreditText: String {
-            "© Ivan Oparin"
-        }
+	        private static var authorCreditText: String {
+	            "Game by Ivan Oparin and Alesia Cherniavskaia"
+	        }
 
         private static func appVersionText(bundle: Bundle = .main) -> String {
             let shortVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
