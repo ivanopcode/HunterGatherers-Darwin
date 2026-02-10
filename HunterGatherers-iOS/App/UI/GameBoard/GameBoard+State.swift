@@ -460,6 +460,7 @@ extension UI.GameBoard {
                 topologyRevision &+= 1
                 meepleOptions = options
                 meepleHighlights = highlights
+                resolvePendingMeepleActionCommandIfAuthoritativeStateCaughtUp()
                 await rebuildTiles(from: board.tilesMap)
             case let .updateTopology(snapshot):
                 topology = snapshot
@@ -470,6 +471,7 @@ extension UI.GameBoard {
                 activePlayerIndex = index
             case let .updateBoard(board):
                 boardSnapshot = board
+                resolvePendingMeepleActionCommandIfAuthoritativeStateCaughtUp()
                 await rebuildTiles(from: board.tilesMap)
             case let .didScoreFeature(event):
                 lastScoreEvent = event
@@ -579,6 +581,24 @@ extension UI.GameBoard {
                 focusCoordinate = nil
                 isHotseatRestoreInProgress = false
                 isHUDVisible = false
+            }
+        }
+
+        /// Multiplayer rotate/undo acknowledgements can arrive before `GameLoopSaga` publishes board changes.
+        /// Keep the pending-command lock active until the authoritative board snapshot reflects the command.
+        private func resolvePendingMeepleActionCommandIfAuthoritativeStateCaughtUp() {
+            guard let pendingMeepleActionCommand else { return }
+
+            switch pendingMeepleActionCommand.kind {
+            case let .rotate(coordinate, rotation):
+                guard phase == .meepleAction else { return }
+                guard let tile = boardSnapshot.tile(at: coordinate) else { return }
+                guard tile.instance.rotation == rotation else { return }
+                self.pendingMeepleActionCommand = nil
+
+            case let .undo(coordinate):
+                guard boardSnapshot.tile(at: coordinate) == nil else { return }
+                self.pendingMeepleActionCommand = nil
             }
         }
 

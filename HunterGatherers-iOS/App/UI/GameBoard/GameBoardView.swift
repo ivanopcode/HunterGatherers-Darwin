@@ -365,6 +365,22 @@ extension UI.GameBoard {
             state.phase == .meepleAction && temporaryIllegalCommittedRotation != nil
         }
 
+        /// True while the local committed-tile preview rotation has advanced but authoritative board state
+        /// has not caught up yet.
+        ///
+        /// This can happen for a short window after tapping rotate in multiplayer because local staging is
+        /// immediate, while pending-command state and authoritative snapshots are asynchronous.
+        private var isCommittedRotationAwaitingAuthoritativeSync: Bool {
+            let coordinate = state.meepleHighlights.tileCoordinate
+            let stagedRotation = (stagedCommittedCoordinate == coordinate) ? stagedCommittedRotation : nil
+            return GameBoardLogic.isCommittedRotationAwaitingAuthoritativeSync(
+                isMeeplePhase: state.phase == .meepleAction,
+                committed: state.boardSnapshot.tile(at: coordinate)?.instance.rotation,
+                staged: stagedRotation,
+                temporaryIllegal: temporaryIllegalCommittedRotation
+            )
+        }
+
         private var activeCommittedRotation: Rotation? {
             guard state.phase == .meepleAction else { return nil }
             let coordinate = state.meepleHighlights.tileCoordinate
@@ -787,6 +803,7 @@ extension UI.GameBoard {
 	        private func meepleActionMenusOverlay(boardSize: CGSize) -> some View {
 	            if state.phase == .meepleAction,
 	               !isMeepleRotationTemporarilyIllegal,
+                   !isCommittedRotationAwaitingAuthoritativeSync,
                    state.pendingMeepleActionCommand == nil,
 	               !state.isShamanSelectionActive,
 	               isInputEnabled,
@@ -809,13 +826,14 @@ extension UI.GameBoard {
             }
 	        }
 
-	        @ViewBuilder
+        @ViewBuilder
 	        private func meepleActionTileControlsOverlay(boardSize: CGSize) -> some View {
 	            if state.phase == .meepleAction,
 	               isInputEnabled,
 	               !isCameraAnimating,
 	               state.boardSnapshot.tile(at: state.meepleHighlights.tileCoordinate) != nil {
-                    let isInteractionEnabled = (state.pendingMeepleActionCommand == nil)
+                    let isInteractionEnabled = (state.pendingMeepleActionCommand == nil) &&
+                        !isCommittedRotationAwaitingAuthoritativeSync
 	                MeepleActionTileControlsOverlay(
 	                    coordinate: state.meepleHighlights.tileCoordinate,
 	                    board: state.boardSnapshot,
@@ -827,10 +845,12 @@ extension UI.GameBoard {
 	                    showsUndo: true,
                         showsRotate: true,
                         isInteractionEnabled: isInteractionEnabled,
-	                    onUndo: onUndo,
+                    onUndo: onUndo,
                     onRotateCounterClockwise: rotateCommittedCounterClockwise,
                     onRotateClockwise: rotateCommittedClockwise,
-                    isConfirmEnabled: !isMeepleRotationTemporarilyIllegal && isInteractionEnabled,
+                    isConfirmEnabled: !isMeepleRotationTemporarilyIllegal &&
+                        !isCommittedRotationAwaitingAuthoritativeSync &&
+                        isInteractionEnabled,
                     onConfirmTurn: confirmMeepleAction
 	                )
 	            }
@@ -839,6 +859,7 @@ extension UI.GameBoard {
         @ViewBuilder
 	        private func shamanSelectionMenusOverlay(boardSize: CGSize) -> some View {
 	            if state.phase == .meepleAction,
+                   !isCommittedRotationAwaitingAuthoritativeSync,
                    state.pendingMeepleActionCommand == nil,
 	               state.isShamanSelectionActive,
 	               isInputEnabled,
@@ -2848,6 +2869,7 @@ extension UI.GameBoard {
 
         private func confirmMeepleAction() {
             guard !isMeepleRotationTemporarilyIllegal else { return }
+            guard !isCommittedRotationAwaitingAuthoritativeSync else { return }
             guard state.pendingMeepleActionCommand == nil else { return }
             onPassMeepleAction()
         }
@@ -2870,6 +2892,7 @@ extension UI.GameBoard {
 
 	        private func rotateCommitted(_ transform: (Rotation) -> Rotation) {
 	            guard state.phase == .meepleAction else { return }
+            guard !isCommittedRotationAwaitingAuthoritativeSync else { return }
 	            let coordinate = state.meepleHighlights.tileCoordinate
 	            guard let committedRotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation else { return }
 

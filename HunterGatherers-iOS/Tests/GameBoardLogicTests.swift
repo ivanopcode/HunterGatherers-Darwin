@@ -51,6 +51,46 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(result, .degrees90)
     }
 
+    func testCommittedRotationAwaitingSyncWhenStagedDiffersFromCommitted() {
+        let isAwaiting = GameBoardLogic.isCommittedRotationAwaitingAuthoritativeSync(
+            isMeeplePhase: true,
+            committed: .degrees0,
+            staged: .degrees90,
+            temporaryIllegal: nil
+        )
+        XCTAssertTrue(isAwaiting)
+    }
+
+    func testCommittedRotationAwaitingSyncIgnoresTemporaryIllegalPreview() {
+        let isAwaiting = GameBoardLogic.isCommittedRotationAwaitingAuthoritativeSync(
+            isMeeplePhase: true,
+            committed: .degrees0,
+            staged: .degrees90,
+            temporaryIllegal: .degrees180
+        )
+        XCTAssertFalse(isAwaiting)
+    }
+
+    func testCommittedRotationAwaitingSyncHandles270To0Wrap() {
+        let isAwaiting = GameBoardLogic.isCommittedRotationAwaitingAuthoritativeSync(
+            isMeeplePhase: true,
+            committed: .degrees270,
+            staged: .degrees0,
+            temporaryIllegal: nil
+        )
+        XCTAssertTrue(isAwaiting)
+    }
+
+    func testCommittedRotationAwaitingSyncDisabledOutsideMeeplePhase() {
+        let isAwaiting = GameBoardLogic.isCommittedRotationAwaitingAuthoritativeSync(
+            isMeeplePhase: false,
+            committed: .degrees0,
+            staged: .degrees90,
+            temporaryIllegal: nil
+        )
+        XCTAssertFalse(isAwaiting)
+    }
+
     func testVisibleCoordinateBoundsCenteredNoPadding() {
         let canvasSize = CGSize(width: 200, height: 200)
         let bounds = GameBoardLogic.visibleCoordinateBounds(

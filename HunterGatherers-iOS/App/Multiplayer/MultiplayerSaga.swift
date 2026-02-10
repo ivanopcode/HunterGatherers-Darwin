@@ -633,7 +633,6 @@ public actor MultiplayerSaga: Relux.Saga {
             // Only clear the optimistic placement for this move when we observe the authoritative commit
             // (or an explicit rejection). This keeps the UI unambiguous after reconnect.
             UI.GameBoard.Action.clearOptimisticPlacement(commandID: commandID)
-            UI.GameBoard.Action.clearPendingMeepleActionCommand(commandID: commandID)
         }
     }
 

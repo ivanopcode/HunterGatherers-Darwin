@@ -494,6 +494,11 @@ The `GameBoardView` includes a debug overlay that renders topology information d
 - `VisualAnchor.x`/`.y` are normalized within the tile rect (`x: 0 = left, 1 = right`, `y: 0 = top, 1 = bottom`).
 - Anchors are authored in the unrotated tile orientation and then rotated around the tile center with `GameBoardLogic.rotatedAnchorPoint(for:in:rotation:)`.
 
+### Multiplayer Rotation Preview Rules
+
+- Temporary illegal committed-tile rotation previews are **local-only UI state**. They must not be submitted as multiplayer commands or persisted into authoritative game-loop state.
+- During committed-tile rotation sync in multiplayer, the UI may suppress anchor menus until authoritative board rotation catches up, but rotate controls must remain enabled while a temporary illegal preview is shown so players can rotate back to a legal state.
+
 ---
 
 ## Coding Style & Naming Conventions

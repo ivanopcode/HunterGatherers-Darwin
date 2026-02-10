@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TundraClans
 import HunterGatherersCore
@@ -35,14 +36,14 @@ struct GameBoardStateTests {
         #expect(ordered[0].tile.definition.id == "A2")
     }
 
-    private func makeTile(id: String, x: Int, y: Int) -> BoardTile {
+    private func makeTile(id: String, x: Int, y: Int, rotation: Rotation = .degrees0) -> BoardTile {
         let definition = TileDefinition(
             id: id,
             deck: .regular,
             edges: [:],
             connections: []
         )
-        let instance = TileInstance(definitionID: id, coordinate: Coordinate(x: x, y: y), rotation: .degrees0)
+        let instance = TileInstance(definitionID: id, coordinate: Coordinate(x: x, y: y), rotation: rotation)
         return BoardTile(instance: instance, definition: definition)
     }
 
@@ -75,6 +76,95 @@ struct GameBoardStateTests {
         #expect(tiles == ["B", "A"])
         let called = await fake.calledWith
         #expect(called?.count == 2)
+    }
+
+    @Test
+    func pendingRotateCommandClearsAfterAuthoritativeRotationSync() async throws {
+        let coordinate = Coordinate(x: 0, y: 0)
+        let tile0 = makeTile(id: "T", x: coordinate.x, y: coordinate.y, rotation: .degrees0)
+        let tile90 = makeTile(id: "T", x: coordinate.x, y: coordinate.y, rotation: .degrees90)
+        let board0 = [tile0.instance.coordinate: tile0].toBoardSnapshot()
+        let board90 = [tile90.instance.coordinate: tile90].toBoardSnapshot()
+
+        let state = await UI.GameBoard.GameBoardState(sorter: FakeSorter(result: [RenderableTile(tile: tile0)]))
+        let commandID = UUID()
+        let topology = await TopologyManager().snapshot()
+        let options = MeeplePlacementOptions(
+            tileCoordinate: coordinate,
+            meepleTargets: [],
+            hutTargets: [],
+            shamanTargets: [],
+            inventory: .init()
+        )
+        let highlights = MeepleHighlights(tileCoordinate: coordinate, anchors: [])
+
+        await state.reduce(with: GameAction.setPhase(.meepleAction))
+        await state.reduce(with: GameAction.updateBoard(board0))
+        await state.reduce(with: UI.GameBoard.Action.setPendingMeepleActionCommand(.init(
+            commandID: commandID,
+            kind: .rotate(coordinate: coordinate, rotation: .degrees90)
+        )))
+
+        await state.reduce(with: GameAction.syncMeeplePhase(
+            board: board0,
+            topology: topology,
+            options: options,
+            highlights: highlights
+        ))
+        #expect(await state.pendingMeepleActionCommand?.commandID == commandID)
+
+        await state.reduce(with: GameAction.syncMeeplePhase(
+            board: board90,
+            topology: topology,
+            options: options,
+            highlights: highlights
+        ))
+        #expect(await state.pendingMeepleActionCommand == nil)
+    }
+
+    @Test
+    func pendingRotateCommandClearsOnlyDuringMeeplePhase() async throws {
+        let coordinate = Coordinate(x: 0, y: 0)
+        let tile90 = makeTile(id: "T", x: coordinate.x, y: coordinate.y, rotation: .degrees90)
+        let board90 = [tile90.instance.coordinate: tile90].toBoardSnapshot()
+        let state = await UI.GameBoard.GameBoardState(sorter: FakeSorter(result: [RenderableTile(tile: tile90)]))
+        let commandID = UUID()
+
+        await state.reduce(with: GameAction.setPhase(.placement))
+        await state.reduce(with: GameAction.updateBoard(board90))
+        await state.reduce(with: UI.GameBoard.Action.setPendingMeepleActionCommand(.init(
+            commandID: commandID,
+            kind: .rotate(coordinate: coordinate, rotation: .degrees90)
+        )))
+
+        await state.reduce(with: GameAction.updateBoard(board90))
+        #expect(await state.pendingMeepleActionCommand?.commandID == commandID)
+
+        await state.reduce(with: GameAction.setPhase(.meepleAction))
+        await state.reduce(with: GameAction.updateBoard(board90))
+        #expect(await state.pendingMeepleActionCommand == nil)
+    }
+
+    @Test
+    func pendingUndoCommandClearsAfterAuthoritativeTileRemoval() async throws {
+        let coordinate = Coordinate(x: 0, y: 0)
+        let tile = makeTile(id: "T", x: coordinate.x, y: coordinate.y)
+        let boardWithTile = [tile.instance.coordinate: tile].toBoardSnapshot()
+        let state = await UI.GameBoard.GameBoardState(sorter: FakeSorter(result: [RenderableTile(tile: tile)]))
+        let commandID = UUID()
+
+        await state.reduce(with: GameAction.setPhase(.meepleAction))
+        await state.reduce(with: GameAction.updateBoard(boardWithTile))
+        await state.reduce(with: UI.GameBoard.Action.setPendingMeepleActionCommand(.init(
+            commandID: commandID,
+            kind: .undo(coordinate: coordinate)
+        )))
+
+        await state.reduce(with: GameAction.updateBoard(boardWithTile))
+        #expect(await state.pendingMeepleActionCommand?.commandID == commandID)
+
+        await state.reduce(with: GameAction.updateBoard(.init()))
+        #expect(await state.pendingMeepleActionCommand == nil)
     }
 
     @Test

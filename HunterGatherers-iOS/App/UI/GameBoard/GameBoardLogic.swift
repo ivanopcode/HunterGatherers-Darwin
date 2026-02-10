@@ -233,6 +233,22 @@ enum GameBoardLogic {
         temporaryIllegal ?? staged ?? committed
     }
 
+    /// Returns `true` when the local committed-tile preview rotation is ahead of authoritative board state.
+    ///
+    /// This is used to suppress anchor menus briefly while multiplayer authoritative state catches up.
+    /// Temporary illegal previews are local-only and must not trigger this lock.
+    static func isCommittedRotationAwaitingAuthoritativeSync(
+        isMeeplePhase: Bool,
+        committed: Rotation?,
+        staged: Rotation?,
+        temporaryIllegal: Rotation?
+    ) -> Bool {
+        guard isMeeplePhase else { return false }
+        guard temporaryIllegal == nil else { return false }
+        guard let committed, let staged else { return false }
+        return staged != committed
+    }
+
     /// Chooses an edge for per-tile controls around the active tile.
     ///
     /// Picks the first unoccupied edge according to the provided priority.
