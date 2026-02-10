@@ -296,6 +296,12 @@ extension UI.GameBoard {
             }
         }
 
+        @Published var replicateOccupantsAcrossFeature: Bool = false {
+            didSet {
+                preferences.set(replicateOccupantsAcrossFeature, for: .replicateOccupantsAcrossFeature)
+            }
+        }
+
         @Published var showFriendlyFeatureIndicators: Bool = true {
             didSet {
                 preferences.set(showFriendlyFeatureIndicators, for: .showFriendlyFeatureIndicators)
@@ -382,6 +388,8 @@ extension UI.GameBoard {
             if preferences.hasValue(for: .showConnectionIndicators) {
                 self.showConnectionIndicators = preferences.bool(for: .showConnectionIndicators) ?? false
             }
+
+            self.replicateOccupantsAcrossFeature = preferences.bool(for: .replicateOccupantsAcrossFeature) ?? false
 
             self.showFriendlyFeatureIndicators = preferences.bool(for: .showFriendlyFeatureIndicators) ?? true
 

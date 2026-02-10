@@ -1,14 +1,14 @@
 ## Status
-backlog
+done
 
 ## Assigned To
-(none)
+agent-meeple-visuals
 
 ## Created
 2026-02-10T14:24:53Z
 
 ## Last Update
-2026-02-10T14:26:15Z
+2026-02-10T15:34:40Z
 
 ## Blocked By
 - (none)
@@ -21,3 +21,4 @@ backlog
 (empty)
 
 ## Notes
+Added Debug Panel toggle ‘Legacy: replicate occupants across feature’ (GameBoardView.DebugPanelView) wired to GameBoardState.replicateOccupantsAcrossFeature / GameBoardPreferencesStore; default OFF.

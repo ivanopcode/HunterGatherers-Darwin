@@ -252,6 +252,11 @@ extension UI.GameBoard {
                         .font(.caption)
                         .foregroundStyle(.primary)
                         .tint(.blue)
+
+                    Toggle("Legacy: replicate occupants across feature", isOn: $state.replicateOccupantsAcrossFeature)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .tint(.blue)
                 }
                 .padding(12)
                 .background(.ultraThinMaterial)
@@ -2572,21 +2577,42 @@ extension UI.GameBoard {
             for (featureID, connections) in featureConnections {
                 guard let feature = topology.features[featureID], !feature.occupants.isEmpty else { continue }
                 
-                let occupantsOnTile = feature.occupants.filter { occupant in
+                let occupantsPlacedOnTile = feature.occupants.filter { occupant in
                     occupant.placement?.coordinate == tile.instance.coordinate
                 }
                 
-                if !occupantsOnTile.isEmpty {
-                    for occupant in occupantsOnTile {
-                        let anchor = anchorForOccupant(occupant,
-                                                       fallbackConnectionID: connections.first,
-                                                       tile: tile,
-                                                       anchorLookup: anchorLookup)
+                if !occupantsPlacedOnTile.isEmpty {
+                    for occupant in occupantsPlacedOnTile {
+                        let anchor = anchorForOccupant(
+                            occupant,
+                            fallbackConnectionID: connections.first,
+                            tile: tile,
+                            anchorLookup: anchorLookup
+                        )
                         let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
                         draw(occupant: occupant, at: point, scale: scale, in: &context)
                     }
-                    continue
                 }
+                
+                let occupantsWithoutPlacement = feature.occupants.filter { $0.placement == nil }
+                if !occupantsWithoutPlacement.isEmpty,
+                   let fallbackCoordinate = deterministicFallbackCoordinate(for: feature),
+                   fallbackCoordinate == tile.instance.coordinate {
+                    let anchor = anchorForOccupant(
+                        occupantsWithoutPlacement[0],
+                        fallbackConnectionID: connections.first,
+                        tile: tile,
+                        anchorLookup: anchorLookup
+                    )
+                    let point = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
+                    draw(occupants: occupantsWithoutPlacement, at: point, scale: scale, in: &context)
+                }
+                
+                guard state.replicateOccupantsAcrossFeature else { continue }
+                guard occupantsPlacedOnTile.isEmpty else { continue }
+                
+                let replicatedOccupants = feature.occupants.filter { $0.placement != nil }
+                guard !replicatedOccupants.isEmpty else { continue }
                 
                 guard !legacyRendered.contains(featureID),
                       let connectionID = connections.first,
@@ -2595,8 +2621,17 @@ extension UI.GameBoard {
                 
                 let anchor = anchorLookup[connectionID] ?? GameBoardLogic.fallbackVisualAnchor(for: connection)
                 let basePoint = GameBoardLogic.rotatedAnchorPoint(for: anchor, in: rect, rotation: tile.instance.rotation)
-                draw(occupants: feature.occupants, at: basePoint, scale: scale, in: &context)
+                draw(occupants: replicatedOccupants, at: basePoint, scale: scale, in: &context)
                 legacyRendered.insert(featureID)
+            }
+        }
+
+        private func deterministicFallbackCoordinate(for feature: Feature) -> Coordinate? {
+            feature.memberTiles.min { lhs, rhs in
+                if lhs.y != rhs.y {
+                    return lhs.y < rhs.y
+                }
+                return lhs.x < rhs.x
             }
         }
         

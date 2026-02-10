@@ -59,6 +59,7 @@ enum GameBoardPreferenceKey: String {
     case featureOverlayMode
     case showFriendlyFeatureIndicators
     case showConnectionIndicators
+    case replicateOccupantsAcrossFeature
     case renderMode
     case tileDatabaseMode
     case lastMoveHighlightMode
