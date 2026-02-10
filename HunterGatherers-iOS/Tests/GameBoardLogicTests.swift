@@ -24,6 +24,33 @@ final class GameBoardLogicTests: XCTestCase {
         XCTAssertEqual(center.y, 160, accuracy: 0.001)
     }
 
+    func testDisplayedCommittedRotationPrefersTemporaryIllegalOverStagedAndCommitted() {
+        let result = GameBoardLogic.displayedCommittedRotation(
+            committed: .degrees0,
+            staged: .degrees90,
+            temporaryIllegal: .degrees180
+        )
+        XCTAssertEqual(result, .degrees180)
+    }
+
+    func testDisplayedCommittedRotationPrefersStagedWhenNoTemporaryIllegal() {
+        let result = GameBoardLogic.displayedCommittedRotation(
+            committed: .degrees0,
+            staged: .degrees270,
+            temporaryIllegal: nil
+        )
+        XCTAssertEqual(result, .degrees270)
+    }
+
+    func testDisplayedCommittedRotationFallsBackToCommitted() {
+        let result = GameBoardLogic.displayedCommittedRotation(
+            committed: .degrees90,
+            staged: nil,
+            temporaryIllegal: nil
+        )
+        XCTAssertEqual(result, .degrees90)
+    }
+
     func testVisibleCoordinateBoundsCenteredNoPadding() {
         let canvasSize = CGSize(width: 200, height: 200)
         let bounds = GameBoardLogic.visibleCoordinateBounds(

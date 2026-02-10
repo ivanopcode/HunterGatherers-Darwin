@@ -70,6 +70,9 @@ public struct MeepleHighlights: Sendable {
         public let featureType: FeatureType
         public let connectionID: Int
         public let anchor: VisualAnchor
+        /// Snapshot value captured when highlights are built.
+        /// Keeps menu badge styling consistent even if topology updates in a later reducer tick.
+        public let isOpen: Bool
         public let kind: Kind
 
         public var id: String {
@@ -81,11 +84,19 @@ public struct MeepleHighlights: Sendable {
             }
         }
 
-        public init(connectionID: Int, featureID: FeatureID, featureType: FeatureType, anchor: VisualAnchor, kind: Kind) {
+        public init(
+            connectionID: Int,
+            featureID: FeatureID,
+            featureType: FeatureType,
+            anchor: VisualAnchor,
+            isOpen: Bool,
+            kind: Kind
+        ) {
             self.connectionID = connectionID
             self.featureID = featureID
             self.featureType = featureType
             self.anchor = anchor
+            self.isOpen = isOpen
             self.kind = kind
         }
     }

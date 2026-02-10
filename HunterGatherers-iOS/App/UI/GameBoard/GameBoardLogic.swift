@@ -219,6 +219,20 @@ enum GameBoardLogic {
         )
     }
 
+    /// Returns the rotation currently presented to the user for a committed tile.
+    ///
+    /// Priority:
+    /// 1) Temporary illegal preview (if present),
+    /// 2) local staged preview rotation for this tile,
+    /// 3) authoritative committed rotation from the board snapshot.
+    static func displayedCommittedRotation(
+        committed: Rotation,
+        staged: Rotation?,
+        temporaryIllegal: Rotation?
+    ) -> Rotation {
+        temporaryIllegal ?? staged ?? committed
+    }
+
     /// Chooses an edge for per-tile controls around the active tile.
     ///
     /// Picks the first unoccupied edge according to the provided priority.

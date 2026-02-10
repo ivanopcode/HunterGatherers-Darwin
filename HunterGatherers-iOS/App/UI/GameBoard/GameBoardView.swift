@@ -778,23 +778,9 @@ extension UI.GameBoard {
 	               zoom >= minZoomForMeepleMenus,
 	               !state.meepleHighlights.anchors.isEmpty,
 	               let tile = state.tile(for: state.meepleHighlights.tileCoordinate) {
-	                let coordinate = state.meepleHighlights.tileCoordinate
-	                let tileForMenus: BoardTile = {
-	                    guard stagedCommittedCoordinate == coordinate else { return tile }
-	                    guard stagedCommittedRotation != tile.instance.rotation else { return tile }
-	                    return BoardTile(
-	                        instance: TileInstance(
-	                            definitionID: tile.definition.id,
-	                            coordinate: coordinate,
-	                            rotation: stagedCommittedRotation
-	                        ),
-	                        definition: tile.definition
-	                    )
-	                }()
 	                MeepleActionMenusOverlay(
 	                    highlights: state.meepleHighlights,
-	                    tile: tileForMenus,
-	                    topology: topologySnapshot,
+	                    tile: tile,
 	                    showFriendlyFeatureIndicators: state.showFriendlyFeatureIndicators,
 	                    zoom: zoom,
 	                    boardOffset: boardOffset,
@@ -2774,10 +2760,15 @@ extension UI.GameBoard {
 	            guard let committedRotation = state.boardSnapshot.tile(at: coordinate)?.instance.rotation else { return }
 
 	            acknowledgeLastMoves()
-	            let baseRotation = temporaryIllegalCommittedRotation ?? committedRotation
+	            let hasStagedRotationForCoordinate = (stagedCommittedCoordinate == coordinate)
+	            let stagedRotationForCoordinate: Rotation? = hasStagedRotationForCoordinate ? stagedCommittedRotation : nil
+	            let baseRotation = GameBoardLogic.displayedCommittedRotation(
+	                committed: committedRotation,
+	                staged: stagedRotationForCoordinate,
+	                temporaryIllegal: temporaryIllegalCommittedRotation
+	            )
 	            let targetRotation = transform(baseRotation)
-	            setStagedCommittedRotation(baseRotation, at: coordinate, resetContinuity: stagedCommittedCoordinate != coordinate)
-	            setStagedCommittedRotation(targetRotation, at: coordinate, resetContinuity: false)
+	            setStagedCommittedRotation(targetRotation, at: coordinate, resetContinuity: !hasStagedRotationForCoordinate)
 
 	            guard committedRotationIsLegal(targetRotation, at: coordinate) else {
 	                temporaryIllegalCommittedRotation = targetRotation

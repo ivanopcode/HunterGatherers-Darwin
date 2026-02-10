@@ -6,7 +6,6 @@ extension UI.GameBoard.BoardView {
     struct MeepleActionMenusOverlay: View {
         let highlights: MeepleHighlights
         let tile: BoardTile
-        let topology: TopologySnapshot?
         let showFriendlyFeatureIndicators: Bool
         let zoom: CGFloat
         let boardOffset: CGSize
@@ -17,12 +16,16 @@ extension UI.GameBoard.BoardView {
         let onPlaceHut: (HutPlacementRequest) -> Void
 
         var body: some View {
-            guard let topology else { return AnyView(EmptyView()) }
-
-            let featureIDs = Set(highlights.anchors.map(\.featureID))
-            guard let connectionMap = topology.tileFeatures[highlights.tileCoordinate],
-                  !featureIDs.isEmpty
-            else { return AnyView(EmptyView()) }
+            let highlightsByFeature = Dictionary(grouping: highlights.anchors, by: \.featureID)
+            let menuBadges = Self.primaryAnchorHighlights(from: highlights).map { highlight in
+                MenuBadge(
+                    featureID: highlight.featureID,
+                    connectionID: highlight.connectionID,
+                    anchor: highlight.anchor,
+                    isOpen: highlight.isOpen
+                )
+            }
+            guard !menuBadges.isEmpty else { return AnyView(EmptyView()) }
 
             let origin = GameBoardLogic.boardOrigin(size: boardSize, offset: boardOffset)
             let center = GameBoardLogic.point(for: highlights.tileCoordinate, origin: origin, tileSize: tileSize, zoom: zoom)
@@ -34,33 +37,16 @@ extension UI.GameBoard.BoardView {
                 height: scaledTileSize
             )
 
-            let visualAnchorsByConnectionID: [Int: VisualAnchor] = {
-                guard let anchors = tile.definition.visualAnchors?.features else { return [:] }
-                return Dictionary(uniqueKeysWithValues: anchors.map { ($0.connectionID, $0) })
-            }()
-
-            let highlightsByFeature = Dictionary(grouping: highlights.anchors, by: \.featureID)
-
-            var seenFeatures: Set<FeatureID> = []
-            var menuBadges: [MenuBadge] = []
-            for (connectionID, featureID) in connectionMap {
-                guard featureIDs.contains(featureID), !seenFeatures.contains(featureID) else { continue }
-                seenFeatures.insert(featureID)
-                menuBadges.append(MenuBadge(featureID: featureID, connectionID: connectionID))
-            }
-
             return AnyView(
                 ZStack(alignment: .topLeading) {
                     ForEach(menuBadges) { badge in
-                        if let connection = tile.definition.connections.first(where: { $0.id == badge.connectionID }),
-                           let actions = highlightsByFeature[badge.featureID] {
-                            let anchor = visualAnchorsByConnectionID[badge.connectionID] ?? GameBoardLogic.fallbackVisualAnchor(for: connection)
-                            let point = resolvedMenuPoint(anchor: anchor, rect: baseRect)
+                        if let actions = highlightsByFeature[badge.featureID] {
+                            let point = resolvedMenuPoint(anchor: badge.anchor, rect: baseRect)
                             FeatureIDMenu(
                                 featureID: badge.featureID,
                                 connectionID: badge.connectionID,
+                                isOpen: badge.isOpen,
                                 actions: actions,
-                                topology: topology,
                                 showFriendlyFeatureIndicators: showFriendlyFeatureIndicators,
                                 zoom: zoom,
                                 inventory: inventory,
@@ -74,6 +60,37 @@ extension UI.GameBoard.BoardView {
                 }
                 .frame(width: boardSize.width, height: boardSize.height, alignment: .topLeading)
             )
+        }
+
+        static func primaryAnchorHighlights(from highlights: MeepleHighlights) -> [MeepleHighlights.AnchorHighlight] {
+            Dictionary(grouping: highlights.anchors, by: \.featureID)
+                .compactMap { _, featureHighlights in
+                    featureHighlights.min { lhs, rhs in
+                        isPreferredAnchor(lhs: lhs, rhs: rhs)
+                    }
+                }
+                .sorted { lhs, rhs in
+                    lhs.featureID.rawValue < rhs.featureID.rawValue
+                }
+        }
+
+        private static func isPreferredAnchor(
+            lhs: MeepleHighlights.AnchorHighlight,
+            rhs: MeepleHighlights.AnchorHighlight
+        ) -> Bool {
+            if lhs.connectionID != rhs.connectionID {
+                return lhs.connectionID < rhs.connectionID
+            }
+            return kindPriority(lhs.kind) < kindPriority(rhs.kind)
+        }
+
+        private static func kindPriority(_ kind: MeepleHighlights.AnchorHighlight.Kind) -> Int {
+            switch kind {
+            case .meeple:
+                return 0
+            case .hut:
+                return 1
+            }
         }
 
         private func resolvedMenuPoint(anchor: VisualAnchor, rect: CGRect) -> CGPoint {
@@ -99,6 +116,8 @@ extension UI.GameBoard.BoardView {
         private struct MenuBadge: Identifiable {
             let featureID: FeatureID
             let connectionID: Int
+            let anchor: VisualAnchor
+            let isOpen: Bool
 
             var id: Int { featureID.rawValue }
         }
@@ -106,8 +125,8 @@ extension UI.GameBoard.BoardView {
         private struct FeatureIDMenu: View {
             let featureID: FeatureID
             let connectionID: Int
+            let isOpen: Bool
             let actions: [MeepleHighlights.AnchorHighlight]
-            let topology: TopologySnapshot
             let showFriendlyFeatureIndicators: Bool
             let zoom: CGFloat
             let inventory: PlayerInventory?
@@ -116,7 +135,6 @@ extension UI.GameBoard.BoardView {
             let onPlaceHut: (HutPlacementRequest) -> Void
 
             var body: some View {
-                let isOpen = (topology.features[featureID]?.openConnectors ?? 1) > 0
                 let meepleCount = inventory?.meepleCount ?? 0
                 let hutCount = inventory?.hutCount ?? 0
 

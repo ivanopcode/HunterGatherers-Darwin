@@ -1407,6 +1407,7 @@ public actor GameLoopSaga: Relux.Saga {
             else { continue }
 
             guard let anchor = anchorLookup[connection.id] ?? fallbackAnchor(for: connection) else { continue }
+            let isOpen = feature.openConnectors > 0
 
             let hasMeeple = feature.occupants.contains { occ in
                 if case .tribeMember = occ.piece { return true }
@@ -1424,6 +1425,7 @@ public actor GameLoopSaga: Relux.Saga {
                                      featureID: feature.id,
                                      featureType: feature.type,
                                      anchor: anchor,
+                                     isOpen: isOpen,
                                      kind: .meeple(pose)))
             }
 
@@ -1432,6 +1434,7 @@ public actor GameLoopSaga: Relux.Saga {
                                      featureID: feature.id,
                                      featureType: feature.type,
                                      anchor: anchor,
+                                     isOpen: isOpen,
                                      kind: .hut))
             }
         }
