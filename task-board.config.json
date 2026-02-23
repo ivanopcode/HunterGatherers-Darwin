@@ -1,0 +1,8 @@
+{
+  "mode": "remote",
+  "remote": {
+    "url": "https://board.relux.works",
+    "board": "huntergatherers-darwin",
+    "tls_no_verify": false
+  }
+}
