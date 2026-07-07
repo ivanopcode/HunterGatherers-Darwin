@@ -4,13 +4,12 @@
 id: START_01
 deck: START
 description: >
-  The starting tile. 
-  A River Spring (Lake) flows to the North.
+  The starting tile.
+  A River Spring flows to the North.
   A large Forest occupies the West and South edges.
-  The River splits the Grassland into two separate features:
-  1. A small isolated patch on the North-Left.
-  2. A large field connecting North-Right and the full East edge.
-  Contains 1 Fish, 1 Aurochs (East), and 1 Menhir (Forest).
+  A single Grassland wraps around the river spring, connecting both North
+  flanks and the full East edge into one field.
+  Contains 1 Fish (River) and 1 Aurochs (Grassland). No Menhir.
 
 # ------------------------------------------------------------------
 # 12-SLOT TOPOLOGY
@@ -35,26 +34,19 @@ features:
   - id: 1
     type: FOREST
     note: "Main Forest (South-West)"
-    connects: 
+    connects:
       - S_LEFT
       - S_CENTER
       - S_RIGHT
       - W_LEFT
       - W_CENTER
       - W_RIGHT
-    assets:
-      menhir: true
 
   - id: 2
     type: GRASSLAND
-    note: "Small Corner (North-Left)"
-    # Trapped between the River (N_C) and the Forest (W_L)
-    connects: [N_LEFT]
-
-  - id: 3
-    type: GRASSLAND
-    note: "Main Field (North-Right to East)"
-    connects: 
+    note: "Field wrapping the spring (North flanks + full East edge)"
+    connects:
+      - N_LEFT
       - N_RIGHT
       - E_LEFT
       - E_CENTER
@@ -68,5 +60,4 @@ features:
 visual_anchors:
   - { id: 0, x: 0.50, y: 0.18 } # River Spring
   - { id: 1, x: 0.34, y: 0.66 } # Forest
-  - { id: 2, x: 0.29, y: 0.18 } # Grass (Small isolated)
-  - { id: 3, x: 0.79, y: 0.42 } # Grass (Main)
+  - { id: 2, x: 0.79, y: 0.42 } # Grass (wrap field)

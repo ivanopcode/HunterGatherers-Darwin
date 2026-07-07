@@ -10218,26 +10218,14 @@
             "fish": 0,
             "animals": [],
             "mushrooms": 0,
-            "menhir": true
+            "menhir": false
           }
         },
         {
           "id": 2,
           "type": "GRASSLAND",
           "connects": [
-            "N_LEFT"
-          ],
-          "assets": {
-            "fish": 0,
-            "animals": [],
-            "mushrooms": 0,
-            "menhir": false
-          }
-        },
-        {
-          "id": 3,
-          "type": "GRASSLAND",
-          "connects": [
+            "N_LEFT",
             "N_RIGHT",
             "E_LEFT",
             "E_CENTER",
@@ -10270,12 +10258,6 @@
           },
           {
             "connection_id": 2,
-            "type": "GRASSLAND",
-            "x": 0.29,
-            "y": 0.18
-          },
-          {
-            "connection_id": 3,
             "type": "GRASSLAND",
             "x": 0.79,
             "y": 0.42
