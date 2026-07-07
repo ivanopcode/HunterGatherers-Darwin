@@ -5,6 +5,14 @@
 
 ## 2026-07-07
 
+### 0733 — Implemented WILDFIRE and PIT_TRAP grassland end-game modifiers
+- ROOT CAUSE: Docs/1 §4.2.B modifiers were never implemented — FinalScorer.scoreGrassland scored a flat 1x zone with feature-wide tiger-eats-deer; wildfire tigers still ate deer, pit-trap zones never doubled.
+- FIX: plumb special-tile membership into grassland features at `TopologyManager.createFeature` — new `Feature.hasWildfire`, `pitTrapCoordinates`, `animalsByCoordinate` (per-coordinate animals needed for zone attribution; flat `animals` is their aggregate). `FinalScorer.grasslandPoints` partitions animals into Zone A (trap tile + 8 neighbors, Chebyshev ≤ 1, scored 2x) and Zone B (1x), cancels tigers on wildfire, and eats the lower-value Zone B deer before Zone A.
+- NOTE: `removeAnimals` (hunting-trap scavenge) now prunes `animalsByCoordinate` in a deterministic coordinate order and rebuilds the aggregate, so peers agree in the rare trap+pit-trap grassland.
+- FINDING: RAFT/MUSHROOMS PassiveModifiers exist in the enum but weren't audit findings; MUSHROOMS already scores via forest assets. Left out of scope.
+- SCOPE: Feature.swift, TopologyManager.swift (accumulator + createFeature + removeAnimals), FinalScorer.swift; tests GrasslandModifierTests.swift (11 cases, incl. TopologyManager.integrate plumbing).
+- STATUS: resolved; core 81/81, full simulator test plan green. Board STORY-260707-2rm341 to-review. Deferred (still backlog): duplicate-lake-features (latent, huts can't land on lakes so harmless today), deck-validation (blocked on tile_db 95/97 decision).
+
 ### 0517 — FeatureID instability across rebuildTopology is a systemic hazard
 - ROOT CAUSE: rotate/undo call `rebuildTopology` → `TopologyManager.reset()` renumbers ALL FeatureIDs; saga's `scoredFeatures` kept stale IDs → closed menhir forests re-granted bonus turns, recycled IDs suppressed real scoring.
 - FIX: `GameLoopSaga.remapFeatureIDs` maps IDs across rebuilds via stable (coordinate, connectionID); occupants re-applied in sorted order (wire-format `occupantIndex` now deterministic across peers); state synced via new `GameAction.setScoredFeatures`.

@@ -19,6 +19,14 @@ public struct Feature: Codable, Sendable {
     public var systemID: UUID?
     public var isLake: Bool
     public var terminatingLakes: [FeatureID]
+    /// True if any member tile carries the WILDFIRE modifier (neutralizes tigers at end-game).
+    public var hasWildfire: Bool
+    /// Coordinates of PIT_TRAP tiles in this grassland. Their tile + 8 neighbors form the
+    /// double-scoring zone at end-game.
+    public var pitTrapCoordinates: [Coordinate]
+    /// Grassland animals grouped by the tile coordinate they sit on. Needed to attribute
+    /// animals to pit-trap zones; the flat `animals` list is the aggregate of these.
+    public var animalsByCoordinate: [Coordinate: [AnimalType]]
 
     public init(
         id: FeatureID,
@@ -33,7 +41,10 @@ public struct Feature: Codable, Sendable {
         lakeCount: Int = 0,
         systemID: UUID? = nil,
         isLake: Bool = false,
-        terminatingLakes: [FeatureID] = []
+        terminatingLakes: [FeatureID] = [],
+        hasWildfire: Bool = false,
+        pitTrapCoordinates: [Coordinate] = [],
+        animalsByCoordinate: [Coordinate: [AnimalType]] = [:]
     ) {
         self.id = id
         self.type = type
@@ -48,5 +59,8 @@ public struct Feature: Codable, Sendable {
         self.systemID = systemID
         self.isLake = isLake
         self.terminatingLakes = terminatingLakes
+        self.hasWildfire = hasWildfire
+        self.pitTrapCoordinates = pitTrapCoordinates
+        self.animalsByCoordinate = animalsByCoordinate
     }
 }

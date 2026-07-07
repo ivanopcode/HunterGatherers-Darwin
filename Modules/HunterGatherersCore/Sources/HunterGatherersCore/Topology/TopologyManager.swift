@@ -224,11 +224,26 @@ public actor TopologyManager {
         let root = find(featureID)
         guard var data = featureData[root] else { return snapshot() }
         var remaining = counts
-        data.animals.removeAll { animal in
-            guard let left = remaining[animal], left > 0 else { return false }
-            remaining[animal] = left - 1
-            return true
+        // Prune per-coordinate first (deterministic order so peers agree on zone attribution
+        // in the rare hunting-trap + pit-trap grassland), then rebuild the aggregate from it.
+        let orderedCoordinates = data.animalsByCoordinate.keys.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
+        for coordinate in orderedCoordinates {
+            guard let animals = data.animalsByCoordinate[coordinate] else { continue }
+            var kept: [AnimalType] = []
+            for animal in animals {
+                if let left = remaining[animal], left > 0 {
+                    remaining[animal] = left - 1
+                } else {
+                    kept.append(animal)
+                }
+            }
+            if kept.isEmpty {
+                data.animalsByCoordinate.removeValue(forKey: coordinate)
+            } else {
+                data.animalsByCoordinate[coordinate] = kept
+            }
         }
+        data.animals = orderedCoordinates.compactMap { data.animalsByCoordinate[$0] }.flatMap { $0 }
         featureData[root] = data
         return snapshot()
     }
@@ -276,18 +291,25 @@ public actor TopologyManager {
             fish = 0
         }
         let mushrooms = connection.featureType == .forest ? assets.mushrooms : 0
-        let animals = connection.featureType == .grassland ? assets.animals : []
+        let isGrassland = connection.featureType == .grassland
+        let coordinate = tile.instance.coordinate
+        let animals = isGrassland ? assets.animals : []
         let lakeCount = (connection.featureType.isLake || (tile.definition.hasLake && connection.featureType.isRiver)) ? 1 : 0
         let systemID: UUID? = connection.featureType.isRiver ? UUID() : nil
         let isLake = connection.featureType.isLake
         let terminatingLakes: Set<FeatureID> = (connection.featureType.isRiver && terminatingLake != nil)
             ? Set([terminatingLake!])
             : Set()
+        // WILDFIRE/PIT_TRAP are grassland end-game modifiers; attach them (and per-coordinate
+        // animals for zone attribution) only to the tile's grassland feature.
+        let hasWildfire = isGrassland && tile.definition.special == .wildfire
+        let pitTrapCoordinates: Set<Coordinate> = (isGrassland && tile.definition.special == .pitTrap) ? [coordinate] : []
+        let animalsByCoordinate: [Coordinate: [AnimalType]] = (isGrassland && !animals.isEmpty) ? [coordinate: animals] : [:]
 
         let accumulator = FeatureAccumulator(
             id: identifier,
             type: connection.featureType,
-            memberTiles: [tile.instance.coordinate],
+            memberTiles: [coordinate],
             openConnectors: openConnectors,
             fish: fish,
             mushrooms: mushrooms,
@@ -296,7 +318,10 @@ public actor TopologyManager {
             lakeCount: lakeCount,
             systemID: systemID,
             isLake: isLake,
-            terminatingLakes: terminatingLakes
+            terminatingLakes: terminatingLakes,
+            hasWildfire: hasWildfire,
+            pitTrapCoordinates: pitTrapCoordinates,
+            animalsByCoordinate: animalsByCoordinate
         )
 
         parents[identifier] = identifier
@@ -566,6 +591,9 @@ private struct FeatureAccumulator: Sendable {
     var systemID: UUID?
     var isLake: Bool
     var terminatingLakes: Set<FeatureID>
+    var hasWildfire: Bool
+    var pitTrapCoordinates: Set<Coordinate>
+    var animalsByCoordinate: [Coordinate: [AnimalType]]
 
     init(
         id: FeatureID,
@@ -580,7 +608,10 @@ private struct FeatureAccumulator: Sendable {
         lakeCount: Int = 0,
         systemID: UUID? = nil,
         isLake: Bool = false,
-        terminatingLakes: Set<FeatureID> = []
+        terminatingLakes: Set<FeatureID> = [],
+        hasWildfire: Bool = false,
+        pitTrapCoordinates: Set<Coordinate> = [],
+        animalsByCoordinate: [Coordinate: [AnimalType]] = [:]
     ) {
         self.id = id
         self.type = type
@@ -595,6 +626,9 @@ private struct FeatureAccumulator: Sendable {
         self.systemID = systemID
         self.isLake = isLake
         self.terminatingLakes = terminatingLakes
+        self.hasWildfire = hasWildfire
+        self.pitTrapCoordinates = pitTrapCoordinates
+        self.animalsByCoordinate = animalsByCoordinate
     }
 
     mutating func merge(with other: FeatureAccumulator) {
@@ -614,6 +648,11 @@ private struct FeatureAccumulator: Sendable {
         lakeCount += other.lakeCount
         if systemID == nil { systemID = other.systemID }
         terminatingLakes.formUnion(other.terminatingLakes)
+        hasWildfire = hasWildfire || other.hasWildfire
+        pitTrapCoordinates.formUnion(other.pitTrapCoordinates)
+        for (coordinate, animals) in other.animalsByCoordinate {
+            animalsByCoordinate[coordinate, default: []].append(contentsOf: animals)
+        }
     }
 
     func asFeature() -> Feature {
@@ -630,7 +669,10 @@ private struct FeatureAccumulator: Sendable {
             lakeCount: lakeCount,
             systemID: systemID,
             isLake: isLake,
-            terminatingLakes: Array(terminatingLakes).sorted { $0.rawValue < $1.rawValue }
+            terminatingLakes: Array(terminatingLakes).sorted { $0.rawValue < $1.rawValue },
+            hasWildfire: hasWildfire,
+            pitTrapCoordinates: Array(pitTrapCoordinates).sorted { ($0.y, $0.x) < ($1.y, $1.x) },
+            animalsByCoordinate: animalsByCoordinate
         )
     }
 }
