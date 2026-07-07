@@ -38,6 +38,9 @@ DerivedData/
 # task-board renders
 .task-board/**/.temp/
 
+# temporary utilities, logs, debugging artifacts
+.temp/
+
 
 # xcgen package management
 .packages
