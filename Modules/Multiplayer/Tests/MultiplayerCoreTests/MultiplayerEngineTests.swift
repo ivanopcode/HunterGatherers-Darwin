@@ -4,6 +4,38 @@ import MultiplayerAPI
 import HunterGatherersCore
 @testable import MultiplayerCore
 
+/// In-memory match persistence for tests, tracking whether a session record was cleared.
+private actor InMemoryMatchStore: MultiplayerMatchPersisting {
+    private var states: [UUID: MultiplayerMatchPersistedState] = [:]
+    private(set) var clearedSessionIDs: Set<UUID> = []
+
+    func load(sessionID: UUID) async -> MultiplayerMatchPersistedState? {
+        states[sessionID]
+    }
+
+    func save(_ state: MultiplayerMatchPersistedState) async {
+        states[state.manifest.sessionID] = state
+    }
+
+    func clear(sessionID: UUID) async {
+        states.removeValue(forKey: sessionID)
+        clearedSessionIDs.insert(sessionID)
+    }
+}
+
+/// Records the sequence numbers of `.readyToApply` events the engine emits.
+private actor ReadyToApplyProbe {
+    private(set) var appliedSeqs: [Int] = []
+
+    func record(_ event: MultiplayerEngineEvent) {
+        if case let .readyToApply(_, command) = event {
+            appliedSeqs.append(command.seq)
+        }
+    }
+
+    func count() -> Int { appliedSeqs.count }
+}
+
 /// Captures the `proposerSeat` the engine resolves and forwards to the validator.
 private actor SeatCapturingValidator: CommandValidating {
     private(set) var didCapture = false
@@ -991,6 +1023,56 @@ struct MultiplayerEngineTests {
         let clientSnapshot = await client.currentSnapshot()
         #expect(hostSnapshot.lastCommittedSeq == 0)
         #expect(clientSnapshot.lastAppliedSeq == 0)
+    }
+
+    @Test
+    func desyncResyncClearsTaintedPersistenceAndReplaysFullLog() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
+
+        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let store = InMemoryMatchStore()
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient", matchStore: store)
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        let probe = ReadyToApplyProbe()
+        let eventsTask = Task {
+            for await event in await client.events {
+                guard !Task.isCancelled else { break }
+                await probe.record(event)
+            }
+        }
+        defer { eventsTask.cancel() }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        // Two committed commands establish a persisted prefix on the client.
+        try await host.submit(.passMeepleAction)
+        try await host.submit(.passMeepleAction)
+        try await waitUntil(timeout: 2.0) { await probe.count() == 2 }
+        try await waitUntil(timeout: 2.0) {
+            (await store.load(sessionID: sessionID))?.lastAppliedSeq == 2
+        }
+
+        // Desync-triggered full resync. The tainted persisted prefix must be cleared and the
+        // whole authoritative log re-emitted (seqs 1 and 2), not suppressed by re-seeding.
+        await client.beginFullResyncFromStart()
+
+        try await waitUntil(timeout: 2.0) { await probe.count() == 4 }
+        #expect(await store.clearedSessionIDs.contains(sessionID))
+        let seqs = await probe.appliedSeqs
+        #expect(seqs == [1, 2, 1, 2])
     }
 
     @Test

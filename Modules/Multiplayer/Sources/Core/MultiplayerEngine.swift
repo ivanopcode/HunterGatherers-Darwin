@@ -230,7 +230,7 @@ public actor MultiplayerEngine {
     /// Intended as a recovery mechanism after detecting a desync.
     public func beginFullResyncFromStart() async {
         guard role == .client else { return }
-        guard manifest != nil else { return }
+        guard let manifest else { return }
         guard localPeerID != nil else { return }
 
         isResyncing = true
@@ -239,6 +239,14 @@ public actor MultiplayerEngine {
         committedBySeq.removeAll()
         cachedAppliedCommandsHash = nil
         lastKnownAppliedSeqByClientID[localClientID] = 0
+
+        // A full resync is triggered when the local log is suspected wrong (hash mismatch or
+        // Force Resync). The persisted record was written from that diverged log, so it is
+        // tainted: clear it before requesting sync. Otherwise `seedFromPersistenceIfAvailable`
+        // would restore `lastAppliedSeq` from the tainted prefix and suppress re-emission of
+        // seqs 1…prefix, leaving the game loop on stale data while the engine's hash silently
+        // re-matches the host.
+        await matchStore?.clear(sessionID: manifest.sessionID)
 
         await requestSync(fromSeq: 1, force: true)
         emitSnapshot()

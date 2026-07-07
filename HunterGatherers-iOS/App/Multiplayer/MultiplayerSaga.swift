@@ -179,7 +179,10 @@ public actor MultiplayerSaga: Relux.Saga {
             didRestorePersistedSessionID = nil
             bufferedCommittedCommands.removeAll()
 
-            await restorePersistedMatchIfAvailable(sessionID: manifest.sessionID)
+            // Desync recovery must NOT replay the locally persisted prefix — it was written
+            // from the diverged log and is the very data under suspicion. Rebuild the game loop
+            // purely from the host's authoritative log, which `beginFullResyncFromStart`
+            // re-requests from seq 1 (it also clears the tainted persisted record).
             await engine.beginFullResyncFromStart()
         } catch {
             await reportError("Failed to resync match: \(error.localizedDescription)")

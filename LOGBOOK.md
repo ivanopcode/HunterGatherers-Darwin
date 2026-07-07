@@ -5,6 +5,13 @@
 
 ## 2026-07-07
 
+### 0824 — Desync resync no longer rebuilds from the tainted persisted prefix
+- ROOT CAUSE: a hash-mismatch full resync (Layer 10 recovery) replayed the LOCALLY persisted committed prefix — the very data suspected wrong — via `restorePersistedMatchIfAvailable`, and `handleSyncResponse`→`seedFromPersistenceIfAvailable` bumped `lastAppliedSeq` back to the persisted value, suppressing re-emission of seqs 1…prefix. The engine's log then matched the host's hash while the game loop kept the stale prefix → divergence permanent and invisible.
+- FIX: (engine) `beginFullResyncFromStart` clears the tainted persisted record before requesting sync, so re-seeding finds nothing and `applyCommittedInOrder` re-emits the FULL authoritative log 1…N. (saga) `handleNeedsFullResync` no longer calls `restorePersistedMatchIfAvailable` — the game loop rebuilds purely from the host's re-emitted log.
+- FINDING: the cold-start disk-restore path (`maybeStartGame`, MultiplayerSaga:515) legitimately keeps `restorePersistedMatchIfAvailable` — after an app kill, disk is the only source. Only the desync-triggered path is tainted; the two are now distinct.
+- SCOPE: MultiplayerEngine.swift (beginFullResyncFromStart), MultiplayerSaga.swift (handleNeedsFullResync); test desyncResyncClearsTaintedPersistenceAndReplaysFullLog (readyToApply seqs = [1,2,1,2] proves full re-emission; store cleared).
+- STATUS: resolved; MP 26/26. Board BUG-260707-dwixwo. Only verify-suspected-races (TASK-260707-1q7iua) left open in STORY-260707-1tjt35.
+
 ### 0808 — Enforced turn ownership on proposed multiplayer commands (RFC §12)
 - ROOT CAUSE: `GameCommandValidator` ignored the proposer (`_ = proposer`); commands carry no player identity, so a synced client could commit `placeTile`/`commitTurn`/etc. on another player's turn and every peer applied it as the seated active player's move. Only client-side UI gating + baseSeq stood in the way.
 - FIX: threaded the proposer's seat through the validation contract. `CommandValidating.validate` now takes `proposerSeat: PlayerColor?`; the engine resolves it in `handleCommandProposed` (peer → ClientID via `clientIDByPeerID` → manifest `PlayerAssignment` → PlayerColor) and the app validator rejects any command whose `proposerSeat` ≠ the active player (or is unseated). Applies to all GameCommand cases since each models the active player's turn.
