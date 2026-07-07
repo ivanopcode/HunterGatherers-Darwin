@@ -9,6 +9,21 @@ public actor GameLoopSaga: Relux.Saga {
         let coordinate: Coordinate
     }
 
+    /// Animals removed from the board by a hunting trap. Keyed by stable coordinates so
+    /// the removal can be re-applied after topology rebuilds (which restore tile assets).
+    private struct ScavengeRecord {
+        let center: Coordinate
+        let contributions: [HuntingTrapResult.Contribution]
+    }
+
+    /// Points granted by an immediate special action (logboat/hunting trap) for the most
+    /// recent placement, so undoing that placement can take them back.
+    private struct ImmediateBonusRecord {
+        let coordinate: Coordinate
+        let player: PlayerColor
+        let points: Int
+    }
+
     private var definitions: [TileDefinition.ID: TileDefinition] = [:]
     private var deck: TileDeckSet = .init(startTileID: "", regularDeck: [], menhirDeck: [])
     private var board: BoardSnapshot = .init()
@@ -37,6 +52,11 @@ public actor GameLoopSaga: Relux.Saga {
     private var currentTurnStartScore: Int = 0
     private var pendingMoveDescription: PendingMoveDescription?
     private var pendingMeepleAction: MoveDescription.MeepleAction = .none
+    private var scavengeRecords: [ScavengeRecord] = []
+    private var lastImmediateBonus: ImmediateBonusRecord?
+    private var pendingShamanReturn: PieceOccupant?
+    private var shamanUsedThisTurn: Bool = false
+    private var placementMessageToken: Int = 0
 
     private let placementValidator: PlacementValidator
     private let topologyManager: TopologyManager
@@ -93,6 +113,9 @@ public actor GameLoopSaga: Relux.Saga {
         case let .placeHut(request):
             await placeHut(request)
         case .passMeepleAction:
+            // A stray pass (duplicated multiplayer command, corrupted replay) outside the
+            // meeple phase would advance the turn and destroy the in-hand tile.
+            guard currentMeepleOptions != nil else { return }
             pendingMeepleAction = .pass
             await resolveMeeplePhase()
         case let .returnMeeple(target):
@@ -113,6 +136,7 @@ public actor GameLoopSaga: Relux.Saga {
         board = .init()
         scoredFeatures.removeAll()
         pendingClosedFeatures.removeAll()
+        currentTile = nil
         currentMeepleOptions = nil
         currentMeepleHighlights = nil
         lastPlacedTile = nil
@@ -129,6 +153,11 @@ public actor GameLoopSaga: Relux.Saga {
         currentTurnStartScore = 0
         pendingMoveDescription = nil
         pendingMeepleAction = .none
+        scavengeRecords.removeAll()
+        lastImmediateBonus = nil
+        pendingShamanReturn = nil
+        shamanUsedThisTurn = false
+        placementMessageToken += 1
         let deduplicated = deduplicateDefinitions(setup.tileDefinitions)
         definitions = deduplicated.lookup
         deck = setup.decks
@@ -178,12 +207,19 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setLastMoveDescription(nil)
             GameAction.setLastHuntingTrapSummary(nil)
             GameAction.setLastMovesHighlights(.empty)
+            GameAction.setMeepleOptions(nil)
+            GameAction.setMeepleHighlights(.empty)
+            GameAction.setBonusStatus(nil)
+            GameAction.setPlacementMessage(nil)
+            GameAction.setScoredFeatures([])
         }
 
         await drawNextTile()
     }
 
     private func drawNextTile() async {
+        // A draw while a tile is already in hand would silently replace (destroy) it.
+        guard currentTile == nil else { return }
         let totalAttempts = isBonusTurn ? deck.menhirDeck.count : (deck.regularDeck.count + deck.menhirDeck.count)
         var remainingAttempts = totalAttempts
         while remainingAttempts > 0 {
@@ -204,12 +240,22 @@ public actor GameLoopSaga: Relux.Saga {
                 pendingMoveDescription = nil
                 pendingMeepleAction = .none
                 let deckState = currentDeckState()
-                await actions {
-                    GameAction.setCurrentTile(candidate)
-                    GameAction.setDeckState(deckState)
-                    GameAction.setPhase(.placement)
-                    GameAction.setDraftRotation(.degrees0)
-                    GameAction.setPlacementMessage(nil)
+                if isBonusTurn {
+                    // Keep the "Bonus turn!" prompt visible while the menhir tile is in hand.
+                    await actions {
+                        GameAction.setCurrentTile(candidate)
+                        GameAction.setDeckState(deckState)
+                        GameAction.setPhase(.placement)
+                        GameAction.setDraftRotation(.degrees0)
+                    }
+                } else {
+                    await actions {
+                        GameAction.setCurrentTile(candidate)
+                        GameAction.setDeckState(deckState)
+                        GameAction.setPhase(.placement)
+                        GameAction.setDraftRotation(.degrees0)
+                        GameAction.setPlacementMessage(nil)
+                    }
                 }
                 return
             } else {
@@ -219,6 +265,7 @@ public actor GameLoopSaga: Relux.Saga {
             }
         }
         if isBonusTurn {
+            placementMessageToken += 1
             await actions {
                 GameAction.setPlacementMessage("No legal Menhir placements. Bonus turn forfeited.")
                 GameAction.setBonusStatus(nil)
@@ -228,8 +275,8 @@ public actor GameLoopSaga: Relux.Saga {
             pendingMenhirMoveGroupID = nil
             await advanceTurn()
         } else {
-            await actions { GameAction.setPlacementMessage("No legal moves remain. Ending game.") }
-            await startFinalScoring()
+            await showPlacementMessage("No legal moves remain. Ending game.")
+            await startFinalScoring(rotateActivePlayer: false)
         }
     }
 
@@ -250,11 +297,11 @@ public actor GameLoopSaga: Relux.Saga {
             }
         } else {
             guard currentMeepleOptions != nil else {
-                await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+                await showPlacementMessage("No meeple action pending.")
                 return
             }
             guard lastPlacedTile?.instance.coordinate == request.coordinate else {
-                await actions { GameAction.setPlacementMessage("Meeple action must target the current tile.") }
+                await showPlacementMessage("Meeple action must target the current tile.")
                 return
             }
             if lastPlacedTile?.instance.rotation != request.rotation {
@@ -285,24 +332,22 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func placeTile(_ request: TilePlacementRequest) async {
         guard let definition = currentTile else {
-            await actions {
-                GameAction.setPlacementMessage("Draw a tile before placing.")
-            }
+            await showPlacementMessage("Draw a tile before placing.")
             return
         }
 
         let isBonus = currentDeckState().isBonusTurn
         if isBonus && definition.deck != .menhir {
-            await actions { GameAction.setPlacementMessage("Cannot play a regular tile during a bonus turn.") }
+            await showPlacementMessage("Cannot play a regular tile during a bonus turn.")
             return
         }
         if !isBonus && definition.deck == .menhir {
-            await actions { GameAction.setPlacementMessage("Cannot play a Menhir tile during a regular turn.") }
+            await showPlacementMessage("Cannot play a Menhir tile during a regular turn.")
             return
         }
 
         if !board.isEmpty, board.neighbors(of: request.coordinate).isEmpty {
-            await actions { GameAction.setPlacementMessage("Tile must be placed adjacent to existing tiles.") }
+            await showPlacementMessage("Tile must be placed adjacent to existing tiles.")
             return
         }
 
@@ -314,14 +359,18 @@ public actor GameLoopSaga: Relux.Saga {
         )
 
         guard validation.isValid else {
-            let text = placementMessage(for: validation.errors)
-            await actions {
-                GameAction.setPlacementMessage(text)
-            }
+            await showPlacementMessage(placementMessage(for: validation.errors))
             return
         }
 
         let rotation = request.rotation
+
+        // Claim the in-hand tile before the first suspension point: a reentrant duplicate
+        // placeTile (double-tap, racing multiplayer command) must fail the currentTile guard
+        // instead of validating against a board that doesn't contain this tile yet.
+        currentTile = nil
+        currentRotation = .degrees0
+        lastImmediateBonus = nil
 
         let instance = TileInstance(
             definitionID: definition.id,
@@ -399,9 +448,6 @@ public actor GameLoopSaga: Relux.Saga {
             }
         }
 
-        currentTile = nil
-        currentRotation = .degrees0
-
         let boardCopy = board
         let highlightsSnapshot = lastMovesHighlights
         await actions {
@@ -431,15 +477,15 @@ public actor GameLoopSaga: Relux.Saga {
     private func rotateCommittedTile(_ request: TilePlacementRequest) async {
         guard currentTile == nil else { return }
         guard currentMeepleOptions != nil else {
-            await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            await showPlacementMessage("No meeple action pending.")
             return
         }
         guard let placedTile = lastPlacedTile else {
-            await actions { GameAction.setPlacementMessage("No placed tile to rotate.") }
+            await showPlacementMessage("No placed tile to rotate.")
             return
         }
         guard placedTile.instance.coordinate == request.coordinate else {
-            await actions { GameAction.setPlacementMessage("Rotation must target the current tile.") }
+            await showPlacementMessage("Rotation must target the current tile.")
             return
         }
         guard request.rotation != placedTile.instance.rotation else { return }
@@ -455,7 +501,7 @@ public actor GameLoopSaga: Relux.Saga {
             on: boardWithoutCurrentTile
         )
         guard validation.isValid else {
-            await actions { GameAction.setPlacementMessage("Cannot rotate tile to this orientation.") }
+            await showPlacementMessage("Cannot rotate tile to this orientation.")
             return
         }
 
@@ -492,6 +538,7 @@ public actor GameLoopSaga: Relux.Saga {
         let topologySnapshot = rebuiltTopology
         let optionsSnapshot = options
         let highlightsSnapshot = highlights
+        let scoredSnapshot = scoredFeatures
         await actions {
             GameAction.syncMeeplePhase(
                 board: boardSnapshot,
@@ -499,27 +546,68 @@ public actor GameLoopSaga: Relux.Saga {
                 options: optionsSnapshot,
                 highlights: highlightsSnapshot
             )
+            GameAction.setScoredFeatures(scoredSnapshot)
             GameAction.setPlacementMessage(nil)
         }
     }
 
     private func undoCommittedTilePlacement() async {
         guard currentTile == nil else { return }
+        // Undo is only legal while the meeple phase for the placement is still open;
+        // without this, an undo arriving after final scoring resurrects a finished game.
+        guard currentMeepleOptions != nil else { return }
         guard let placedTile = lastPlacedTile else { return }
 
         var tiles = board.tilesMap
         guard tiles.removeValue(forKey: placedTile.instance.coordinate) != nil else { return }
 
+        // Claim before the first suspension point so a reentrant duplicate undo bails out.
+        lastPlacedTile = nil
+        currentMeepleOptions = nil
+        currentMeepleHighlights = nil
+
+        // Take back what this placement's immediate actions granted before rebuilding.
+        scavengeRecords.removeAll { $0.center == placedTile.instance.coordinate }
+        var revertedBonusPoints = 0
+        if let bonus = lastImmediateBonus, bonus.coordinate == placedTile.instance.coordinate {
+            if let idx = players.firstIndex(where: { $0.id == bonus.player }) {
+                players[idx].score -= bonus.points
+                revertedBonusPoints = bonus.points
+            }
+            lastImmediateBonus = nil
+        }
+
         let updatedBoard = BoardSnapshot(tiles: tiles)
         let previousTopology = await topologyManager.snapshot()
-        let rebuiltTopology = await rebuildTopology(for: updatedBoard, preserving: previousTopology)
+        var rebuiltTopology = await rebuildTopology(for: updatedBoard, preserving: previousTopology)
+
+        // A meeple returned by the shaman this turn goes back on the board: the shaman action
+        // belongs to the placement being undone.
+        if let returned = pendingShamanReturn {
+            if let placement = returned.placement,
+               let featureID: FeatureID = {
+                   if let connectionID = placement.connectionID {
+                       return rebuiltTopology.tileFeatures[placement.coordinate]?[connectionID]
+                   }
+                   return rebuiltTopology.tileFeatures[placement.coordinate]?.values.first
+               }() {
+                rebuiltTopology = await topologyManager.occupy(feature: featureID, with: returned)
+            }
+            if players.indices.contains(activePlayerIndex) {
+                switch returned.piece {
+                case .tribeMember:
+                    players[activePlayerIndex].inventory.meepleCount -= 1
+                case .hut:
+                    players[activePlayerIndex].inventory.hutCount -= 1
+                }
+            }
+            pendingShamanReturn = nil
+            shamanUsedThisTurn = false
+        }
 
         board = updatedBoard
         currentTile = placedTile.definition
         currentRotation = placedTile.instance.rotation
-        lastPlacedTile = nil
-        currentMeepleOptions = nil
-        currentMeepleHighlights = nil
         pendingClosedFeatures.removeAll()
         pendingMoveDescription = nil
         pendingMeepleAction = .none
@@ -546,16 +634,32 @@ public actor GameLoopSaga: Relux.Saga {
         let boardSnapshot = updatedBoard
         let topologySnapshot = rebuiltTopology
         let highlightsSnapshot = lastMovesHighlights
+        let playersSnapshot = players
+        let scoredSnapshot = scoredFeatures
         await actions {
             GameAction.updateBoard(boardSnapshot)
             GameAction.updateTopology(topologySnapshot)
+            GameAction.setPlayers(playersSnapshot)
+            GameAction.setScoredFeatures(scoredSnapshot)
             GameAction.setCurrentTile(placedTile.definition)
             GameAction.setDraftRotation(placedTile.instance.rotation)
             GameAction.setMeepleOptions(nil)
             GameAction.setMeepleHighlights(.empty)
             GameAction.setLastMovesHighlights(highlightsSnapshot)
+            GameAction.setLastHuntingTrapSummary(nil)
             GameAction.setPlacementMessage(nil)
             GameAction.setPhase(.placement)
+        }
+
+        if revertedBonusPoints > 0 {
+            let points = revertedBonusPoints
+            await actions {
+                GameAction.log(.init(
+                    category: .scoring,
+                    message: "Undo reverted special tile bonus",
+                    detail: "-\(points)"
+                ))
+            }
         }
     }
 
@@ -579,7 +683,11 @@ public actor GameLoopSaga: Relux.Saga {
         }
 
         var rebuilt = await topologyManager.snapshot()
-        let occupants = previousTopology.features.values.flatMap(\.occupants)
+        // Re-occupy in a stable order: dictionary traversal differs between processes, and
+        // occupant indices travel over the wire (shaman targets) — peers must agree on them.
+        let occupants = previousTopology.features.values.flatMap(\.occupants).sorted { lhs, rhs in
+            occupantSortKey(lhs) < occupantSortKey(rhs)
+        }
         for occupant in occupants {
             guard let placement = occupant.placement else { continue }
 
@@ -594,7 +702,54 @@ public actor GameLoopSaga: Relux.Saga {
             rebuilt = await topologyManager.occupy(feature: featureID, with: occupant)
         }
 
+        // Re-integration restores tile assets, resurrecting animals a hunting trap already
+        // scavenged. Re-apply the removals; records are keyed by coordinates, which survive
+        // feature renumbering. Records whose trap tile left the board (undo) are skipped.
+        for record in scavengeRecords where board.tile(at: record.center) != nil {
+            for contribution in record.contributions {
+                guard let featureID = rebuilt.tileFeatures[contribution.coordinate]?[contribution.connectionID] else { continue }
+                var counts: [AnimalType: Int] = [:]
+                for animal in contribution.animals {
+                    counts[animal, default: 0] += 1
+                }
+                rebuilt = await topologyManager.removeAnimals(counts, from: featureID)
+            }
+        }
+
+        // Rebuilding renumbers every FeatureID, so the "already handled" set must be remapped
+        // or closed menhir forests re-grant bonus turns and recycled IDs suppress real scoring.
+        scoredFeatures = remapFeatureIDs(scoredFeatures, from: previousTopology, to: rebuilt)
+
         return rebuilt
+    }
+
+    private func occupantSortKey(_ occupant: PieceOccupant) -> (Int, Int, Int, String, String) {
+        let coordinate = occupant.placement?.coordinate
+        let connection = occupant.placement?.connectionID ?? -1
+        let piece: String
+        switch occupant.piece {
+        case let .tribeMember(pose): piece = "tribe-\(pose.rawValue)"
+        case .hut: piece = "hut"
+        }
+        return (coordinate?.y ?? Int.min, coordinate?.x ?? Int.min, connection, occupant.player.rawValue, piece)
+    }
+
+    private func remapFeatureIDs(
+        _ ids: Set<FeatureID>,
+        from previous: TopologySnapshot,
+        to rebuilt: TopologySnapshot
+    ) -> Set<FeatureID> {
+        guard !ids.isEmpty else { return [] }
+        var remapped: Set<FeatureID> = []
+        for (coordinate, connectionMap) in previous.tileFeatures {
+            guard let rebuiltMap = rebuilt.tileFeatures[coordinate] else { continue }
+            for (connectionID, featureID) in connectionMap where ids.contains(featureID) {
+                if let newID = rebuiltMap[connectionID] {
+                    remapped.insert(newID)
+                }
+            }
+        }
+        return remapped
     }
 
     private func recordLastMoveDescriptionIfPossible() async {
@@ -667,6 +822,7 @@ public actor GameLoopSaga: Relux.Saga {
     }
 
     private func advanceTurn() async {
+        let enteringBonusTurn = menhirBonusPending
         if menhirBonusPending {
             // Enter bonus mode without rotating the active player.
             isBonusTurn = true
@@ -680,12 +836,25 @@ public actor GameLoopSaga: Relux.Saga {
         let index = activePlayerIndex
         lastPlacedTile = nil
         currentMeepleOptions = nil
+        lastImmediateBonus = nil
+        pendingShamanReturn = nil
+        shamanUsedThisTurn = false
         let deckState = currentDeckState()
-        await actions {
-            GameAction.setActivePlayerIndex(index)
-            GameAction.setPhase(.draft)
-            GameAction.setDeckState(deckState)
-            GameAction.setBonusStatus(nil)
+        if enteringBonusTurn {
+            // Keep the bonus banner alive for the bonus turn it announces; it is cleared
+            // when the bonus turn finishes or is forfeited.
+            await actions {
+                GameAction.setActivePlayerIndex(index)
+                GameAction.setPhase(.draft)
+                GameAction.setDeckState(deckState)
+            }
+        } else {
+            await actions {
+                GameAction.setActivePlayerIndex(index)
+                GameAction.setPhase(.draft)
+                GameAction.setDeckState(deckState)
+                GameAction.setBonusStatus(nil)
+            }
         }
         await drawNextTile()
     }
@@ -882,14 +1051,11 @@ public actor GameLoopSaga: Relux.Saga {
                 
                 // Show info message only if we participated in the scoring but didn't get a Menhir
                 if feature.type == .forest && !feature.hasMenhir {
-                    await actions {
-                        GameAction.setPlacementMessage("Forest completed. No Menhir present.")
-                    }
+                    await showPlacementMessage("Forest completed. No Menhir present.")
+                    let token = placementMessageToken
                     Task { [weak self] in
                         try? await Task.sleep(nanoseconds: 3_000_000_000)
-                        await self?.actions {
-                            GameAction.setPlacementMessage(nil)
-                        }
+                        await self?.clearPlacementMessage(ifTokenMatches: token)
                     }
                 }
             }
@@ -924,23 +1090,23 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func placeMeeple(_ request: MeeplePlacementRequest) async {
         guard let options = currentMeepleOptions else {
-            await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            await showPlacementMessage("No meeple action pending.")
             return
         }
 
         // Ensure we are placing on the tile that was just placed in this turn.
         guard let lastPlaced = lastPlacedTile, lastPlaced.instance.coordinate == request.coordinate else {
-            await actions { GameAction.setPlacementMessage("Can only place meeple on the current tile.") }
+            await showPlacementMessage("Can only place meeple on the current tile.")
             return
         }
 
         guard options.meepleTargets.contains(where: { $0.id == request.featureID && $0.pose == request.pose }) else {
-            await actions { GameAction.setPlacementMessage("Cannot place on that feature.") }
+            await showPlacementMessage("Cannot place on that feature.")
             return
         }
 
         guard options.tileCoordinate == request.coordinate else {
-            await actions { GameAction.setPlacementMessage("Meeple must be placed on the current tile.") }
+            await showPlacementMessage("Meeple must be placed on the current tile.")
             return
         }
 
@@ -950,17 +1116,22 @@ public actor GameLoopSaga: Relux.Saga {
                   if case let .meeple(pose) = $0.kind, pose == request.pose { return true }
                   return false
               }) != nil else {
-            await actions { GameAction.setPlacementMessage("Invalid meeple anchor.") }
+            await showPlacementMessage("Invalid meeple anchor.")
             return
         }
 
         guard players.indices.contains(activePlayerIndex) else { return }
         guard players[activePlayerIndex].inventory.meepleCount > 0 else {
-            await actions { GameAction.setPlacementMessage("No meeples remaining.") }
+            await showPlacementMessage("No meeples remaining.")
             return
         }
 
         pendingMeepleAction = .placedMeeple
+
+        // Claim the meeple phase before the first suspension point so a reentrant duplicate
+        // placeMeeple cannot occupy twice and drive the inventory negative.
+        currentMeepleOptions = nil
+        currentMeepleHighlights = nil
 
         let placement = PiecePlacement(coordinate: request.coordinate, connectionID: request.connectionID)
         let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .tribeMember(request.pose), placement: placement)
@@ -987,23 +1158,23 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func placeHut(_ request: HutPlacementRequest) async {
         guard let options = currentMeepleOptions else {
-            await actions { GameAction.setPlacementMessage("No meeple action pending.") }
+            await showPlacementMessage("No meeple action pending.")
             return
         }
 
         // Ensure we are placing on the tile that was just placed in this turn.
         guard let lastPlaced = lastPlacedTile, lastPlaced.instance.coordinate == request.coordinate else {
-            await actions { GameAction.setPlacementMessage("Can only place hut on the current tile.") }
+            await showPlacementMessage("Can only place hut on the current tile.")
             return
         }
 
         guard options.hutTargets.contains(where: { $0.id == request.featureID }) else {
-            await actions { GameAction.setPlacementMessage("Cannot place a hut there.") }
+            await showPlacementMessage("Cannot place a hut there.")
             return
         }
 
         guard options.tileCoordinate == request.coordinate else {
-            await actions { GameAction.setPlacementMessage("Hut must be placed on the current tile.") }
+            await showPlacementMessage("Hut must be placed on the current tile.")
             return
         }
 
@@ -1013,17 +1184,21 @@ public actor GameLoopSaga: Relux.Saga {
                   if case .hut = $0.kind { return true }
                   return false
               }) else {
-            await actions { GameAction.setPlacementMessage("Invalid hut anchor.") }
+            await showPlacementMessage("Invalid hut anchor.")
             return
         }
 
         guard players.indices.contains(activePlayerIndex) else { return }
         guard players[activePlayerIndex].inventory.hutCount > 0 else {
-            await actions { GameAction.setPlacementMessage("No huts remaining.") }
+            await showPlacementMessage("No huts remaining.")
             return
         }
 
         pendingMeepleAction = .placedHut
+
+        // Claim the meeple phase before the first suspension point (see placeMeeple).
+        currentMeepleOptions = nil
+        currentMeepleHighlights = nil
 
         let placement = PiecePlacement(coordinate: request.coordinate, connectionID: request.connectionID)
         let occupant = PieceOccupant(player: players[activePlayerIndex].id, piece: .hut, placement: placement)
@@ -1051,11 +1226,27 @@ public actor GameLoopSaga: Relux.Saga {
     private func returnMeeple(_ target: ShamanTarget) async {
         guard let options = currentMeepleOptions else { return }
         guard options.shamanTargets.contains(where: { $0.id == target.id }) else { return }
+        // The shaman returns exactly one meeple per placement. The flag also claims the
+        // action before the first suspension point (actor reentrancy guard).
+        guard !shamanUsedThisTurn else { return }
+        shamanUsedThisTurn = true
 
-        let snapshot = await topologyManager.removeOccupant(feature: target.featureID, at: target.occupantIndex)
+        // Occupant indices captured in the options can go stale (topology rebuilds reorder
+        // occupants), so remove by identity and only refund when something was removed.
+        let (snapshot, removed) = await topologyManager.removeFirstOccupant(
+            feature: target.featureID,
+            player: target.player,
+            piece: target.piece
+        )
+        guard let removed else {
+            shamanUsedThisTurn = false
+            await showPlacementMessage("Cannot return that meeple.")
+            return
+        }
+        pendingShamanReturn = removed
 
         if players.indices.contains(activePlayerIndex) {
-            switch target.piece {
+            switch removed.piece {
             case .tribeMember:
                 players[activePlayerIndex].inventory.meepleCount += 1
             case .hut:
@@ -1067,7 +1258,7 @@ public actor GameLoopSaga: Relux.Saga {
             tileCoordinate: options.tileCoordinate,
             meepleTargets: options.meepleTargets,
             hutTargets: options.hutTargets,
-            shamanTargets: options.shamanTargets.filter { $0.id != target.id },
+            shamanTargets: [],
             inventory: players.indices.contains(activePlayerIndex) ? players[activePlayerIndex].inventory : options.inventory
         )
         currentMeepleOptions = updatedOptions
@@ -1106,6 +1297,7 @@ public actor GameLoopSaga: Relux.Saga {
         menhirBonusPending = true
         pendingMenhirMoveGroupID = currentTurnMoveGroupID
         let deckState = currentDeckState()
+        placementMessageToken += 1
         await actions {
             GameAction.setDeckState(deckState)
             GameAction.setPlacementMessage("Bonus turn! Draw a Menhir tile.")
@@ -1148,6 +1340,11 @@ public actor GameLoopSaga: Relux.Saga {
             if result.points > 0, players.indices.contains(activePlayerIndex) {
                 players[activePlayerIndex].score += result.points
                 let player = players[activePlayerIndex].id
+                lastImmediateBonus = ImmediateBonusRecord(
+                    coordinate: tile.instance.coordinate,
+                    player: player,
+                    points: result.points
+                )
                 await actions {
                     GameAction.applyScore(player: player, delta: result.points)
                     GameAction.log(.init(category: .scoring, message: "Logboat Bonus", detail: "+\(result.points) for \(player.rawValue)", relatedPlayer: player))
@@ -1165,8 +1362,10 @@ public actor GameLoopSaga: Relux.Saga {
             var totalPoints = 0
             var scavenged: [AnimalType: Int] = [:]
             var eatenDeer = 0
+            var scavengeContributions: [HuntingTrapResult.Contribution] = []
+            var scavengedTopology: TopologySnapshot?
 
-            for featureID in grassFeatureIDs {
+            for featureID in grassFeatureIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
                 let result = menhirResolver.resolveHuntingTrap(
                     center: tile.instance.coordinate,
                     board: board,
@@ -1180,12 +1379,35 @@ public actor GameLoopSaga: Relux.Saga {
                 for (animal, count) in result.scavengedAnimals {
                     scavenged[animal, default: 0] += count
                 }
+                // Scavenged animals leave the board (rules: they are excluded from end-game
+                // grassland scoring), so remove them from the feature accumulator.
+                if !result.scavengedAnimals.isEmpty {
+                    scavengedTopology = await topologyManager.removeAnimals(result.scavengedAnimals, from: featureID)
+                    scavengeContributions.append(contentsOf: result.contributions)
+                }
+            }
+
+            if !scavengeContributions.isEmpty {
+                scavengeRecords.append(ScavengeRecord(
+                    center: tile.instance.coordinate,
+                    contributions: scavengeContributions
+                ))
+            }
+            if let snapshot = scavengedTopology {
+                await actions {
+                    GameAction.updateTopology(snapshot)
+                }
             }
 
             if totalPoints > 0, players.indices.contains(activePlayerIndex) {
                 players[activePlayerIndex].score += totalPoints
                 let player = players[activePlayerIndex].id
                 let points = totalPoints
+                lastImmediateBonus = ImmediateBonusRecord(
+                    coordinate: tile.instance.coordinate,
+                    player: player,
+                    points: points
+                )
                 await actions {
                     GameAction.applyScore(player: player, delta: points)
                     GameAction.log(.init(category: .scoring, message: "Hunting Trap Bonus", detail: "+\(points) for \(player.rawValue)", relatedPlayer: player))
@@ -1211,13 +1433,21 @@ public actor GameLoopSaga: Relux.Saga {
         }
     }
 
-    private func startFinalScoring() async {
+    private func startFinalScoring(rotateActivePlayer: Bool = true) async {
         await scorePendingFeatures()
         isBonusTurn = false
         menhirBonusPending = false
-        // Rotate to the next player so the end-of-game state reflects whose turn
-        // would have been next if play continued (expected by tests/UI).
-        activePlayerIndex = (activePlayerIndex + 1) % playerCount
+        // The finished placement can no longer be undone or amended once final scoring banks
+        // points and returns pieces.
+        lastPlacedTile = nil
+        currentMeepleOptions = nil
+        currentMeepleHighlights = nil
+        // Rotate to the next player so the end-of-game state reflects whose turn would have
+        // been next if play continued (expected by tests/UI). The deck-exhaustion path already
+        // rotated in advanceTurn, so it must not rotate a second time.
+        if rotateActivePlayer {
+            activePlayerIndex = (activePlayerIndex + 1) % playerCount
+        }
         let finalActiveIndex = activePlayerIndex
         let topologySnapshot = await topologyManager.snapshot()
         let outcomes = finalScorer.score(topology: topologySnapshot)
@@ -1290,6 +1520,7 @@ public actor GameLoopSaga: Relux.Saga {
             GameAction.setDeckState(deckState)
             GameAction.setActivePlayerIndex(finalActiveIndex)
             GameAction.updateTopology(_topologySnapshot)
+            GameAction.setBonusStatus(nil)
             GameAction.setPhase(.finalScoring)
         }
 
@@ -1447,6 +1678,7 @@ public actor GameLoopSaga: Relux.Saga {
 
     private func shamanTargets(for topology: TopologySnapshot) -> [ShamanTarget] {
         guard (currentTile?.special == .shaman || lastPlacedTile?.definition.special == .shaman),
+              !shamanUsedThisTurn,
               players.indices.contains(activePlayerIndex)
         else { return [] }
 
@@ -1485,6 +1717,22 @@ public actor GameLoopSaga: Relux.Saga {
                 if case .hut = $0.piece { return true }
                 return false
             }
+        }
+    }
+
+    /// Dispatches a placement message and invalidates any pending auto-clear timer,
+    /// so a stale timer cannot erase a newer message from under the player.
+    private func showPlacementMessage(_ message: String) async {
+        placementMessageToken += 1
+        await actions {
+            GameAction.setPlacementMessage(message)
+        }
+    }
+
+    private func clearPlacementMessage(ifTokenMatches token: Int) async {
+        guard token == placementMessageToken else { return }
+        await actions {
+            GameAction.setPlacementMessage(nil)
         }
     }
 

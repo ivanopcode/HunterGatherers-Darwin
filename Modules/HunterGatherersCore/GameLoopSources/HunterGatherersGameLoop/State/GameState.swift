@@ -66,6 +66,8 @@ public actor GameState: Relux.BusinessState {
             self.topology = snapshot
         case let .markFeaturesScored(features):
             self.scoredFeatures.formUnion(features)
+        case let .setScoredFeatures(features):
+            self.scoredFeatures = features
         case let .applyScore(player, delta):
             guard let idx = players.firstIndex(where: { $0.id == player }) else { break }
             var updated = players[idx]
