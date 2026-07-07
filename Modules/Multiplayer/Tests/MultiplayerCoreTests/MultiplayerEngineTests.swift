@@ -794,6 +794,102 @@ struct MultiplayerEngineTests {
         func didObserveResyncPause() -> Bool { didObserveResyncPauseFlag }
     }
 
+    @Test
+    func manifestlessLobbyHostPingDoesNotTearDownActiveMatch() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        // A manifest-less late joiner that elected itself lobby host broadcasts a lobby
+        // heartbeat (`activeMatchSessionID: nil`). It must not end the match on anyone.
+        let intruderTransport = InMemoryTransport(peerID: "aaaPeer", hub: hub)
+        try await intruderTransport.connect()
+        let lobbyPing = PingPayload(clientID: "intruderClient", activeMatchSessionID: nil, lastAppliedSeq: 0)
+        let pingEnvelope = MultiplayerEnvelope(sessionID: sessionID, sender: "aaaPeer", payload: .ping(lobbyPing))
+        try await intruderTransport.broadcast(pingEnvelope)
+
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        let hostSnapshot = await host.currentSnapshot()
+        let clientSnapshot = await client.currentSnapshot()
+        #expect(hostSnapshot.manifest?.sessionID == sessionID)
+        #expect(clientSnapshot.manifest?.sessionID == sessionID)
+    }
+
+    @Test
+    func clientStatusStableAfterRestartUnpausesMatch() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
+
+        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
+        defer {
+            Task { await host.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        // Raise the client's status seq before going unstable, then kill the app.
+        await client.setLocalNetworkStability(isStable: true, reason: "baseline")
+        await client.setLocalNetworkStability(isStable: false, reason: "network transition")
+
+        try await waitUntil(timeout: 2.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.matchState == .paused(reason: .playerNetworkUnstable(.red))
+        }
+
+        await client.stop()
+
+        // Relaunch: fresh engine, same ClientID, status seq restarts at 1.
+        let relaunchedTransport = InMemoryTransport(peerID: "bPeer2", hub: hub)
+        let relaunched = MultiplayerEngine(transport: relaunchedTransport, localClientID: "bClient")
+        defer {
+            Task { await relaunched.stop() }
+        }
+        try await relaunched.startClient()
+
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await relaunched.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        await relaunched.setLocalNetworkStability(isStable: true, reason: "recovered")
+
+        // The host must accept the restarted client's status stream and unpause.
+        try await waitUntil(timeout: 3.0) {
+            let hostSnapshot = await host.currentSnapshot()
+            return hostSnapshot.matchState == .inMatchRunning
+        }
+    }
+
     private func makeManifest(sessionID: UUID, hostClient: ClientID, clientClient: ClientID) -> SessionManifest {
         let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
         let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])

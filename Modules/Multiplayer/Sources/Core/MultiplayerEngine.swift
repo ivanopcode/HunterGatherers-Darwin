@@ -730,6 +730,12 @@ public actor MultiplayerEngine {
         }
         peerIDByClientID[hello.clientID] = peer
 
+        // A hello means a fresh engine instance on that client, whose status stream seq
+        // restarts at 1. Drop the old record or every status it sends (including the
+        // "stable again" after a crash-relaunch) is discarded as stale and the match
+        // can stay paused forever.
+        lastClientStatusByClientID.removeValue(forKey: hello.clientID)
+
         if var entry = lobby[hello.clientID] {
             entry.isConnected = true
             if entry.displayName.isEmpty || entry.displayName == "Player" {
@@ -878,7 +884,9 @@ public actor MultiplayerEngine {
         }
 
         let previousLocal = lobby[localClientID]
-        lobby = Dictionary(uniqueKeysWithValues: snapshot.players.map { ($0.clientID, $0) })
+        // Network payloads are untrusted: duplicate clientIDs in a malformed snapshot must
+        // not crash the receiver (`uniqueKeysWithValues` traps on duplicates).
+        lobby = Dictionary(snapshot.players.map { ($0.clientID, $0) }, uniquingKeysWith: { first, _ in first })
 
         // Ensure we never regress local lobby choices due to timing (e.g. host snapshot arriving before our lobby update).
         if let previousLocal {
@@ -1165,7 +1173,16 @@ public actor MultiplayerEngine {
         let payload = CommandCommittedPayload(seq: seq, commandID: commandID, command: command)
         let envelope = MultiplayerEnvelope(sessionID: manifest.sessionID, sender: local, payload: .commandCommitted(payload))
 
-        try await transport.broadcast(envelope)
+        // The command is committed the moment it enters the authoritative log. A transient
+        // broadcast failure must not surface as an error: the caller would send
+        // `rejectCommand` for a command that is still in the log, and the ghost move would
+        // reappear on the next sync. Peers that missed the broadcast recover via
+        // heartbeat/gap-detection sync.
+        do {
+            try await transport.broadcast(envelope)
+        } catch {
+            // Best-effort: peers behind will gap-detect via heartbeats and request a sync.
+        }
         await applyCommittedInOrder()
         await persistCurrentMatchState()
     }
@@ -1390,7 +1407,13 @@ public actor MultiplayerEngine {
         peerIDByClientID[ping.clientID] = peer
         lastKnownAppliedSeqByClientID[ping.clientID] = ping.lastAppliedSeq
 
-        if let manifest, ping.activeMatchSessionID == nil {
+        // Match lifecycle and heartbeat signals are only trusted from the match authority.
+        // A manifest-less participant (fresh join, crash relaunch) elects itself lobby host
+        // and broadcasts `ping(activeMatchSessionID: nil)` — that must never tear down an
+        // active match or wipe its persisted restore record on other devices.
+        let isFromMatchHost = manifest.map { $0.hostClientID == ping.clientID } ?? false
+
+        if let manifest, isFromMatchHost, ping.activeMatchSessionID == nil {
             // The host is in the lobby but we still have a match; we likely missed `matchEnded` while disconnected.
             rememberEndedMatchSessionID(manifest.sessionID)
             await matchStore?.clear(sessionID: manifest.sessionID)
@@ -1398,7 +1421,7 @@ public actor MultiplayerEngine {
             clearLobbyReadyFlags()
         }
 
-        if let manifest, let active = ping.activeMatchSessionID, active != manifest.sessionID {
+        if let manifest, isFromMatchHost, let active = ping.activeMatchSessionID, active != manifest.sessionID {
             // The host is running a different match session; switch over.
             rememberEndedMatchSessionID(manifest.sessionID)
             await matchStore?.clear(sessionID: manifest.sessionID)
@@ -1407,7 +1430,7 @@ public actor MultiplayerEngine {
             await requestSync(sessionID: active, fromSeq: 1, hostPeerHint: peer, force: true)
         }
 
-        if let manifest, peer == peerIDByClientID[manifest.hostClientID] || peer == lobbyHostPeerID() {
+        if let manifest, isFromMatchHost {
             lastHostHeartbeatAt = Date()
             lastHostReportedAppliedSeq = ping.lastAppliedSeq
             hostReportedPauseSignal = {
