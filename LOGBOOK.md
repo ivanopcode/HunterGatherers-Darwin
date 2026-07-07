@@ -5,6 +5,14 @@
 
 ## 2026-07-07
 
+### 0808 — Enforced turn ownership on proposed multiplayer commands (RFC §12)
+- ROOT CAUSE: `GameCommandValidator` ignored the proposer (`_ = proposer`); commands carry no player identity, so a synced client could commit `placeTile`/`commitTurn`/etc. on another player's turn and every peer applied it as the seated active player's move. Only client-side UI gating + baseSeq stood in the way.
+- FIX: threaded the proposer's seat through the validation contract. `CommandValidating.validate` now takes `proposerSeat: PlayerColor?`; the engine resolves it in `handleCommandProposed` (peer → ClientID via `clientIDByPeerID` → manifest `PlayerAssignment` → PlayerColor) and the app validator rejects any command whose `proposerSeat` ≠ the active player (or is unseated). Applies to all GameCommand cases since each models the active player's turn.
+- FINDING: the host's own `submit` calls `commit()` directly (MultiplayerEngine:311), bypassing `validate` — so only REMOTE proposals are turn-checked. Correct security model (the authority trusts itself, validates others per RFC §14.1); also sidesteps the host's own peer not being in `clientIDByPeerID`.
+- SCOPE: CommandValidation.swift (protocol + AcceptAll), MultiplayerEngine.swift (handleCommandProposed seat resolution), GameCommandValidator.swift (turn-ownership guard + snapshot passed to sub-validators, no double state fetch); tests engineResolvesProposerSeatForValidator (MP), rejectsCommandFromNonActivePlayer + rejectsCommandFromUnseatedProposer (app).
+- STATUS: resolved; MP 25/25. Board BUG-260707-2bo4g0. Still open in STORY-260707-1tjt35: full-resync-replays-tainted-persisted-prefix, verify-suspected-races.
+- NOTE: validator still reads `Relux.shared` for the game snapshot (AS-11, app-shell-follow-ups) — left as-is; injection is a separate story.
+
 ### 0745 — Authenticated authority-asserting multiplayer payloads by sender
 - ROOT CAUSE: `handleCommandCommitted`/`handleSyncResponse`/`handleIncomingManifest`/`handleMatchEnded` accepted from any sender (RFC §14.1 violated). A forged `matchEnded` ended the match + wiped persistence for all; a forged `commandCommitted` was ingested by everyone, and the host even overwrote its own authoritative log.
 - FIX: `isAuthorizedAuthoritySender` guard at the `handleEnvelope` routing layer — reject an authority payload from a peer positively mapped to a non-host ClientID; accept when the sender is unmapped (handshake / host reconnect with a fresh PeerID) or maps to the declared host. Also `guard role == .client` in `handleCommandCommitted` (the host is the sole committer, never ingests peer commits). Auth lives at routing so the local `endMatch` direct call is unaffected.

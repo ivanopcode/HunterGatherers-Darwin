@@ -10,22 +10,37 @@ import HunterGatherersGameLoop
 /// The multiplayer engine is intentionally game-agnostic; this validator bridges host authority rules
 /// (phase/legality checks) without requiring a full replay/reset when illegal commands are proposed.
 struct GameCommandValidator: CommandValidating {
-    func validate(_ command: GameCommand, from proposer: PeerID) async throws {
-        _ = proposer
+    func validate(_ command: GameCommand, from proposer: PeerID, proposerSeat: PlayerColor?) async throws {
+        let snapshot = try await gameSnapshot()
+
+        // RFC §12: the authority only commits a gameplay command from the client whose turn it
+        // is. Every GameCommand models the active player's turn, so this applies to all of them.
+        try assertProposerOwnsActiveTurn(proposerSeat, snapshot: snapshot)
 
         switch command {
         case let .rotateCommittedTile(coordinate, rotation):
-            try await validateRotateCommittedTile(coordinate: coordinate, rotation: rotation)
+            try validateRotateCommittedTile(coordinate: coordinate, rotation: rotation, snapshot: snapshot)
         case let .undoCommittedTilePlacement(coordinate):
-            try await validateUndoCommittedTilePlacement(coordinate: coordinate)
+            try validateUndoCommittedTilePlacement(coordinate: coordinate, snapshot: snapshot)
         default:
             return
         }
     }
 
-    private func validateRotateCommittedTile(coordinate: Coordinate, rotation: Rotation) async throws {
-        let snapshot = try await gameSnapshot()
+    private func assertProposerOwnsActiveTurn(_ proposerSeat: PlayerColor?, snapshot: GameStateSnapshot) throws {
+        guard snapshot.players.indices.contains(snapshot.activePlayerIndex) else {
+            throw CommandValidationError("No active player to validate against.")
+        }
+        let activeSeat = snapshot.players[snapshot.activePlayerIndex].id
+        guard let proposerSeat else {
+            throw CommandValidationError("Proposer does not own a seat in this match.")
+        }
+        guard proposerSeat == activeSeat else {
+            throw CommandValidationError("It is not your turn.")
+        }
+    }
 
+    private func validateRotateCommittedTile(coordinate: Coordinate, rotation: Rotation, snapshot: GameStateSnapshot) throws {
         guard snapshot.phase == .meepleAction else {
             throw CommandValidationError("Cannot rotate tile outside meeple action phase.")
         }
@@ -57,9 +72,7 @@ struct GameCommandValidator: CommandValidating {
         }
     }
 
-    private func validateUndoCommittedTilePlacement(coordinate: Coordinate) async throws {
-        let snapshot = try await gameSnapshot()
-
+    private func validateUndoCommittedTilePlacement(coordinate: Coordinate, snapshot: GameStateSnapshot) throws {
         guard snapshot.phase == .meepleAction else {
             throw CommandValidationError("Cannot undo tile outside meeple action phase.")
         }

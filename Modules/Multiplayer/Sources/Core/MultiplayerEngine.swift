@@ -1009,7 +1009,13 @@ public actor MultiplayerEngine {
         }
 
         do {
-            try await validator.validate(proposed.command, from: proposer)
+            // Resolve the proposer's seat (peer → client → assignment) so the validator can
+            // enforce turn ownership. The host validates only remote proposals; its own
+            // commands go straight to `commit` and are trusted (it is the authority).
+            let proposerSeat: PlayerColor? = clientIDByPeerID[proposer].flatMap { clientID in
+                manifest.players.first(where: { $0.clientID == clientID })?.playerColor
+            }
+            try await validator.validate(proposed.command, from: proposer, proposerSeat: proposerSeat)
             try await commit(command: proposed.command, commandID: proposed.commandID, proposer: proposer, manifest: manifest)
         } catch {
             let reason: String

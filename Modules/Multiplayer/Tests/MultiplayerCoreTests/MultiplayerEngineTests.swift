@@ -1,7 +1,19 @@
 import Foundation
 import Testing
 import MultiplayerAPI
+import HunterGatherersCore
 @testable import MultiplayerCore
+
+/// Captures the `proposerSeat` the engine resolves and forwards to the validator.
+private actor SeatCapturingValidator: CommandValidating {
+    private(set) var didCapture = false
+    private(set) var capturedSeat: PlayerColor?
+
+    func validate(_ command: GameCommand, from proposer: PeerID, proposerSeat: PlayerColor?) async throws {
+        didCapture = true
+        capturedSeat = proposerSeat
+    }
+}
 
 @Suite("Multiplayer engine", .serialized)
 struct MultiplayerEngineTests {
@@ -979,6 +991,36 @@ struct MultiplayerEngineTests {
         let clientSnapshot = await client.currentSnapshot()
         #expect(hostSnapshot.lastCommittedSeq == 0)
         #expect(clientSnapshot.lastAppliedSeq == 0)
+    }
+
+    @Test
+    func engineResolvesProposerSeatForValidator() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        // makeManifest seats hostClient → .yellow and clientClient → .red.
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
+
+        let spy = SeatCapturingValidator()
+        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient", validator: spy)
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced
+        }
+
+        try await client.submit(.passMeepleAction)
+
+        try await waitUntil(timeout: 2.0) { await spy.didCapture }
+        #expect(await spy.capturedSeat == .red)
     }
 
     private func makeManifest(sessionID: UUID, hostClient: ClientID, clientClient: ClientID) -> SessionManifest {
