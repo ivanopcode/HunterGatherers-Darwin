@@ -5,6 +5,13 @@
 
 ## 2026-07-07
 
+### 0902 — Fixed MEN_FOREST_CATHEDRAL edge-coverage defect + added a data invariant
+- ROOT CAUSE: in legacy `Specs/tile_db.json`, `MEN_FOREST_CATHEDRAL` had all-forest edges but its forest connection covered only `["N","E"]`. Placement validation compares edge terrain only, so tiles legally attach to the S/W forest edges — but with no S/W slots the forest never merges there and can't close (gatherers stranded). Tests silently patched it via `LayoutHarness.normalize`; production did not.
+- FIX: corrected the source data to `connects: ["N","E","S","W"]` (→ all 12 forest slots, matching the intended topology — the existing `cathedralForestDoesNotPrematurelyCloseWhenSouthAndWestAreOpen` regression asserts openConnectors == 6 after N+E caps). Removed the now-redundant `LayoutHarness.normalize` so tests run on real data.
+- ADDED: `TileDataIntegrityTests` — asserts every non-center edge terrain is covered by a matching-type connection, guarding this defect class going forward. Scan across both DBs found this was the ONLY edge-coverage defect (legacy 95 tiles: cathedral only; new 97 tiles: clean).
+- SCOPE: Specs/tile_db.json, LayoutHarness.swift, TileDataIntegrityTests.swift. Legacy `tile_db.json` is hand-maintained (only `tile_db_new.json` is generated from YAML), so no regeneration needed.
+- STATUS: resolved; core 82/82. Board BUG-260707-366jsu. Still open in STORY-260707-38gnoz: revert-tile-db-new-START01-workarounds + the 95-vs-97 tile-count product decision (blocks enforce-deck-validation too).
+
 ### 0840 — Verify sweep of 5 suspected multiplayer findings; fixed the one confirmed
 - FINDING: ran 5 read-only agents against current code (post this session's 5 MP commits). Verdicts: F11 CONFIRMED, F10 LATENT (live mechanism, neutralized consequence), F9a REFUTED, F9b/F12 LATENT-unreachable, F13 REFUTED. Reports in `.temp/research/verify/mp-f9…f13.md`.
 - FIX (F11, CONFIRMED): a participant joining the SharePlay call after match start was synced by the host and started a game loop with no seat — a silently input-dead board (isGameInputEnabled false forever, no overlay/error). `MultiplayerGameSetupBuilder.makeSetup` now fails fast with `localPeerNotInManifest` when the local client is unseated; `MultiplayerSaga.maybeStartGame` catches it, leaves the match, returns to setup with a message (no retry loop). Test: throwsForUnseatedLocalClient.

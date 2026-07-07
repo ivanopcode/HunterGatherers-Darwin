@@ -6090,7 +6090,9 @@
           "type": "FOREST",
           "connects": [
             "N",
-            "E"
+            "E",
+            "S",
+            "W"
           ],
           "assets": {
             "fish": 0,
