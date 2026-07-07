@@ -5,6 +5,13 @@
 
 ## 2026-07-07
 
+### 0940 — START_01 reconciliation + game-loop minor fixes; tile-count still blocked
+- FIX (START_01): restored the documented start-tile topology in the runtime `tile_db_new.json` — one grassland wrapping the river spring (both north flanks + east) and a non-menhir forest, replacing the split-grassland + menhir workaround for the (now-fixed) wrap-merge bug. Edited the YAML source + regenerated (semantic diff: only START_01 changed); renamed the mislabeled `…copy.yaml` to its real id `MEN_FOREST_S_MAMMOTH_AUROCHS_01`.
+- BLOCKED (tile count): `tile_db_new.json` has 80 REGULAR vs the documented/2020 78 (MENHIR 16 and START 1 are correct). All 80 regular have unique ids (no accidental dupes); the 9 duplicate-TOPOLOGY groups look like intentional multiples. Identifying the right 2 to drop needs the canonical 2020 regular-tile manifest — cannot guess without altering the game distribution. Recorded on TASK-260707-aj1kmx.
+- FIX (game-loop minor): `popNextTile` now skips deck IDs with no definition instead of treating them as deck exhaustion (premature game end); undoing a bonus menhir tile restores `pendingMenhirMoveGroupID` so re-placing re-pairs with the triggering regular move's highlight group. Tests: unknownDeckIdIsSkippedNotEndingGame, undoAndReplaceMenhirBonusTileKeepsGroupPairing.
+- DOC: Docs/1 menhir-bonus trigger reworded to "close" (not "score") a menhir forest — occupancy not required, matching code + physical 2020 rules; start-player determinism (seat 0) documented with rationale.
+- STATUS: START_01 + game-loop minors resolved; core 84/84, full sim plan green. Board: BUG-260707-366jsu done earlier; game-loop-minor + START_01 to-review.
+
 ### 0902 — Fixed MEN_FOREST_CATHEDRAL edge-coverage defect + added a data invariant
 - ROOT CAUSE: in legacy `Specs/tile_db.json`, `MEN_FOREST_CATHEDRAL` had all-forest edges but its forest connection covered only `["N","E"]`. Placement validation compares edge terrain only, so tiles legally attach to the S/W forest edges — but with no S/W slots the forest never merges there and can't close (gatherers stranded). Tests silently patched it via `LayoutHarness.normalize`; production did not.
 - FIX: corrected the source data to `connects: ["N","E","S","W"]` (→ all 12 forest slots, matching the intended topology — the existing `cathedralForestDoesNotPrematurelyCloseWhenSouthAndWestAreOpen` regression asserts openConnectors == 6 after N+E caps). Removed the now-redundant `LayoutHarness.normalize` so tests run on real data.

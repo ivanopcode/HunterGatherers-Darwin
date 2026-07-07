@@ -628,8 +628,15 @@ public actor GameLoopSaga: Relux.Saga {
                 .map(\.moveGroupID)
                 .max() ?? 0
         }
-        currentTurnMoveGroupID = nil
-        pendingMenhirMoveGroupID = nil
+        if placedTile.definition.deck == .menhir {
+            // Undoing a bonus menhir tile: keep the triggering regular move's group and restore
+            // the pending pairing so re-placing the menhir re-pairs with it (otherwise the
+            // regular move's highlight is wiped into a fresh, unpaired group).
+            pendingMenhirMoveGroupID = currentTurnMoveGroupID
+        } else {
+            currentTurnMoveGroupID = nil
+            pendingMenhirMoveGroupID = nil
+        }
 
         let boardSnapshot = updatedBoard
         let topologySnapshot = rebuiltTopology
@@ -866,14 +873,20 @@ public actor GameLoopSaga: Relux.Saga {
         }
 
         if isBonusTurn {
-            guard !deck.menhirDeck.isEmpty else { return nil }
-            let menhirID = deck.menhirDeck.removeFirst()
-            return definitions[menhirID]
+            // Skip deck IDs with no matching definition (a data inconsistency) rather than
+            // treating a missing definition as deck exhaustion, which would end the game early.
+            while !deck.menhirDeck.isEmpty {
+                let menhirID = deck.menhirDeck.removeFirst()
+                if let definition = definitions[menhirID] { return definition }
+            }
+            return nil
         }
 
-        guard !deck.regularDeck.isEmpty else { return nil }
-        let nextID = deck.regularDeck.removeFirst()
-        return definitions[nextID]
+        while !deck.regularDeck.isEmpty {
+            let nextID = deck.regularDeck.removeFirst()
+            if let definition = definitions[nextID] { return definition }
+        }
+        return nil
     }
 
     private func requeue(tile: TileDefinition) {

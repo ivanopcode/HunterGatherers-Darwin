@@ -124,7 +124,7 @@ The State Machine emits events to request input. It does not handle UI logic.
 2.  **Build Decks:** `RegularDeck` (78 IDs, Shuffled), `MenhirDeck` (16 IDs, Shuffled).
 3.  **Board Setup:** Place `Start Tile` at `(0,0)`, Rotation `0`.
 4.  **Player Setup:** Assign colors, set Scores to 0, Fill Supplies.
-5.  **Active Player:** Randomly select start player.
+5.  **Active Player:** The implementation uses a deterministic start player (seat index 0) so all multiplayer peers agree without a shared random seed. (The physical game randomizes the start player; a future manifest-seeded shuffle could restore that while staying deterministic across peers.)
 
 ### Phase 1: Tile Draft & Placement
 1.  **Draw Step:**
@@ -180,7 +180,7 @@ Check `TileDefinition.SpecialAction`. If present, execute **now**:
 4.  **Cleanup:** Return Fishers/Gatherers. **Keep** Hunters/Huts.
 
 ### Phase 6: Bonus Turn Evaluation
-1.  **Check:** Did Phase 5 score a Forest with `HasMenhir == True`?
+1.  **Check:** Did Phase 5 **close** a Forest with `HasMenhir == True`? Closure alone triggers the bonus — occupancy/scoring is not required (matches the physical 2020 rules).
 2.  **Guard:** `MenhirDeck > 0` AND `!IsBonusTurn`.
 3.  **Branch:**
     *   **Yes:** Set `IsBonusTurn = True` (the **Active Player** keeps the turn, even if another player owned/scored the forest). Jump to **Phase 1**.
@@ -208,7 +208,7 @@ Check `TileDefinition.SpecialAction`. If present, execute **now**:
 #### **B. Forests (Gatherers)**
 *   **Scope:** Iterate closed `FOREST` entities.
 *   **Calculation:** `(Total Tiles * 2) + (Total Mushrooms * 3)`.
-*   **Menhir:** If present in a scored forest, triggers a Bonus Turn (see Phase 6). If absent, surface feedback: `"Forest completed. No Menhir present."`
+*   **Menhir:** If present in a **closed** forest, triggers a Bonus Turn (see Phase 6), whether or not the forest was occupied/scored. If absent, surface feedback: `"Forest completed. No Menhir present."`
 
 ### 4.2 End-Game Scoring (Triggered by Game End)
 

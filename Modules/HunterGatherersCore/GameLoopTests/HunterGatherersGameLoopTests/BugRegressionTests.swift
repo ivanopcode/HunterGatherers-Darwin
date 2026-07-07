@@ -242,6 +242,22 @@ struct BugRegressionTests {
         #expect(snapshot.activePlayerIndex == 1)
     }
 
+    // MARK: - Unknown deck ID is skipped, not treated as deck exhaustion
+
+    @Test
+    func unknownDeckIdIsSkippedNotEndingGame() async throws {
+        let relux = try await makeRelux()
+        await relux.dispatcher.actions {
+            GameEffect.startGame(makeUnknownDeckIdSetup())
+        }
+
+        // The regular deck is [GHOST, T1]; GHOST has no definition. It must be skipped and T1
+        // drawn, not treated as deck exhaustion (which would end the game before T1 is played).
+        let snapshot = await stateSnapshot(relux)
+        #expect(snapshot.phase == .placement)
+        #expect(snapshot.currentTile?.id == "T1")
+    }
+
     // MARK: - Helpers
 
     private func placeTileWithMeeple(_ relux: Relux, at coordinate: Coordinate) async {
@@ -433,6 +449,27 @@ private func makeSingleTileSetup() -> GameSetup {
     return GameSetup(
         tileDefinitions: [start, tile],
         decks: TileDeckSet(startTileID: "START", regularDeck: ["T1"], menhirDeck: []),
+        players: [Player(color: .yellow), Player(color: .red)]
+    )
+}
+
+private func makeUnknownDeckIdSetup() -> GameSetup {
+    let start = TileDefinition(
+        id: "START",
+        deck: .start,
+        edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
+    )
+    let tile = TileDefinition(
+        id: "T1",
+        deck: .regular,
+        edges: [.north: .forest, .east: .grass, .south: .forest, .west: .grass],
+        connections: [TileConnection(id: 0, from: .north, to: .south, featureType: .forest)]
+    )
+    // "GHOST" is in the deck order but has no definition (data inconsistency).
+    return GameSetup(
+        tileDefinitions: [start, tile],
+        decks: TileDeckSet(startTileID: "START", regularDeck: ["GHOST", "T1"], menhirDeck: []),
         players: [Player(color: .yellow), Player(color: .red)]
     )
 }
