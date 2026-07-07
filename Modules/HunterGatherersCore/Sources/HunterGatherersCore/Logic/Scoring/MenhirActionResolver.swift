@@ -31,6 +31,7 @@ public struct MenhirActionResolver {
         let xRange = (center.x - 1)...(center.x + 1)
         let yRange = (center.y - 1)...(center.y + 1)
         var animals: [AnimalType] = []
+        var contributions: [HuntingTrapResult.Contribution] = []
 
         for x in xRange {
             for y in yRange {
@@ -41,14 +42,24 @@ public struct MenhirActionResolver {
 
                 // Only include animals from connections that are part of the target grassland feature.
                 for connection in tile.definition.connections {
-                    if mapping[connection.id] == targetFeatureID {
+                    if mapping[connection.id] == targetFeatureID, !connection.assets.animals.isEmpty {
                         animals.append(contentsOf: connection.assets.animals)
+                        contributions.append(.init(
+                            coordinate: coordinate,
+                            connectionID: connection.id,
+                            animals: connection.assets.animals
+                        ))
                     }
                 }
             }
         }
 
-        return resolveHuntingTrap(animals: animals)
+        let scored = resolveHuntingTrap(animals: animals)
+        return HuntingTrapResult(
+            points: scored.points,
+            scavengedAnimals: scored.scavengedAnimals,
+            contributions: contributions
+        )
     }
 
     public func resolveShamanTargets(on feature: Feature) -> ShamanResult {

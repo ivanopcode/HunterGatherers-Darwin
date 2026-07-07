@@ -106,7 +106,6 @@ public actor TopologyManager {
             let neighborConnectionLookup = neighborTile.definition.connectionMap
             let neighborRotation = neighborTile.instance.rotation
             let newConnections = index.edgeToConnections[direction] ?? []
-            var consumedNeighborConnections: Set<Int> = []
 
             for newConnectionID in newConnections {
                 guard let newFeatureID = index.connectionToFeature[newConnectionID],
@@ -114,29 +113,34 @@ public actor TopologyManager {
                 else { continue }
 
                 let slotsA = resolvedSlots[newConnectionID] ?? []
-                guard let (neighborMatch, filteredSlotsA, neighborSlots) = matchNeighborConnection(
+                // A single connection can touch several distinct neighbor connections on the
+                // shared edge (e.g. a grassland wrapping around a river spring owns both
+                // flanking slots), so every physically-contacting pair must be joined.
+                let matches = matchNeighborConnections(
                     newConnection: newConnection,
                     slotsA: slotsA,
                     edgeDirection: direction,
                     neighborRotation: neighborRotation,
                     neighborConnectionIDs: neighborIndex.edgeToConnections[direction.opposite] ?? [],
-                    consumed: &consumedNeighborConnections,
                     lookup: neighborConnectionLookup
-                ),
-                let neighborFeatureID = neighborIndex.connectionToFeature[neighborMatch],
-                let neighborConnection = neighborConnectionLookup[neighborMatch]
-                else { continue }
-
-                join(
-                    features: newFeatureID,
-                    neighborFeatureID,
-                    connection: newConnection,
-                    slotsA: filteredSlotsA,
-                    neighborConnection: neighborConnection,
-                    slotsB: neighborSlots,
-                    direction: direction,
-                    mergeHistory: &mergeHistory
                 )
+
+                for match in matches {
+                    guard let neighborFeatureID = neighborIndex.connectionToFeature[match.connectionID],
+                          let neighborConnection = neighborConnectionLookup[match.connectionID]
+                    else { continue }
+
+                    join(
+                        features: newFeatureID,
+                        neighborFeatureID,
+                        connection: newConnection,
+                        slotsA: match.slotsA,
+                        neighborConnection: neighborConnection,
+                        slotsB: match.slotsB,
+                        direction: direction,
+                        mergeHistory: &mergeHistory
+                    )
+                }
             }
         }
 
@@ -186,6 +190,45 @@ public actor TopologyManager {
         let root = find(featureID)
         guard var data = featureData[root], data.occupants.indices.contains(index) else { return snapshot() }
         data.occupants.remove(at: index)
+        featureData[root] = data
+        return snapshot()
+    }
+
+    /// Removes the first occupant of the feature matching player and piece.
+    ///
+    /// Occupant indices captured in UI options can go stale (topology rebuilds reorder
+    /// occupants), so identity-based removal is the safe path for the shaman action.
+    /// Returns whether an occupant was actually removed so callers can gate side effects
+    /// (e.g. inventory refunds) on real removal.
+    public func removeFirstOccupant(
+        feature featureID: FeatureID,
+        player: PlayerColor,
+        piece: Piece
+    ) -> (snapshot: TopologySnapshot, removed: PieceOccupant?) {
+        let root = find(featureID)
+        guard var data = featureData[root],
+              let index = data.occupants.firstIndex(where: { $0.player == player && $0.piece == piece })
+        else { return (snapshot(), nil) }
+        let removed = data.occupants.remove(at: index)
+        featureData[root] = data
+        return (snapshot(), removed)
+    }
+
+    /// Removes up to the given per-type counts of animals from the feature.
+    ///
+    /// Used when a hunting trap scavenges animals: the physical game removes the chips
+    /// from the board so end-game grassland scoring cannot count them again.
+    @discardableResult
+    public func removeAnimals(_ counts: [AnimalType: Int], from featureID: FeatureID) -> TopologySnapshot {
+        guard !counts.isEmpty else { return snapshot() }
+        let root = find(featureID)
+        guard var data = featureData[root] else { return snapshot() }
+        var remaining = counts
+        data.animals.removeAll { animal in
+            guard let left = remaining[animal], left > 0 else { return false }
+            remaining[animal] = left - 1
+            return true
+        }
         featureData[root] = data
         return snapshot()
     }
@@ -310,19 +353,19 @@ public actor TopologyManager {
         return max(parentMax, dataMax, tileIndexMax)
     }
 
-    private func matchNeighborConnection(
+    private func matchNeighborConnections(
         newConnection: TileConnection,
         slotsA: [EdgeSlot],
         edgeDirection: Direction,
         neighborRotation: Rotation,
         neighborConnectionIDs: [Int],
-        consumed: inout Set<Int>,
         lookup: [Int: TileConnection]
-    ) -> (Int, [EdgeSlot], [EdgeSlot])? {
+    ) -> [(connectionID: Int, slotsA: [EdgeSlot], slotsB: [EdgeSlot])] {
         let slotsAOnEdge = slotsA.filter { $0.direction == edgeDirection }
         let activeSlotsA = slotsAOnEdge.isEmpty ? slotsA : slotsAOnEdge
 
-        for connectionID in neighborConnectionIDs where !consumed.contains(connectionID) {
+        var matches: [(connectionID: Int, slotsA: [EdgeSlot], slotsB: [EdgeSlot])] = []
+        for connectionID in neighborConnectionIDs {
             guard let connection = lookup[connectionID],
                   connection.featureType.isCompatible(with: newConnection.featureType)
             else { continue }
@@ -332,10 +375,9 @@ public actor TopologyManager {
             guard !activeSlotsA.isEmpty, !activeSlotsB.isEmpty else { continue }
             let compatible = activeSlotsA.contains { slot in activeSlotsB.contains(slot.opposing) }
             guard compatible else { continue }
-            consumed.insert(connectionID)
-            return (connectionID, activeSlotsA, activeSlotsB)
+            matches.append((connectionID, activeSlotsA, activeSlotsB))
         }
-        return nil
+        return matches
     }
 
     private func join(
