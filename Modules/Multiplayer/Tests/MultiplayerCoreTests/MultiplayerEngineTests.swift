@@ -890,6 +890,97 @@ struct MultiplayerEngineTests {
         }
     }
 
+    @Test
+    func forgedMatchEndedFromNonHostPeerIsIgnored() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
+
+        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        // A malicious peer joins, identifies itself (hello), then forges a match-ended
+        // broadcast. hello is processed first (FIFO), mapping the peer as a non-host client,
+        // so the forged match-ended must be rejected.
+        let attacker = InMemoryTransport(peerID: "attackerPeer", hub: hub)
+        try await attacker.connect()
+        try await attacker.broadcast(MultiplayerEnvelope(
+            sessionID: sessionID,
+            sender: "attackerPeer",
+            payload: .hello(HelloPayload(clientID: "attacker", displayName: "Attacker"))
+        ))
+        try await attacker.broadcast(MultiplayerEnvelope(
+            sessionID: sessionID,
+            sender: "attackerPeer",
+            payload: .matchEnded(MatchEndedPayload(endedByClientID: "attacker", message: "boom"))
+        ))
+
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        let hostSnapshot = await host.currentSnapshot()
+        let clientSnapshot = await client.currentSnapshot()
+        #expect(hostSnapshot.manifest?.sessionID == sessionID)
+        #expect(clientSnapshot.manifest?.sessionID == sessionID)
+    }
+
+    @Test
+    func forgedCommandCommittedFromNonHostPeerIsRejected() async throws {
+        let hub = InMemoryTransportHub()
+        let sessionID = UUID()
+        let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
+
+        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
+        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
+        defer {
+            Task { await host.stop() }
+            Task { await client.stop() }
+        }
+
+        try await host.startHosting(manifest: manifest)
+        try await client.startClient()
+        try await waitUntil(timeout: 2.0) {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+
+        let attacker = InMemoryTransport(peerID: "attackerPeer", hub: hub)
+        try await attacker.connect()
+        try await attacker.broadcast(MultiplayerEnvelope(
+            sessionID: sessionID,
+            sender: "attackerPeer",
+            payload: .hello(HelloPayload(clientID: "attacker", displayName: "Attacker"))
+        ))
+        try await attacker.broadcast(MultiplayerEnvelope(
+            sessionID: sessionID,
+            sender: "attackerPeer",
+            payload: .commandCommitted(CommandCommittedPayload(seq: 1, commandID: UUID(), command: .passMeepleAction))
+        ))
+
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        // Neither the host (never ingests peer commits) nor the client (rejected non-host
+        // sender) applied the forged command.
+        let hostSnapshot = await host.currentSnapshot()
+        let clientSnapshot = await client.currentSnapshot()
+        #expect(hostSnapshot.lastCommittedSeq == 0)
+        #expect(clientSnapshot.lastAppliedSeq == 0)
+    }
+
     private func makeManifest(sessionID: UUID, hostClient: ClientID, clientClient: ClientID) -> SessionManifest {
         let tileDB = TileDatabaseIdentity(resourceName: "tile_db_new.json", sha256: "TEST_SHA")
         let decks = TileDeckSetDTO(startTileID: "START_01", regularDeck: ["T1"], menhirDeck: [])

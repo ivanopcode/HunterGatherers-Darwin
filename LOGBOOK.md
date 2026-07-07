@@ -5,6 +5,14 @@
 
 ## 2026-07-07
 
+### 0745 — Authenticated authority-asserting multiplayer payloads by sender
+- ROOT CAUSE: `handleCommandCommitted`/`handleSyncResponse`/`handleIncomingManifest`/`handleMatchEnded` accepted from any sender (RFC §14.1 violated). A forged `matchEnded` ended the match + wiped persistence for all; a forged `commandCommitted` was ingested by everyone, and the host even overwrote its own authoritative log.
+- FIX: `isAuthorizedAuthoritySender` guard at the `handleEnvelope` routing layer — reject an authority payload from a peer positively mapped to a non-host ClientID; accept when the sender is unmapped (handshake / host reconnect with a fresh PeerID) or maps to the declared host. Also `guard role == .client` in `handleCommandCommitted` (the host is the sole committer, never ingests peer commits). Auth lives at routing so the local `endMatch` direct call is unaffected.
+- DECISION: accept-if-unmapped (not strict positive-host-required) so bootstrap and host reconnect don't break; the realistic forger sends `hello` first (to be in the session), which maps it as non-host and gets it rejected.
+- SCOPE: MultiplayerEngine.swift (handleEnvelope + isAuthorizedAuthoritySender + handleCommandCommitted); tests forgedMatchEndedFromNonHostPeerIsIgnored, forgedCommandCommittedFromNonHostPeerIsRejected.
+- STATUS: resolved; Multiplayer 24/24. Board BUG-260707-2ezn13. Still open in STORY-260707-1tjt35: validator-skips-turn-ownership, full-resync-replays-tainted-persisted-prefix, suspected races.
+- NOTE: `lobbyColorConflictClearsOnClientAndDoesNotReintroduceDuplicates` flaked once on a 2s `waitUntil` under load (normally 0.05s); latent test-timing brittleness, not a product bug.
+
 ### 0733 — Implemented WILDFIRE and PIT_TRAP grassland end-game modifiers
 - ROOT CAUSE: Docs/1 §4.2.B modifiers were never implemented — FinalScorer.scoreGrassland scored a flat 1x zone with feature-wide tiger-eats-deer; wildfire tigers still ate deer, pit-trap zones never doubled.
 - FIX: plumb special-tile membership into grassland features at `TopologyManager.createFeature` — new `Feature.hasWildfire`, `pitTrapCoordinates`, `animalsByCoordinate` (per-coordinate animals needed for zone attribution; flat `animals` is their aggregate). `FinalScorer.grasslandPoints` partitions animals into Zone A (trap tile + 8 neighbors, Chebyshev ≤ 1, scored 2x) and Zone B (1x), cancels tigers on wildfire, and eats the lower-value Zone B deer before Zone A.

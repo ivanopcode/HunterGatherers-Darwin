@@ -660,6 +660,12 @@ public actor MultiplayerEngine {
             return
         }
 
+        // RFC §14.1: only the authority commits. Reject authority-asserting payloads
+        // (committed commands, sync responses, manifests, match end) from a peer we can
+        // positively identify as a non-host client, so a forged/hostile peer cannot
+        // overwrite the log, hijack the match, or end it for everyone.
+        guard isAuthorizedAuthoritySender(envelope) else { return }
+
         // Lobby-scoped messages use the lobby session ID.
         if envelope.sessionID == LobbyConfig.sessionID {
             switch envelope.payload {
@@ -719,6 +725,30 @@ public actor MultiplayerEngine {
         case .lobbyUpdate, .lobbySnapshot:
             break
         }
+    }
+
+    /// Whether an authority-asserting payload may be trusted from its sender.
+    ///
+    /// Accepts when the sender is unmapped (initial handshake, or a host reconnecting with a
+    /// fresh PeerID) or maps to the payload's declared host; rejects only a sender we can
+    /// positively identify as a different, non-host client. Non-authority payloads pass through.
+    private func isAuthorizedAuthoritySender(_ envelope: MultiplayerEnvelope) -> Bool {
+        let expectedHost: ClientID?
+        switch envelope.payload {
+        case .commandCommitted, .matchEnded:
+            expectedHost = manifest?.hostClientID
+        case let .syncResponse(response):
+            expectedHost = response.manifest.hostClientID
+        case let .manifest(incoming):
+            expectedHost = incoming.hostClientID
+        default:
+            return true
+        }
+        // No manifest to authenticate against yet (pre-match handshake): defer to the
+        // existing session-locking / role guards downstream.
+        guard let expectedHost else { return true }
+        guard let senderClientID = clientIDByPeerID[envelope.sender] else { return true }
+        return senderClientID == expectedHost
     }
 
     private func handleHello(_ hello: HelloPayload, from peer: PeerID) async {
@@ -993,6 +1023,9 @@ public actor MultiplayerEngine {
     }
 
     private func handleCommandCommitted(_ committed: CommandCommittedPayload, from sender: PeerID) async {
+        // The host is the sole committer; it must never ingest a committed command from a
+        // peer (that would let a peer overwrite the authoritative log). Only clients apply.
+        guard role == .client else { return }
         let cmd = CommittedCommand(seq: committed.seq, commandID: committed.commandID, command: committed.command)
         committedBySeq[cmd.seq] = cmd
         lastCommittedSeq = max(lastCommittedSeq, cmd.seq)
