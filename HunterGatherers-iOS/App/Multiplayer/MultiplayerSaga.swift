@@ -517,6 +517,16 @@ public actor MultiplayerSaga: Relux.Saga {
             didRestorePersistedSessionID = nil
             await restorePersistedMatchIfAvailable(sessionID: manifest.sessionID)
             await flushBufferedCommands()
+        } catch MultiplayerGameSetupBuilder.BuilderError.localPeerNotInManifest {
+            // We joined the SharePlay call after this match started and hold no seat. v1 does
+            // not support spectating, so leave the match and return to setup with a reason,
+            // instead of dead-ending on a board that never accepts input (and re-erroring on
+            // every subsequent snapshot).
+            await leaveSession()
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions {
+                MultiplayerAction.setLastError("You joined after this match started. Spectating isn't supported yet.")
+            }
         } catch {
             await reportError("Failed to start multiplayer game: \(error.localizedDescription)")
         }

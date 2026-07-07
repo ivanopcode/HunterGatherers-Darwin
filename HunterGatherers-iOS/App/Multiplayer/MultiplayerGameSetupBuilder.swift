@@ -72,6 +72,13 @@ struct MultiplayerGameSetupBuilder {
     }
 
     func makeSetup(from manifest: SessionManifest, localClientID: ClientID) async throws -> GameSetup {
+        // Fail fast if the local client holds no seat in this match (e.g. joined the call after
+        // it started). v1 does not support spectators, so the caller must not start a game loop
+        // that can never accept input — it returns the player to setup instead.
+        guard let localColor = manifest.players.first(where: { $0.clientID == localClientID })?.playerColor else {
+            throw BuilderError.localPeerNotInManifest
+        }
+
         let identity = try tileDatabaseIdentity(resourceName: manifest.tileDatabase.resourceName)
         guard identity.sha256 == manifest.tileDatabase.sha256 else {
             throw BuilderError.tileDatabaseHashMismatch(expected: manifest.tileDatabase.sha256, actual: identity.sha256)
@@ -83,8 +90,6 @@ struct MultiplayerGameSetupBuilder {
             regularDeck: manifest.decks.regularDeck,
             menhirDeck: manifest.decks.menhirDeck
         )
-
-        let localColor: PlayerColor? = manifest.players.first(where: { $0.clientID == localClientID })?.playerColor
 
         let players = manifest.players.map { assignment -> Player in
             let controller: PlayerType = (assignment.playerColor == localColor) ? .localHuman : .remoteNetwork
