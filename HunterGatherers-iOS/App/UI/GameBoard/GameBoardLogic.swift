@@ -432,18 +432,21 @@ enum GameBoardLogic {
             return CGRect(x: baseRect.minX + thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
         case .nRight:
             return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.minY, width: thirdW, height: edgeThickness)
+        // Slots are ordered clockwise around the tile (see EdgeSlot): on the south edge
+        // "left" is the screen-right third, on the east edge "left" is the top third —
+        // matching slotPoint/slotNormalizedPosition and the Docs/6 slot table.
         case .sLeft:
-            return CGRect(x: baseRect.minX, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+            return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
         case .sCenter:
             return CGRect(x: baseRect.minX + thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
         case .sRight:
-            return CGRect(x: baseRect.minX + 2 * thirdW, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
+            return CGRect(x: baseRect.minX, y: baseRect.maxY - edgeThickness, width: thirdW, height: edgeThickness)
         case .eLeft:
-            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
+            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY, width: edgeThickness, height: thirdH)
         case .eCenter:
             return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + thirdH, width: edgeThickness, height: thirdH)
         case .eRight:
-            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY, width: edgeThickness, height: thirdH)
+            return CGRect(x: baseRect.maxX - edgeThickness, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
         case .wLeft:
             return CGRect(x: baseRect.minX, y: baseRect.minY + 2 * thirdH, width: edgeThickness, height: thirdH)
         case .wCenter:
@@ -766,7 +769,9 @@ enum GameBoardLogic {
         var drawnFeatures: Set<FeatureID> = []
         var result: [DebugFeatureVM] = []
 
-        for (connectionID, featureID) in connectionMap {
+        // Stable order: the first-seen connection anchors the feature badge, and Dictionary
+        // iteration order changes across topology rebuilds (badge would jump between anchors).
+        for (connectionID, featureID) in connectionMap.sorted(by: { $0.key < $1.key }) {
             guard let feature = topology.features[featureID],
                   let tileDefConnection = connectionLookup[connectionID]
             else { continue }

@@ -642,6 +642,13 @@ extension UI.GameBoard {
 	                        let coordinate = renderable.coordinate
 	                        guard visibleBounds.contains(coordinate) else { continue }
 	                        let tile = renderable.tile
+                        // While the local temporary-illegal rotation preview overlay draws
+                        // this tile, skip the base draw: in skeleton mode the semi-transparent
+                        // fills would ghost-blend both rotations.
+                        let isCoveredByTemporaryIllegalOverlay = state.phase == .meepleAction
+                            && temporaryIllegalCommittedRotation != nil
+                            && coordinate == state.meepleHighlights.tileCoordinate
+                        if isCoveredByTemporaryIllegalOverlay { continue }
 	                        let shouldRenderStagedCommittedRotation = state.phase == .meepleAction
 	                            && temporaryIllegalCommittedRotation == nil
 	                            && coordinate == state.meepleHighlights.tileCoordinate
@@ -1697,10 +1704,13 @@ extension UI.GameBoard {
                 minimumZoom: max(zoom, minZoomForMeepleMenus),
                 edges: [.south, .east, .west, .north]
             ) { candidateZoom, edge in
+                // Must mirror meepleActionTileControlsOverlay, which always renders
+                // undo + rotate + confirm; sizing the fit for fewer badges lets the real
+                // control stack overlap the tile or escape the safe area.
                 meepleControlsSize(
                     for: candidateZoom,
-                    showsUndo: !isMultiplayerMatchActive,
-                    showsRotate: !isMultiplayerMatchActive,
+                    showsUndo: true,
+                    showsRotate: true,
                     edge: edge
                 )
             }

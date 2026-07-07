@@ -76,7 +76,7 @@ internal extension HunterGatherers.Registry {
         await Relux.init(
             logger: resolve((any Relux.Logger).self),
             appStore: resolve(Relux.Store.self),
-            rootSaga: .init()
+            rootSaga: resolve(Relux.RootSaga.self)
         )
         .register { @MainActor in
                 resolve(HunterGatherers.Navigation.Module.self)

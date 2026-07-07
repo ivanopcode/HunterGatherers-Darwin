@@ -83,14 +83,30 @@ extension EntryPoint {
     }
 
     @MainActor
+    private static var hotseatRestoreTask: Task<Void, Never>?
+
+    @MainActor
     private static func restoreHotseatGame(_ save: HotseatSave) async {
-        await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(true) }
-        defer { Task { @MainActor in await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(false) } } }
+        // Serialize restores: the dispatcher is reentrant, so a second Undo/Continue tap
+        // mid-replay would interleave two startGame + move sequences and corrupt the board.
+        while let running = hotseatRestoreTask {
+            await running.value
+        }
 
-        await actions { GameEffect.startGame(save.setup) }
-
-        for move in save.moves {
-            await actions { makeEffect(for: move) }
+        let task = Task { @MainActor in
+            await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(true) }
+            await actions { GameEffect.startGame(save.setup) }
+            for move in save.moves {
+                await actions { makeEffect(for: move) }
+            }
+            // Cleared in-line (not via a detached defer) so the flag cannot flip off while
+            // a later restore is still replaying.
+            await actions { UI.GameBoard.Action.setHotseatRestoreInProgress(false) }
+        }
+        hotseatRestoreTask = task
+        await task.value
+        if hotseatRestoreTask == task {
+            hotseatRestoreTask = nil
         }
     }
 

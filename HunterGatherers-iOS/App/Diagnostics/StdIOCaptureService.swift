@@ -11,8 +11,6 @@ actor StdIOCaptureService {
 
     private var captureURL: URL?
     private var isCapturing: Bool = false
-    private var bytesWritten: Int = 0
-    private var didHitSizeLimit: Bool = false
 
     private var originalStdoutFD: Int32?
     private var originalStderrFD: Int32?
@@ -57,15 +55,19 @@ actor StdIOCaptureService {
 
             captureURL = url
             isCapturing = true
-            bytesWritten = 0
-            didHitSizeLimit = false
             originalStdoutFD = originalOut
             originalStderrFD = originalErr
             pipeReadFD = readFD
             captureFileFD = fd
 
             pumpTask?.cancel()
-            pumpTask = Task { await pump() }
+            pumpTask = Self.makePumpTask(
+                readFD: readFD,
+                teeFD: originalOut,
+                captureFD: fd,
+                maxCaptureBytes: Config.maxCaptureBytes,
+                bufferSize: Config.ioBufferSize
+            )
         } catch {
             return
         }
@@ -75,18 +77,33 @@ actor StdIOCaptureService {
         guard isCapturing else { return }
         isCapturing = false
 
-        restoreStdIO()
+        // Point stdio back at the originals first: that releases the pipe's write ends,
+        // so the pump sees EOF and exits.
+        if let originalOut = originalStdoutFD {
+            dup2(originalOut, STDOUT_FILENO)
+        }
+        if let originalErr = originalStderrFD {
+            dup2(originalErr, STDERR_FILENO)
+        }
 
         if let task = pumpTask {
             pumpTask = nil
             _ = await task.result
         }
 
+        // Close descriptors only after the pump has exited — it reads and tees until EOF.
+        if let originalOut = originalStdoutFD {
+            close(originalOut)
+            originalStdoutFD = nil
+        }
+        if let originalErr = originalStderrFD {
+            close(originalErr)
+            originalStderrFD = nil
+        }
         if let readFD = pipeReadFD {
             close(readFD)
             pipeReadFD = nil
         }
-
         if let fd = captureFileFD {
             close(fd)
             captureFileFD = nil
@@ -109,64 +126,48 @@ actor StdIOCaptureService {
         return destinationURL
     }
 
-    private func pump() async {
-        guard let readFD = pipeReadFD else { return }
+    /// The pump must never run on this actor's executor: the loop has no suspension points
+    /// and `Darwin.read` blocks, so an actor-isolated pump would monopolize the actor —
+    /// `stopCapture`/`makeExportCopy` could never run and teardown would deadlock.
+    /// It owns no actor state; the descriptors stay open until `stopCapture` joins it.
+    private static func makePumpTask(
+        readFD: Int32,
+        teeFD: Int32,
+        captureFD: Int32,
+        maxCaptureBytes: Int,
+        bufferSize: Int
+    ) -> Task<Void, Never> {
+        Task.detached(priority: .utility) {
+            var buffer = [UInt8](repeating: 0, count: bufferSize)
+            var bytesWritten = 0
+            var didHitSizeLimit = false
 
-        var buffer = [UInt8](repeating: 0, count: Config.ioBufferSize)
-        while true {
-            let bytesRead: Int = buffer.withUnsafeMutableBytes { rawBuffer in
-                guard let baseAddress = rawBuffer.baseAddress else { return 0 }
-                return Darwin.read(readFD, baseAddress, rawBuffer.count)
+            while true {
+                let bytesRead: Int = buffer.withUnsafeMutableBytes { rawBuffer in
+                    guard let baseAddress = rawBuffer.baseAddress else { return 0 }
+                    return Darwin.read(readFD, baseAddress, rawBuffer.count)
+                }
+
+                guard bytesRead > 0 else { break }
+
+                buffer.withUnsafeBytes { rawBuffer in
+                    guard let baseAddress = rawBuffer.baseAddress else { return }
+                    _ = Darwin.write(teeFD, baseAddress, bytesRead)
+
+                    guard !didHitSizeLimit else { return }
+                    let remaining = max(0, maxCaptureBytes - bytesWritten)
+                    guard remaining > 0 else {
+                        didHitSizeLimit = true
+                        return
+                    }
+                    let toWrite = min(bytesRead, remaining)
+                    _ = Darwin.write(captureFD, baseAddress, toWrite)
+                    bytesWritten += toWrite
+                    if toWrite < bytesRead {
+                        didHitSizeLimit = true
+                    }
+                }
             }
-
-            guard bytesRead > 0 else { break }
-
-            teeToOriginalStdout(bytes: buffer, count: bytesRead)
-            writeToCaptureFile(bytes: buffer, count: bytesRead)
-        }
-    }
-
-    private func teeToOriginalStdout(bytes: [UInt8], count: Int) {
-        guard let originalOut = originalStdoutFD else { return }
-        _ = bytes.withUnsafeBytes { rawBuffer in
-            guard let baseAddress = rawBuffer.baseAddress else { return -1 }
-            return Darwin.write(originalOut, baseAddress, count)
-        }
-    }
-
-    private func writeToCaptureFile(bytes: [UInt8], count: Int) {
-        guard let fd = captureFileFD else { return }
-        guard !didHitSizeLimit else { return }
-
-        let remaining = max(0, Config.maxCaptureBytes - bytesWritten)
-        guard remaining > 0 else {
-            didHitSizeLimit = true
-            return
-        }
-
-        let toWrite = min(count, remaining)
-        _ = bytes.withUnsafeBytes { rawBuffer in
-            guard let baseAddress = rawBuffer.baseAddress else { return -1 }
-            return Darwin.write(fd, baseAddress, toWrite)
-        }
-        bytesWritten += toWrite
-
-        if toWrite < count {
-            didHitSizeLimit = true
-        }
-    }
-
-    private func restoreStdIO() {
-        if let originalOut = originalStdoutFD {
-            dup2(originalOut, STDOUT_FILENO)
-            close(originalOut)
-            originalStdoutFD = nil
-        }
-
-        if let originalErr = originalStderrFD {
-            dup2(originalErr, STDERR_FILENO)
-            close(originalErr)
-            originalStderrFD = nil
         }
     }
 

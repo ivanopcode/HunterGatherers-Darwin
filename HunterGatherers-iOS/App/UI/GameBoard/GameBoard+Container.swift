@@ -165,9 +165,14 @@ extension UI.GameBoard {
         private var multiplayerHUDInfo: MultiplayerHUDInfo? {
             guard let manifest = multiplayerState.snapshot.manifest else { return nil }
 
-            let names = Dictionary(uniqueKeysWithValues: manifest.players.map { assignment in
-                (assignment.playerColor, assignment.displayName ?? assignment.playerColor.defaultName)
-            })
+            // The manifest arrives over the network: duplicate seat colors in a malformed
+            // payload must not crash the HUD (`uniqueKeysWithValues` traps on duplicates).
+            let names = Dictionary(
+                manifest.players.map { assignment in
+                    (assignment.playerColor, assignment.displayName ?? assignment.playerColor.defaultName)
+                },
+                uniquingKeysWith: { first, _ in first }
+            )
 
             let hostClientID = multiplayerState.snapshot.hostClientID
             let hostColor: PlayerColor? = {
