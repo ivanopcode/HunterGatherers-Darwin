@@ -74,12 +74,21 @@ public actor TopologyManager {
         for connection in tile.definition.connections {
             let slots = resolvedSlots[connection.id] ?? []
             let dirs = resolvedDirections[connection.id] ?? connection.cardinalDirections.map { $0.rotated(by: rotation) }
-            let featureID = createFeature(
-                for: connection,
-                slots: slots,
-                tile: tile,
-                terminatingLake: connection.featureType.isRiver ? lakeFeatureID : nil
-            )
+            let featureID: FeatureID
+            if connection.featureType.isLake, let synthesizedLake = lakeFeatureID {
+                // The synthesized lake feature already represents this tile's lake (and holds
+                // its fish). Map the explicit LAKE connection to it instead of creating a
+                // second, duplicate lake feature (which double-counted fish in aggregates and
+                // left the synthesized lake unreachable through `tileFeatures`).
+                featureID = synthesizedLake
+            } else {
+                featureID = createFeature(
+                    for: connection,
+                    slots: slots,
+                    tile: tile,
+                    terminatingLake: connection.featureType.isRiver ? lakeFeatureID : nil
+                )
+            }
             index.connectionToFeature[connection.id] = featureID
             for direction in dirs {
                 index.edgeToConnections[direction, default: []].append(connection.id)

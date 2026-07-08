@@ -3,6 +3,13 @@
 > Institutional memory. Concise, factual, high-signal.
 > Newest entries first. One block per insight.
 
+## 2026-07-08
+
+### — Deduplicated lake features; tile-count reconciliation deferred to research
+- FIX (duplicate lakes): `TopologyManager.integrate` created TWO lake features per lake tile — a synthesized one (holding the summed fish, referenced by river arms' `terminatingLakes`) plus a second from the explicit LAKE connection via `createFeature`. The explicit LAKE connection now maps to the synthesized lake instead, so there is exactly one lake feature per tile (fish no longer double-counted in aggregates; the lake is reachable through `tileFeatures` rather than orphaned). Latent before (scorers used `terminatingLakes`; huts can't sit on lakes), but a real structural bug. `feature.lakeCount` confirmed dead (never read — logboat counts via `terminatingLakes`). Test: lakeTileHasSingleLakeFeature.
+- DECISION (tile count): user chose to LEAVE tile_db_new at 80 REGULAR and research the canonical 2020 distribution first. Confirmed via web + Docs/1 that the canonical regular count is 78 and the project's 16-menhir deck is already an adaptation (original has 12 bonus). Detailed per-tile sources were inaccessible (danbecker cert / wikicarpedia / fandom all blocked). Filed TASK-260708-3qrgg5 with the strongest in-repo candidates (REG_FOREST_CORNER_DISCONNECTED_01 ≡ REG_FOREST_S_W_DEER_01 accidental dup; REG_FOREST_WS_MENHIR x3). deck-validation stays blocked on it.
+- STATUS: duplicate-lake resolved; core 85/85, full sim plan green.
+
 ## 2026-07-07
 
 ### 0940 — START_01 reconciliation + game-loop minor fixes; tile-count still blocked

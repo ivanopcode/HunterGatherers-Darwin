@@ -188,4 +188,50 @@ struct TopologyManagerTests {
         let lake = try #require(snapshot.features[lakeID])
         #expect(lake.fish == 4)
     }
+
+    @Test("Lake tile produces a single lake feature, not a duplicate")
+    func lakeTileHasSingleLakeFeature() async throws {
+        let lakeDefinition = TileDefinition(
+            id: "TEST_LAKE_SINGLE",
+            deck: .regular,
+            edges: [.north: .river, .south: .grass, .east: .grass, .west: .grass],
+            connections: [
+                TileConnection(
+                    id: 0,
+                    from: .north,
+                    to: .center,
+                    featureType: .riverSegment,
+                    slots: [.nCenter],
+                    assets: TileAssets(fish: 0, animals: [], mushrooms: 0, menhir: false)
+                ),
+                TileConnection(
+                    id: 1,
+                    from: .center,
+                    to: .center,
+                    featureType: .lake,
+                    slots: [],
+                    assets: TileAssets(fish: 3, animals: [], mushrooms: 0, menhir: false)
+                )
+            ],
+            hasLake: true
+        )
+        let tile = BoardTile(
+            instance: TileInstance(definitionID: lakeDefinition.id, coordinate: .init(x: 0, y: 0)),
+            definition: lakeDefinition
+        )
+        let manager = TopologyManager()
+        let snapshot = await manager.integrate(tile: tile, board: BoardSnapshot())
+
+        // Exactly one lake feature (previously two: synthesized + the explicit LAKE connection).
+        let lakeFeatures = snapshot.features.values.filter { $0.type == .lake }
+        #expect(lakeFeatures.count == 1)
+        #expect(lakeFeatures.first?.fish == 3)
+
+        // The LAKE connection resolves to that single lake feature — and it is the same one
+        // the river arm terminates into (no orphan feature).
+        let lakeConnFeatureID = try #require(snapshot.tileFeatures[.init(x: 0, y: 0)]?[1])
+        #expect(snapshot.features[lakeConnFeatureID]?.type == .lake)
+        let river = try #require(snapshot.features.values.first { $0.type.isRiver })
+        #expect(river.terminatingLakes.first == lakeConnFeatureID)
+    }
 }
