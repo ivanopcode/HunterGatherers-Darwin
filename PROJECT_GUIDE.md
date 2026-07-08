@@ -72,8 +72,14 @@ This project **does not** commit the `.xcodeproj` file. You must generate it loc
    xcgen install-hooks
    ```
 
-3. **Dependencies (copy/manual only)**:
-   We maintain **local checkouts** of Relux-related vendor libraries under `.packages-*`. Until those changes are merged upstream, `xcgen`’s `fetch` subcommand is **prohibited** (it can overwrite local vendor state, and is currently broken).
+3. **Dependencies**:
+   The **Relux stack now uses versioned remote packages from the `relux-works` GitHub org** (public HTTPS), resolved normally by Xcode/SPM — they are no longer vendored:
+   - `swift-relux` (product `Relux`) — from `9.2.0`
+   - `swiftui-relux` (product `SwiftUIRelux`, re-exports `Relux` + `ReluxRouter`) — from `8.0.6`
+   - `swiftui-reluxrouter` (product `ReluxRouter`) — from `11.0.3` (transitive via SwiftUIRelux)
+   - `relux-connectionmonitor` (product `ConnectionMonitor`) — from `4.0.2`
+
+   The remaining **non-Relux** vendor libraries (`darwin-foundationplus`, `darwin-keychainaccess`, `darwin-logger`, `swift-ioc`, `hapticshelper-ios`, etc.) are still local checkouts under `.packages-*`; for those, `xcgen`’s `fetch` subcommand stays **prohibited** (it can overwrite local vendor state, and is broken). The stale `.packages-*/darwin-relux`, `swiftui-relux`, `swiftui-reluxrouter`, `relux-connectionmonitor` checkouts are now unused (from the archived `ivalx1s` org) and can be deleted.
 
    - Prefer creating new worktrees with dependencies **copied** (see below).
    - If you need to bootstrap a worktree manually, copy a known-good `.packages-*` directory into the worktree and ensure `.packages` points at it.

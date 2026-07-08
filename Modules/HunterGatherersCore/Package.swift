@@ -18,7 +18,7 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(name: "darwin-relux", path: "../../.packages/darwin-relux")
+        .package(url: "https://github.com/relux-works/swift-relux.git", .upToNextMajor(from: "9.2.0"))
     ],
     targets: [
         .target(
@@ -30,7 +30,7 @@ let package = Package(
             name: "HunterGatherersGameLoop",
             dependencies: [
                 "HunterGatherersCore",
-                .product(name: "Relux", package: "darwin-relux")
+                .product(name: "Relux", package: "swift-relux")
             ],
             path: "GameLoopSources"
         ),
@@ -43,7 +43,7 @@ let package = Package(
             name: "HunterGatherersGameLoopTests",
             dependencies: [
                 "HunterGatherersGameLoop",
-                .product(name: "Relux", package: "darwin-relux")
+                .product(name: "Relux", package: "swift-relux")
             ],
             path: "GameLoopTests"
         )

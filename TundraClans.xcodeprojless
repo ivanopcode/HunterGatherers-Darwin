@@ -33,12 +33,6 @@
     "local-darwin-logger": {
       "path": ".packages/darwin-logger/"
     },
-    "local-darwin-relux": {
-      "path": ".packages/darwin-relux/"
-    },
-    "local-relux-connectionmonitor": {
-      "path": ".packages/relux-connectionmonitor/"
-    },
     "local-hapticshelper-ios": {
       "path": ".packages/hapticshelper-ios/"
     },
@@ -85,12 +79,6 @@
       "url": "git@github.com:ivalx1s/swift-orderedidset.git",
       "version": "1.5.0"
     },
-    "local-swiftui-relux": {
-      "path": ".packages/swiftui-relux/"
-    },
-    "local-swiftui-reluxrouter": {
-      "path": ".packages/swiftui-reluxrouter/"
-    },
     "remote-darwin-foundationplus": {
       "url": "git@github.com:ivalx1s/darwin-foundationplus.git",
       "version": "3.0.5"
@@ -112,12 +100,12 @@
       "version": "1.0.1"
     },
     "remote-relux-connectionmonitor": {
-      "url": "https://github.com/ivalx1s/relux-connectionmonitor.git",
-      "version": "3.1.0"
+      "url": "https://github.com/relux-works/relux-connectionmonitor.git",
+      "version": "4.0.2"
     },
     "remote-swiftui-relux": {
-      "url": "git@github.com:ivalx1s/swiftui-relux.git",
-      "version": "7.2.0"
+      "url": "https://github.com/relux-works/swiftui-relux.git",
+      "version": "8.0.6"
     }
   },
   "schemes": {
