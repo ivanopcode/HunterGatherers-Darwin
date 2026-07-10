@@ -73,9 +73,14 @@ struct HunterGatherers: App {
 extension UI {
     struct Splash: View {
         var body: some View {
+            #if os(iOS)
             ProgressView()
                 .navigationBarBackButtonHidden()
                 .navigationBarHidden(true)
+            #else
+            // macOS has no navigation bar chrome to hide.
+            ProgressView()
+            #endif
         }
     }
 }

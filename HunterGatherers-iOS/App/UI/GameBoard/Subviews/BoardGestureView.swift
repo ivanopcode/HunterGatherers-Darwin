@@ -1,25 +1,70 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
+// MARK: - Shared anchor-preserving zoom math (platform-neutral)
+
+/// Pure zoom math shared by the iOS and macOS gesture backends so both platforms keep the point
+/// under the cursor / fingers anchored while the zoom level changes. Operates purely on
+/// CoreGraphics values, so it carries no UIKit/AppKit dependency and is unit-testable.
+enum BoardGestureMath {
+    /// Returns the clamped zoom and the offset adjustment that keeps `anchor` (a location in the
+    /// gesture view) stationary as the zoom moves from `currentZoom` to `proposedZoom`.
+    static func anchoredZoom(
+        currentZoom: CGFloat,
+        currentOffset: CGSize,
+        anchor: CGPoint,
+        viewCenter: CGPoint,
+        proposedZoom: CGFloat,
+        minZoom: CGFloat,
+        maxZoom: CGFloat
+    ) -> (zoom: CGFloat, offset: CGSize) {
+        let newZoom = max(minZoom, min(maxZoom, proposedZoom))
+        guard currentZoom > 0 else { return (newZoom, currentOffset) }
+
+        let effectiveScale = newZoom / currentZoom
+
+        // Board origin (center of board content) relative to the view: origin = viewCenter + offset.
+        let currentOrigin = CGPoint(
+            x: viewCenter.x + currentOffset.width,
+            y: viewCenter.y + currentOffset.height
+        )
+        // Vector from board origin to the anchor, scaled by the effective zoom step.
+        let vector = CGPoint(x: anchor.x - currentOrigin.x, y: anchor.y - currentOrigin.y)
+        let newVector = CGPoint(x: vector.x * effectiveScale, y: vector.y * effectiveScale)
+        // Shift required to keep the anchor stationary.
+        let shift = CGSize(width: newVector.x - vector.x, height: newVector.y - vector.y)
+
+        return (newZoom, CGSize(
+            width: currentOffset.width - shift.width,
+            height: currentOffset.height - shift.height
+        ))
+    }
+}
+
+#if canImport(UIKit)
 struct BoardGestureView: UIViewRepresentable {
     @Binding var zoom: CGFloat
     @Binding var offset: CGSize
     @Binding var doubleTapDragZoomDirection: UI.GameBoard.DoubleTapDragZoomDirection
-    
+
     // Zoom limits matching the original GameBoardView logic
     private let minZoom: CGFloat = 0.25
     private let maxZoom: CGFloat = 4.0
     private let doubleTapDragZoomPointsPerDoubling: CGFloat = 200
-    
+
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.backgroundColor = .clear
         view.isMultipleTouchEnabled = true
-        
+
         let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePinch))
         pinch.delegate = context.coordinator
         view.addGestureRecognizer(pinch)
-        
+
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan))
         pan.delegate = context.coordinator
         // Default max touches for pan is usually fine, but we want to allow 2-finger pan alongside pinch?
@@ -33,23 +78,23 @@ struct BoardGestureView: UIViewRepresentable {
         )
         doubleTapDragZoom.delegate = context.coordinator
         view.addGestureRecognizer(doubleTapDragZoom)
-        
+
         return view
     }
-    
+
     func updateUIView(_ uiView: UIView, context: Context) {
-        // We don't need to push state updates to the view here, 
+        // We don't need to push state updates to the view here,
         // as the view acts as a source of truth for the gesture processing.
     }
-    
+
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
-    
+
     class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: BoardGestureView
         private var zoomDragState: ZoomDragState?
-        
+
         init(_ parent: BoardGestureView) {
             self.parent = parent
         }
@@ -65,10 +110,10 @@ struct BoardGestureView: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
             return true
         }
-        
+
         @objc func handlePinch(_ gesture: UIPinchGestureRecognizer) {
             guard let view = gesture.view else { return }
-            
+
             switch gesture.state {
             case .began:
                 zoomDragState = nil
@@ -76,18 +121,18 @@ struct BoardGestureView: UIViewRepresentable {
                 let scale = gesture.scale
                 let currentZoom = parent.zoom
                 var newZoom = currentZoom * scale
-                
+
                 // Clamp zoom
                 newZoom = max(parent.minZoom, min(parent.maxZoom, newZoom))
-                
-                // If we hit the limit, we might want to stop panning to avoid drift, 
+
+                // If we hit the limit, we might want to stop panning to avoid drift,
                 // or just clamp the effective scale applied to the offset.
                 // Calculating effective scale used for this step:
                 let effectiveScale = newZoom / currentZoom
-                
+
                 let location = gesture.location(in: view)
                 let viewCenter = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-                
+
                 // Current board origin (center of board content) relative to view center
                 // origin = viewCenter + offset
                 let currentOffset = parent.offset
@@ -95,43 +140,43 @@ struct BoardGestureView: UIViewRepresentable {
                     x: viewCenter.x + currentOffset.width,
                     y: viewCenter.y + currentOffset.height
                 )
-                
+
                 // Vector from board origin to pinch location
                 let vector = CGPoint(
                     x: location.x - currentOrigin.x,
                     y: location.y - currentOrigin.y
                 )
-                
+
                 // New vector after scaling
                 let newVector = CGPoint(
                     x: vector.x * effectiveScale,
                     y: vector.y * effectiveScale
                 )
-                
+
                 // The shift needed to keep the point under finger stationary
                 // shift = newVector - vector
                 let shift = CGSize(
                     width: newVector.x - vector.x,
                     height: newVector.y - vector.y
                 )
-                
+
                 // Update state
                 parent.zoom = newZoom
                 parent.offset = CGSize(
                     width: currentOffset.width - shift.width,
                     height: currentOffset.height - shift.height
                 )
-                
+
                 gesture.scale = 1.0
-                
+
             default:
                 break
             }
         }
-        
+
         @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
             guard let view = gesture.view else { return }
-            
+
             switch gesture.state {
             case .changed, .ended:
                 guard zoomDragState == nil else {
@@ -140,12 +185,12 @@ struct BoardGestureView: UIViewRepresentable {
                 }
 
                 let translation = gesture.translation(in: view)
-                
+
                 parent.offset = CGSize(
                     width: parent.offset.width + translation.x,
                     height: parent.offset.height + translation.y
                 )
-                
+
                 gesture.setTranslation(.zero, in: view)
             default:
                 break
@@ -366,3 +411,122 @@ struct BoardGestureView: UIViewRepresentable {
         }
     }
 }
+#elseif canImport(AppKit)
+struct BoardGestureView: NSViewRepresentable {
+    @Binding var zoom: CGFloat
+    @Binding var offset: CGSize
+    // Kept for API parity with the iOS backend. The Maps-style double-tap-drag-zoom has no macOS
+    // analog (trackpad magnify + scroll-to-zoom cover the same need), so the direction is unused.
+    @Binding var doubleTapDragZoomDirection: UI.GameBoard.DoubleTapDragZoomDirection
+
+    fileprivate let minZoom: CGFloat = 0.25
+    fileprivate let maxZoom: CGFloat = 4.0
+    // How much a scroll-with-modifier tick changes the zoom.
+    private let scrollZoomSensitivity: CGFloat = 0.01
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = BoardEventView()
+        view.coordinator = context.coordinator
+        view.scrollZoomSensitivity = scrollZoomSensitivity
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        // Refresh the captured bindings on each SwiftUI update.
+        context.coordinator.parent = self
+        (nsView as? BoardEventView)?.coordinator = context.coordinator
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var parent: BoardGestureView
+
+        init(_ parent: BoardGestureView) {
+            self.parent = parent
+        }
+
+        var currentZoom: CGFloat { parent.zoom }
+
+        func applyZoom(proposedZoom: CGFloat, anchor: CGPoint, viewCenter: CGPoint) {
+            let result = BoardGestureMath.anchoredZoom(
+                currentZoom: parent.zoom,
+                currentOffset: parent.offset,
+                anchor: anchor,
+                viewCenter: viewCenter,
+                proposedZoom: proposedZoom,
+                minZoom: parent.minZoom,
+                maxZoom: parent.maxZoom
+            )
+            parent.zoom = result.zoom
+            parent.offset = result.offset
+        }
+
+        func applyPan(dx: CGFloat, dy: CGFloat) {
+            parent.offset = CGSize(
+                width: parent.offset.width + dx,
+                height: parent.offset.height + dy
+            )
+        }
+    }
+
+    /// AppKit event view. Uses a flipped coordinate system (top-left origin, y-down) so the shared
+    /// zoom/pan math — authored for the UIKit/`Canvas` convention — works unchanged.
+    final class BoardEventView: NSView {
+        weak var coordinator: Coordinator?
+        var scrollZoomSensitivity: CGFloat = 0.01
+        private var lastDragLocation: CGPoint?
+
+        override var isFlipped: Bool { true }
+        override var acceptsFirstResponder: Bool { true }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        private var viewCenter: CGPoint { CGPoint(x: bounds.midX, y: bounds.midY) }
+        private func location(of event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
+
+        // Pinch-to-zoom (trackpad), anchored under the cursor.
+        override func magnify(with event: NSEvent) {
+            guard let coordinator else { return super.magnify(with: event) }
+            let proposed = coordinator.currentZoom * (1 + event.magnification)
+            coordinator.applyZoom(proposedZoom: proposed, anchor: location(of: event), viewCenter: viewCenter)
+        }
+
+        // Two-finger trackpad scroll / mouse wheel: pan, or zoom while a modifier is held.
+        override func scrollWheel(with event: NSEvent) {
+            guard let coordinator else { return super.scrollWheel(with: event) }
+            let dx = event.scrollingDeltaX
+            let dy = event.scrollingDeltaY
+            if event.modifierFlags.contains(.option) || event.modifierFlags.contains(.command) {
+                let factor = 1 + (dy * scrollZoomSensitivity)
+                coordinator.applyZoom(
+                    proposedZoom: coordinator.currentZoom * factor,
+                    anchor: location(of: event),
+                    viewCenter: viewCenter
+                )
+            } else {
+                coordinator.applyPan(dx: dx, dy: dy)
+            }
+        }
+
+        // Click-drag pan on empty board area. Interactive overlays sit above this layer in the
+        // ZStack, so they receive their clicks first; only empty-board clicks reach here.
+        override func mouseDown(with event: NSEvent) {
+            lastDragLocation = location(of: event)
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let coordinator, let last = lastDragLocation else { return }
+            let point = location(of: event)
+            coordinator.applyPan(dx: point.x - last.x, dy: point.y - last.y)
+            lastDragLocation = point
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            lastDragLocation = nil
+        }
+    }
+}
+#endif

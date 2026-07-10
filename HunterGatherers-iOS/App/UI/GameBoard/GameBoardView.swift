@@ -84,7 +84,7 @@ extension UI.GameBoard {
 
 	            var body: some View {
 	                ZStack(alignment: .topLeading) {
-	                    Color(.systemBackground)
+	                    Color.appSystemBackground
 
 	                    boardCanvas
 
@@ -2806,7 +2806,7 @@ extension UI.GameBoard {
                 }
             }()
 
-            let backgroundFill = Color(.systemBackground).opacity(colorScheme == .dark ? 0.55 : 0.78)
+            let backgroundFill = Color.appSystemBackground.opacity(colorScheme == .dark ? 0.55 : 0.78)
             context.drawLayer { layer in
                 let shadowColor = Color.black.opacity(colorScheme == .dark ? 0.65 : 0.30)
                 layer.addFilter(

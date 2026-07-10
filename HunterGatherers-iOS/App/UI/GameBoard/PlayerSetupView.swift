@@ -327,7 +327,7 @@ extension UI.GameBoard {
                     hasSavedHotseatGame: hasSavedHotseatGame
                 )
                 .navigationTitle("Game Setup")
-                .navigationBarTitleDisplayMode(.large)
+                .platformNavigationBarTitleDisplayMode(.large)
                 .navigationDestination(for: SetupRoute.self) { route in
                     switch route {
                     case .hotseat:
@@ -465,7 +465,8 @@ extension UI.GameBoard.PlayerSetupView {
             var body: some View {
                 VStack(spacing: 2) {
                     Text("v\(appVersionText) • Multiplayer protocol \(protocolVersion)")
-                    Text(authorCreditText)
+                    // Author credit hidden for now (kept plumbed for easy restore).
+                    // Text(authorCreditText)
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -507,7 +508,7 @@ extension UI.GameBoard.PlayerSetupView {
                         .foregroundColor(.secondary)
                 }
                 .padding(16)
-                .background(Color(.secondarySystemBackground))
+                .background(Color.appSecondarySystemBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)
@@ -546,7 +547,7 @@ extension UI.GameBoard.PlayerSetupView {
                         .foregroundColor(.secondary.opacity(isEnabled ? 1 : 0.2))
                 }
                 .padding(16)
-                .background(Color(.secondarySystemBackground))
+                .background(Color.appSecondarySystemBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .buttonStyle(.plain)
@@ -586,7 +587,8 @@ extension UI.GameBoard.PlayerSetupView {
                 .padding()
             }
             .navigationTitle("Hot-seat")
-            .navigationBarTitleDisplayMode(.inline)
+            .platformNavigationBarTitleDisplayMode(.inline)
+            #if os(iOS)
             .toolbar {
                 ToolbarItem(placement: .bottomBar) {
                     StartGameButton(
@@ -596,6 +598,20 @@ extension UI.GameBoard.PlayerSetupView {
                     )
                 }
             }
+            #else
+            // macOS has no bottom toolbar; pin the Start CTA to the bottom of the content.
+            .safeAreaInset(edge: .bottom) {
+                StartGameButton(
+                    canStartGame: canStartGame,
+                    playerCount: players.count,
+                    onStart: onStartGame
+                )
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+            }
+            #endif
         }
     }
 
@@ -670,7 +686,7 @@ extension UI.GameBoard.PlayerSetupView {
                 .padding()
             }
             .navigationTitle("SharePlay")
-            .navigationBarTitleDisplayMode(.inline)
+            .platformNavigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -734,7 +750,7 @@ extension UI.GameBoard.PlayerSetupView {
                 }
             }
             .padding(14)
-            .background(Color(.secondarySystemBackground))
+            .background(Color.appSecondarySystemBackground)
             .clipShape(RoundedRectangle(cornerRadius: 14))
         }
     }
@@ -796,7 +812,7 @@ extension UI.GameBoard.PlayerSetupView {
                 }
             }
             .padding(14)
-            .background(Color(.secondarySystemBackground))
+            .background(Color.appSecondarySystemBackground)
             .clipShape(RoundedRectangle(cornerRadius: 14))
         }
 
@@ -954,7 +970,7 @@ extension UI.GameBoard.PlayerSetupView.SharePlayLobbySection {
                     .font(.title3)
                     .foregroundColor(isReady ? .green : .secondary)
                     .frame(width: 40, height: 40)
-                    .background(Color(.systemBackground))
+                    .background(Color.appSystemBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
@@ -1073,7 +1089,7 @@ extension UI.GameBoard.PlayerSetupView {
                 }
             }
             .padding(14)
-            .background(Color(.secondarySystemBackground))
+            .background(Color.appSecondarySystemBackground)
             .clipShape(RoundedRectangle(cornerRadius: 14))
         }
     }
@@ -1279,7 +1295,7 @@ extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
                 .font(.body.weight(.medium))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(Color(.systemBackground))
+                .background(Color.appSystemBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
@@ -1319,7 +1335,7 @@ extension UI.GameBoard.PlayerSetupView.PlayerConfigRow {
                     .font(.title2)
                     .foregroundColor(tintColor)
                     .frame(width: 40, height: 40)
-                    .background(Color(.systemBackground))
+                    .background(Color.appSystemBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
         }

@@ -2,6 +2,8 @@ import Foundation
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 #if canImport(AudioToolbox)
@@ -65,6 +67,12 @@ enum TurnFeedbackService {
 
         guard let url = URL(string: urlString) else { return }
         UIApplication.shared.open(url)
+    }
+#elseif canImport(AppKit)
+    static func openNotificationSettings() {
+        // Open the Notifications pane of System Settings.
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") else { return }
+        NSWorkspace.shared.open(url)
     }
 #endif
 
