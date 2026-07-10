@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Local development entitlements for the macOS target (Debug).
+
+  Intentionally omits the provisioning-gated capabilities (com.apple.developer.group-session
+  and com.apple.security.application-groups) so the app can be signed "to run locally"
+  (CODE_SIGN_IDENTITY = "-") without registering this Mac in a development provisioning profile.
+
+  The full capability set (SharePlay group session + shared App Group) lives in
+  HunterGatherers-macOS.entitlements and is used by the Release configuration.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+</dict>
+</plist>

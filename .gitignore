@@ -30,6 +30,9 @@ Carthage/Build
  *.pbxproj
 *.xcscheme
 *.entitlements
+# macOS entitlements are hand-authored source (not xcodegen-generated), so keep them tracked.
+!HunterGatherers-iOS/App/Configs/HunterGatherers-macOS.entitlements
+!HunterGatherers-iOS/App/Configs/HunterGatherers-macOS-Local.entitlements
 *.xcodeproj/
 gitrelease
 
