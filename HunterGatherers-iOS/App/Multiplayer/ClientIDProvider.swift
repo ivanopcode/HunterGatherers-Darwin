@@ -1,6 +1,8 @@
 import Foundation
-import Security
 import MultiplayerAPI
+#if !os(macOS)
+import Security
+#endif
 
 final class ClientIDProvider {
     enum ProviderError: Error {
@@ -17,6 +19,18 @@ final class ClientIDProvider {
     }
 
     private static func loadOrCreate(service: String, account: String) throws -> ClientID {
+#if os(macOS)
+        // The macOS app is ad-hoc signed during development, so a keychain item's signature-bound
+        // ACL prompts for the login-keychain password on every rebuild. The client ID is a
+        // non-sensitive random peer identifier, so persist it in UserDefaults instead — no prompt.
+        let key = "\(service).\(account)"
+        if let existing = UserDefaults.standard.string(forKey: key), !existing.isEmpty {
+            return ClientID(existing)
+        }
+        let newID = ClientID(UUID().uuidString)
+        UserDefaults.standard.set(newID.rawValue, forKey: key)
+        return newID
+#else
         if let existing = try load(service: service, account: account) {
             return existing
         }
@@ -24,8 +38,10 @@ final class ClientIDProvider {
         let newID = ClientID(UUID().uuidString)
         try store(newID, service: service, account: account)
         return newID
+#endif
     }
 
+#if !os(macOS)
     private static func load(service: String, account: String) throws -> ClientID? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -47,16 +63,13 @@ final class ClientIDProvider {
     private static func store(_ clientID: ClientID, service: String, account: String) throws {
         let data = Data(clientID.rawValue.utf8)
 
-        var query: [String: Any] = [
+        let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
-            kSecValueData as String: data
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
         ]
-
-#if os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-#endif
 
         let status = SecItemAdd(query as CFDictionary, nil)
         if status == errSecDuplicateItem {
@@ -65,5 +78,5 @@ final class ClientIDProvider {
         }
         guard status == errSecSuccess else { return }
     }
+#endif
 }
-
