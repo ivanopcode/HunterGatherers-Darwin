@@ -25,7 +25,8 @@ extension UI.GameBoard {
         private let placementValidator = PlacementValidator()
         @State private var lastSignaledTurnStart: TurnStartSignature?
 #if os(macOS)
-        @State private var isSidebarVisible: Bool = true
+        // Shared with the app-level menu / ⌘⌥S toggle via the same AppStorage key.
+        @AppStorage("macSidebarVisible") private var isSidebarVisible: Bool = true
 #endif
 
         var body: some SwiftUI.View {
@@ -552,6 +553,7 @@ extension UI.GameBoard {
 }
 
 extension UI.GameBoard.Container {
+#if os(iOS)
     /// Owns the sheet detent as local UI state.
     ///
     /// Keeping detent selection out of `GameBoardState` avoids triggering full-board Canvas redraws while the
@@ -567,7 +569,6 @@ extension UI.GameBoard.Container {
 	        let onForceResync: () -> Void
 	        let onReturnMeeple: (ShamanTarget) -> Void
 
-#if os(iOS)
         @State private var isSheetPresented: Bool = true
         @State private var sheetDetent: PresentationDetent = .large
 
@@ -641,53 +642,6 @@ extension UI.GameBoard.Container {
                 sheetDetent = first
             }
         }
-#else
-        // macOS: replace the iOS bottom sheet with native presentations that never cover the board —
-        // a centered material card for setup, and a compact, translucent, draggable HUD in-game.
-        @State private var isHUDCollapsed: Bool = false
-
-        var body: some View {
-            Group {
-                if state.isSetupPhase {
-                    macSetupCard
-                } else {
-                    macFloatingHUD
-                }
-            }
-        }
-
-        private var macSetupCard: some View {
-            UI.GameBoard.PlayerSetupContainer(
-                state: state,
-                orientation: orientation,
-                onRequestSheetDetent: { _ in }
-            )
-            .frame(maxWidth: 480, maxHeight: 640)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.primary.opacity(0.08)))
-            .shadow(color: .black.opacity(0.35), radius: 30, y: 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(24)
-        }
-
-        private var macFloatingHUD: some View {
-            UI.GameBoard.MacFloatingHUD(collapsed: $isHUDCollapsed) {
-                UI.GameBoard.GameHUDView(
-                    state: state,
-                    isInputEnabled: isInputEnabled,
-                    shouldShowMeepleActions: shouldShowMeepleActions,
-                    multiplayerHUD: multiplayerHUD,
-                    onEndMatch: onEndMatch,
-                    onLeaveSession: onLeaveSession,
-                    onForceResync: onForceResync,
-                    onReturnMeeple: onReturnMeeple,
-                    onFoldSheet: { isHUDCollapsed = true }
-                )
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(16)
-        }
-#endif
     }
+#endif
 }

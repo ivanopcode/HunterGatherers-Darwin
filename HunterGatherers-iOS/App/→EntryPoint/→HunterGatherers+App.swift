@@ -14,21 +14,47 @@ struct HunterGatherers: App {
         HunterGatherers.Registry.configure()
     }
 
+#if os(macOS)
+    // Shared with UI.GameBoard.Container (same key) so the menu/⌘⌥S toggle and the sidebar stay in sync.
+    @AppStorage("macSidebarVisible") private var sidebarVisible: Bool = true
+#endif
+
     var body: some Scene {
         WindowGroup {
-            if isRunningUnitTests {
-                Color.clear
-                    .ignoresSafeArea()
-            } else {
-            Relux.Resolver(
-                splash: splash,
-                content: appContent,
-                resolver: resolveModules
-            )
+            Group {
+                if isRunningUnitTests {
+                    Color.clear
+                        .ignoresSafeArea()
+                } else {
+                    Relux.Resolver(
+                        splash: splash,
+                        content: appContent,
+                        resolver: resolveModules
+                    )
+                }
             }
+            #if os(macOS)
+            .frame(minWidth: 820, minHeight: 540)
+            #endif
+        }
+        #if os(macOS)
+        .defaultSize(width: 1200, height: 800)
+        .windowResizability(.contentMinSize)
+        .commands { macCommands }
+        #endif
+    }
 
+#if os(macOS)
+    @CommandsBuilder
+    private var macCommands: some Commands {
+        CommandGroup(after: .sidebar) {
+            Button(sidebarVisible ? "Hide Scores Sidebar" : "Show Scores Sidebar") {
+                sidebarVisible.toggle()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
         }
     }
+#endif
 
     private func splash() -> some View {
         UI.Splash()
