@@ -17,5 +17,7 @@
 
 - macOS HUD v2: floating panel had drag/ripple artifacts (live blur over animated board). Reworked to a COLLAPSIBLE LEFT SIDEBAR (user-requested) — `HUDSidebar.swift`, solid/opaque, HStack push layout in `Container.boardAndHUD` (board resizes beside it, not covered), hide via header `sidebar.left` button + show button top-left when hidden. Board extracted to `boardView`/`viewerPlayerColor`. Both targets build green; iOS not regressed; setup renders. In-game sidebar pending user visual check. DEAD CODE to remove after confirm: `MacFloatingHUD.swift` + SheetPresenter's macOS branch (unused on macOS now).
 
+- Session 2: removed dead floating-HUD code (MacFloatingHUD + SheetPresenter macOS branch, superseded by sidebar). Phase 3 started — window sizing + menu bar + sidebar toggle (Cmd-Opt-S, @AppStorage-synced). Keychain dev-fix: macOS client ID now in UserDefaults (no more login-keychain prompt on ad-hoc rebuilds; iOS keeps keychain). Phase 4: core 85/85 + multiplayer 26/26 pass on macOS. Game-action keyboard shortcuts deferred (view-local state needs FocusedValue).
+
 ## Follow-up debt
 - Migrate vendored ivalx1s darwin-*/swift-* utils to maintained macOS-capable remotes (mirror Relux→relux-works). Until then the `.v13` floor bumps are a local, uncommitted hotfix.

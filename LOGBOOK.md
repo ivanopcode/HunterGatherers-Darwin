@@ -5,6 +5,13 @@
 
 ## 2026-07-10
 
+### — macOS UX pass 2: window chrome, sidebar toggle, keychain-free dev, tests green on macOS
+- FIX: removed the dead floating-HUD code — `MacFloatingHUD.swift` deleted and `SheetPresenter` made iOS-only (`#if os(iOS)`), both superseded by the collapsible sidebar.
+- FEATURE (Phase 3): macOS window sizing (min 820×540, default 1200×800, `.windowResizability(.contentMinSize)`), a menu bar via `.commands`, and a sidebar Show/Hide toggle (View menu + ⌘⌥S) wired to `UI.GameBoard.Container`'s sidebar via a shared `@AppStorage("macSidebarVisible")` key.
+- FIX (dev loop): `ClientIDProvider` now persists the macOS client ID in UserDefaults instead of the keychain. Ad-hoc signatures change every build, so the keychain item's signature-bound ACL prompted for the login-keychain password on every rebuild; the client ID is a non-sensitive random identifier, so UserDefaults is fine on macOS (iOS keeps the keychain). Verified: rebuild + launch no longer shows a SecurityAgent prompt.
+- FINDING: in-game action keyboard shortcuts / a Game menu are DEFERRED for an architectural reason, not an external blocker — the in-hand rotate/confirm are VIEW-LOCAL state (`GameBoardView.stagedDraftQuarterTurns`), not Relux effects, so app-level menu commands must reach them via `@FocusedValue`, not `actions { }`. Own task next session.
+- VERIFY (Phase 4): package tests pass on macOS — HunterGatherersCore 85/85 and Multiplayer 26/26 (`swift test`). Both app targets build green; iOS not regressed.
+
 ### — Assessed macOS SharePlay: code-ready, but disabled in Debug by the local entitlements
 - FINDING: the SharePlay/GroupActivities multiplayer code is macOS-ready — `Modules/Multiplayer` is `.macOS(.v12)`, the transport (`SharePlayTransport`, `GroupSession<TundraClansSharePlayActivity>`, `GroupSessionMessenger`, `activity.activate()`) is pure cross-platform GroupActivities with NO iOS-only guards, and the invite flow already has a macOS `NSSharingServicePicker` branch (`MacSharePickerPresenter`).
 - ROOT CAUSE (won't run in Debug): `codesign -d --entitlements` on the Debug build shows only `app-sandbox` (+ network) — NO `com.apple.developer.group-session`. That capability was intentionally dropped from `HunterGatherers-macOS-Local.entitlements` so Debug can sign-to-run-locally without registering this Mac. Consequence: `GroupStateObserver.isEligibleForGroupSession` is false and `prepareForActivation()` returns `.activationDisabled` → the UI shows "SharePlay isn't available yet". Fails gracefully, but cannot start a session.
