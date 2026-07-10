@@ -24,48 +24,12 @@ extension UI.GameBoard {
 
         private let placementValidator = PlacementValidator()
         @State private var lastSignaledTurnStart: TurnStartSignature?
+#if os(macOS)
+        @State private var isSidebarVisible: Bool = true
+#endif
 
         var body: some SwiftUI.View {
-            let isInputEnabled = isGameInputEnabled
-            let shouldShowMeepleActions = isInputEnabled
-            let multiplayerHUD = multiplayerHUDInfo
-            let isMultiplayerPaused = (multiplayerHUD?.pauseOverlay != nil)
-            let viewerPlayerColor: PlayerColor? = {
-                if isMultiplayerMatchActive { return multiplayerState.localPlayerColor }
-                guard state.players.indices.contains(state.activePlayerIndex) else { return nil }
-                return state.players[state.activePlayerIndex].id
-            }()
-
-            ZStack {
-	                BoardView(
-	                    state: state,
-	                    isMultiplayerMatchActive: isMultiplayerMatchActive,
-                        isMultiplayerPaused: isMultiplayerPaused,
-	                    isInputEnabled: isInputEnabled,
-	                    viewerPlayerColor: viewerPlayerColor,
-	                    displayNameOverrides: multiplayerHUD?.playerDisplayNames ?? [:],
-	                    onPlaceTile: placeTile,
-                    onRotatePlacedTile: rotatePlacedTile,
-	                    onPlaceMeeple: placeMeeple,
-	                    onPlaceHut: placeHut,
-	                    onReturnMeeple: returnMeeple,
-	                    onPassMeepleAction: passMeepleAction,
-	                    onUndo: undo
-	                )
-                    .ignoresSafeArea()
-
-	                SheetPresenter(
-	                    state: state,
-	                    orientation: orientationState.current.orientation,
-	                    isInputEnabled: isInputEnabled,
-	                    shouldShowMeepleActions: shouldShowMeepleActions,
-	                    multiplayerHUD: multiplayerHUD,
-	                    onEndMatch: endMatch,
-	                    onLeaveSession: leaveSession,
-	                    onForceResync: forceResync,
-	                    onReturnMeeple: returnMeeple
-	                )
-            }
+            boardAndHUD
             .onAppear {
                 updateIdleTimer()
                 if state.phase != .setup {
@@ -118,6 +82,117 @@ extension UI.GameBoard {
                 signalLocalTurnIfNeeded()
             }
         }
+
+        @ViewBuilder
+        private var boardAndHUD: some View {
+            #if os(macOS)
+            HStack(spacing: 0) {
+                if !state.isSetupPhase && isSidebarVisible {
+                    UI.GameBoard.HUDSidebar(
+                        state: state,
+                        isInputEnabled: isGameInputEnabled,
+                        shouldShowMeepleActions: isGameInputEnabled,
+                        multiplayerHUD: multiplayerHUDInfo,
+                        onEndMatch: endMatch,
+                        onLeaveSession: leaveSession,
+                        onForceResync: forceResync,
+                        onReturnMeeple: returnMeeple,
+                        onHide: { withAnimation(.easeInOut(duration: 0.22)) { isSidebarVisible = false } }
+                    )
+                    .frame(width: 320)
+                    .transition(.move(edge: .leading))
+                    Divider()
+                }
+                ZStack(alignment: .topLeading) {
+                    boardView
+                    if state.isSetupPhase {
+                        macSetupCard
+                    } else if !isSidebarVisible {
+                        showSidebarButton
+                    }
+                }
+            }
+            #else
+            ZStack {
+                boardView
+                SheetPresenter(
+                    state: state,
+                    orientation: orientationState.current.orientation,
+                    isInputEnabled: isGameInputEnabled,
+                    shouldShowMeepleActions: isGameInputEnabled,
+                    multiplayerHUD: multiplayerHUDInfo,
+                    onEndMatch: endMatch,
+                    onLeaveSession: leaveSession,
+                    onForceResync: forceResync,
+                    onReturnMeeple: returnMeeple
+                )
+            }
+            #endif
+        }
+
+        private var boardView: some View {
+            BoardView(
+                state: state,
+                isMultiplayerMatchActive: isMultiplayerMatchActive,
+                isMultiplayerPaused: multiplayerHUDInfo?.pauseOverlay != nil,
+                isInputEnabled: isGameInputEnabled,
+                viewerPlayerColor: viewerPlayerColor,
+                displayNameOverrides: multiplayerHUDInfo?.playerDisplayNames ?? [:],
+                onPlaceTile: placeTile,
+                onRotatePlacedTile: rotatePlacedTile,
+                onPlaceMeeple: placeMeeple,
+                onPlaceHut: placeHut,
+                onReturnMeeple: returnMeeple,
+                onPassMeepleAction: passMeepleAction,
+                onUndo: undo
+            )
+            .ignoresSafeArea()
+        }
+
+        private var viewerPlayerColor: PlayerColor? {
+            if isMultiplayerMatchActive { return multiplayerState.localPlayerColor }
+            guard state.players.indices.contains(state.activePlayerIndex) else { return nil }
+            return state.players[state.activePlayerIndex].id
+        }
+
+#if os(macOS)
+        private var macSetupCard: some View {
+            UI.GameBoard.PlayerSetupContainer(
+                state: state,
+                orientation: orientationState.current.orientation,
+                onRequestSheetDetent: { _ in }
+            )
+            .frame(maxWidth: 480, maxHeight: 640)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.3), radius: 24, y: 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(24)
+        }
+
+        private var showSidebarButton: some View {
+            Button {
+                withAnimation(.easeInOut(duration: 0.22)) { isSidebarVisible = true }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.title3)
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.plain)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+            )
+            .padding(.top, 68)
+            .padding(.leading, 16)
+            .help("Show scores")
+        }
+#endif
 
         private func signalLocalTurnIfNeeded() {
             guard let sessionID = multiplayerState.snapshot.manifest?.sessionID else {
@@ -492,6 +567,7 @@ extension UI.GameBoard.Container {
 	        let onForceResync: () -> Void
 	        let onReturnMeeple: (ShamanTarget) -> Void
 
+#if os(iOS)
         @State private var isSheetPresented: Bool = true
         @State private var sheetDetent: PresentationDetent = .large
 
@@ -565,5 +641,53 @@ extension UI.GameBoard.Container {
                 sheetDetent = first
             }
         }
+#else
+        // macOS: replace the iOS bottom sheet with native presentations that never cover the board —
+        // a centered material card for setup, and a compact, translucent, draggable HUD in-game.
+        @State private var isHUDCollapsed: Bool = false
+
+        var body: some View {
+            Group {
+                if state.isSetupPhase {
+                    macSetupCard
+                } else {
+                    macFloatingHUD
+                }
+            }
+        }
+
+        private var macSetupCard: some View {
+            UI.GameBoard.PlayerSetupContainer(
+                state: state,
+                orientation: orientation,
+                onRequestSheetDetent: { _ in }
+            )
+            .frame(maxWidth: 480, maxHeight: 640)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.primary.opacity(0.08)))
+            .shadow(color: .black.opacity(0.35), radius: 30, y: 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(24)
+        }
+
+        private var macFloatingHUD: some View {
+            UI.GameBoard.MacFloatingHUD(collapsed: $isHUDCollapsed) {
+                UI.GameBoard.GameHUDView(
+                    state: state,
+                    isInputEnabled: isInputEnabled,
+                    shouldShowMeepleActions: shouldShowMeepleActions,
+                    multiplayerHUD: multiplayerHUD,
+                    onEndMatch: onEndMatch,
+                    onLeaveSession: onLeaveSession,
+                    onForceResync: onForceResync,
+                    onReturnMeeple: onReturnMeeple,
+                    onFoldSheet: { isHUDCollapsed = true }
+                )
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(16)
+        }
+#endif
     }
 }
