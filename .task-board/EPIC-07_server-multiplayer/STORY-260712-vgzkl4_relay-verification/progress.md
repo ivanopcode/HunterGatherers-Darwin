@@ -1,5 +1,7 @@
 # Progress — Verification
 
-- Status: in_progress
-- DONE: RelayTransport in-memory relay tests 3/3; RelayProtocol round-trip 4/4; Multiplayer engine suite 26/26 unaffected. Real-WS e2e (RelayTransport <-> live Hummingbird server) passes: /health 200 + envelope relayed end-to-end. grep UIKit|GroupActivities|AppKit in RelayProtocol+MultiplayerRelay empty. Both app targets green (RelayProtocol via git URL).
-- TODO: two-instance full-match over the DEPLOYED server (blocked on human deploy + domain); optional: run the full MultiplayerEngine suite over RelayTransport+in-memory relay.
+- Status: done (autonomous scope); deployed two-instance match awaits human deploy
+- ENGINE-LEVEL (#2 acceptance): MultiplayerEngine over RelayTransport (in-memory relay) — host+client handshake -> client .synced with host manifest; committed command propagates to both (lastAppliedSeq==1). Identical to SharePlay behaviour. 2/2.
+- TRANSPORT: RelayTransport in-memory 3/3; RelayProtocol round-trip 4/4; live-server real-WS e2e 1/1; engine suite 26/26 unaffected. Full Multiplayer suite 32/32.
+- grep UIKit|GroupActivities|AppKit in RelayProtocol+MultiplayerRelay empty (#4). Both app targets green.
+- REMAINING (#1 + deploy-part of #3): two instances via the DEPLOYED server — requires the human deploy (domain + Cloudflare tundra-mp + Coolify + GHCR secret). CI->GHCR is green.
