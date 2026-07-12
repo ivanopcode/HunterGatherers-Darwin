@@ -27,7 +27,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "HunterGatherersCore", path: "../HunterGatherersCore"),
-        .package(name: "tundra-relay", path: "../../tundra-relay")
+        .package(url: "https://github.com/relux-works/tundra-relay.git", from: "0.1.0")
     ],
     targets: [
         .target(
