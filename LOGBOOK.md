@@ -5,6 +5,11 @@
 
 ## 2026-07-12
 
+### — Deployed the relay server on the relux host; verified a full match through it
+- DEPLOY: the `relux` host is a Mac (`e11-1.macminivault.com`, user `administrator`) with Swift 6.2.3 — no clear Coolify/Docker daemon, so deployed NATIVELY: cloned relux-works/tundra-relay, `swift build -c release`, and installed a persistent launchd service `works.relux.tundra-relay` (PORT 8099, KeepAlive + RunAtLoad → survives crash + reboot). `/health` → 200.
+- VERIFY (acceptance #1): added `fullMatchOverLiveServer` (env-gated by RELAY_E2E_URL) — two `MultiplayerEngine`s over `RelayTransport` join the same room on the DEPLOYED server via live WebSockets (through an SSH tunnel), the client syncs to the host manifest, and a committed command propagates to both. Green. So two instances play a full match through the deployed server.
+- REMAINING (human, only the public ingress): Cloudflare `tundra-mp.<domain>` → relux:8099 with TLS gives the public `wss://tundra-mp.<domain>/ws`; then point `RelayServerConfig` there. Optional: migrate the service to Coolify. FINDING: `timeout` is absent on the relux Mac; `docker` is at /usr/local/bin (not in the non-login PATH).
+
 ### — EPIC-07: server-backed multiplayer relay (SharePlay-compatible), code-complete + published
 - DESIGN: the server is a DUMB relay of OPAQUE payloads + membership (no game logic), so SharePlay and the relay share everything above `MultiplayerTransport`. `RelayFrame{targets, payload=encoded MultiplayerEnvelope}` is routed; the server never decodes envelopes → compat is automatic. All authority stays in `MultiplayerEngine`.
 - CODE (all green): `RelayProtocol` wire lib (zero-dep, Apple-free, 4/4 tests) published to **relux-works/tundra-relay 0.1.0**; app depends via git URL. `MultiplayerRelay` target — `RelayTransport: MultiplayerTransport` (actor) over a `WebSocketClient` abstraction (URLSessionWebSocketTask backend; NIO swappable for Windows), Apple-free (grep UIKit|GroupActivities|AppKit empty), 3/3 in-memory tests + a live-server real-WS e2e. Hummingbird 2 relay server (`server/`, `/ws?room&client`, `/health`) in the same repo. `MultiplayerEffect.startRelaySession(room:)` swaps the saga onto a relay engine; PlayerSetupView gains an "Online" mode + room-code lobby (iOS+macOS). Engine suite 26/26 + both app targets stay green.
