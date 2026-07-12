@@ -3,6 +3,15 @@
 > Institutional memory. Concise, factual, high-signal.
 > Newest entries first. One block per insight.
 
+## 2026-07-13
+
+### — Full MultiplayerEngine suite now proves RelayTransport parity
+- COVERAGE: all 23 MultiplayerEngine behavior tests are parameterized over two controllable backends: the original direct in-memory transport and the production `RelayTransport` carrying real RelayProtocol frames. Both pass lobby election/update/conflict, proposals/commits, disconnect + stable-client relaunch, network pause, message loss/retry, match end, heartbeat/desync recovery, persisted full resync, and forged-authority scenarios. The three command-codec tests remain transport-independent.
+- FINDING: initial parameterization found that RelayTransport dropped a valid server-stamped frame whenever `peerJoined` had been missed, defeating the engine's deliberate hello-based membership recovery. FIX: a correctly stamped data frame now infers `.peerJoined` before envelope delivery, while the embedded `MultiplayerEnvelope.sender` must still equal the stamped sender (impersonation remains blocked). Focused transport regression added.
+- TEST HARNESS: `EngineTestNetwork` maps deterministic logical test peer names to connection-scoped relay IDs and can inject missed membership, peer loss, dropped commit/sync frames, and tampered heartbeat hashes through the relay wire path. Reconnect cases use a fresh socket/engine with the same stable ClientID, matching the connection-scoped production model rather than reopening a closed WebSocket task.
+- VERIFIED: Multiplayer package green (23 engine tests × 2 backends plus relay/codec suites; live tests explicitly skip without env); current hardened public quick-tunnel `/health` returns 200 and both real-WebSocket smoke tests pass; full iOS test plan and macOS build pass; Apple-framework grep remains empty. Remaining EPIC-07 acceptance is real iOS↔macOS full-match execution and stable-domain Coolify deployment.
+- DEPLOY AUDIT CORRECTION: Coolify is present and healthy on `relux` under its own Colima profile, with Traefik and the local bearer-protected API. It has no Tundra relay application; the live relay remains the native launchd service behind an ephemeral Cloudflare quick tunnel, the Coolify instance has no public FQDN, and the GitHub repository has no Coolify deploy secret. The current Coolify API exposes `POST /api/v1/applications/dockerimage`, so the remaining deployment path is concrete once authorized API access and the public domain are supplied.
+
 ## 2026-07-12
 
 ### — EPIC-07 audit: relay smoke works, but full-match/Coolify acceptance was overstated
