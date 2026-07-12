@@ -85,4 +85,46 @@ struct EngineOverRelayTests {
         await host.stop()
         await client.stop()
     }
+
+    /// Full match over a REAL deployed relay server (env-gated by RELAY_E2E_URL). Two engines join
+    /// the same room over live WebSockets, the client syncs to the host manifest, and a committed
+    /// command propagates to both — i.e. two instances play a match through the deployed server.
+    @Test func fullMatchOverLiveServer() async throws {
+        guard let raw = ProcessInfo.processInfo.environment["RELAY_E2E_URL"],
+              let base = URL(string: raw) else {
+            return // skipped: no live server configured
+        }
+        func transport(_ clientID: String) -> RelayTransport {
+            var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
+            var items = components.queryItems ?? []
+            items.append(URLQueryItem(name: "room", value: "engine-e2e"))
+            items.append(URLQueryItem(name: "client", value: clientID))
+            components.queryItems = items
+            return RelayTransport(socket: URLSessionWebSocketClient(url: components.url!))
+        }
+
+        let host = MultiplayerEngine(transport: transport("hostClient"), localClientID: "hostClient")
+        let client = MultiplayerEngine(transport: transport("clientClient"), localClientID: "clientClient")
+        let sessionID = UUID()
+
+        try await host.startHosting(manifest: makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient"))
+        try await client.startClient()
+
+        let synced = await waitUntil {
+            let snapshot = await client.currentSnapshot()
+            return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
+        }
+        #expect(synced)
+
+        try await client.submit(.passMeepleAction)
+        let applied = await waitUntil {
+            let hostSnapshot = await host.currentSnapshot()
+            let clientSnapshot = await client.currentSnapshot()
+            return hostSnapshot.lastAppliedSeq >= 1 && clientSnapshot.lastAppliedSeq >= 1
+        }
+        #expect(applied)
+
+        await host.stop()
+        await client.stop()
+    }
 }
