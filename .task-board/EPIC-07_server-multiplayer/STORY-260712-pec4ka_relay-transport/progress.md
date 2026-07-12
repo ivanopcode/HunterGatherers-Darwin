@@ -1,6 +1,8 @@
 # Progress — RelayTransport client
 
-- Status: done
-- MultiplayerRelay target: WebSocketClient + URLSessionWebSocketClient + RelayTransport (actor, MultiplayerTransport, Apple-free). 3/3 transport tests + in-memory relay hub.
-- Wired into app: MultiplayerRelay product added to app-ios/app-macos (xcgen); RelayServerConfig (base URL via Info.plist RelayServerURL, default wss://tundra-mp.<domain>/ws) + RelayTransportProvider(room->RelayTransport); registered in IoC beside SharePlayTransport. Both targets build green.
-- grep UIKit|GroupActivities|AppKit in RelayProtocol+MultiplayerRelay is EMPTY (acceptance met).
+- Status: IMPLEMENTED — awaiting human review.
+- RelayTransport now authenticates the embedded envelope sender against the relay-stamped connection peer,
+  rejects unknown targeted peers and local-sender mismatches, and excludes the local peer from membership.
+- The in-memory relay mirrors connection-scoped server identities. Regressions cover forged-authority
+  payloads and invalid targets; the real local WebSocket smoke test passes.
+- `UIKit|GroupActivities|AppKit` grep remains empty in RelayProtocol and MultiplayerRelay.

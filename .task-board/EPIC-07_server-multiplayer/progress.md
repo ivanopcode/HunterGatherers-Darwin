@@ -1,7 +1,16 @@
 # Progress — EPIC-07 Server Multiplayer
 
-- Status: DONE — server deployed, public wss live, all 4 acceptance criteria met (stable domain optional)
-- Goal set via /goal (agentic loop). Subdomain: tundra-mp.<domain> (pending apex).
+- Status: IN PROGRESS — implementation hardened; deployed full-match and Coolify acceptance remain open.
 
-## Log
-- Iteration 1: epic + stories created; RelayProtocol package built + 4/4 tests green (Deliverable 1). RelayTransport + WebSocketClient + in-memory relay done, 3/3 tests green (Deliverable 2 core). Next: app IoC wiring, then server + deploy.
+## 2026-07-12 audit
+
+- Fixed the Online flow so a host can create/copy a code and every participant can edit name/color,
+  become Ready, and start/leave through the same transport-agnostic lobby.
+- Fixed relay sender impersonation, unknown-target sends, same-client socket collisions, required join
+  validation/optional secret, room-registry removal races, and SharePlay restoration after leaving Online.
+- Added relay/server/saga/config regressions. Package tests, a real local WebSocket command-propagation
+  smoke test, both app builds, and the full iOS test plan are green. Apple-framework grep is clean.
+- Acceptance is not complete: the live test syncs a manifest and one committed command; it is not a full
+  iOS↔macOS app match. Remote CI published the previous main image, but no Coolify webhook secret is
+  configured and the observed native launchd + ephemeral quick tunnel is not the required stable
+  Coolify deployment. The app intentionally rejects its placeholder default URL until a real endpoint is set.

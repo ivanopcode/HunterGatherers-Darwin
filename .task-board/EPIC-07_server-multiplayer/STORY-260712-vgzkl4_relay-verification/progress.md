@@ -1,7 +1,11 @@
 # Progress — Verification
 
-- Status: DONE — deployed two-instance full match verified over the public wss endpoint
-- ENGINE-LEVEL (#2 acceptance): MultiplayerEngine over RelayTransport (in-memory relay) — host+client handshake -> client .synced with host manifest; committed command propagates to both (lastAppliedSeq==1). Identical to SharePlay behaviour. 2/2.
-- TRANSPORT: RelayTransport in-memory 3/3; RelayProtocol round-trip 4/4; live-server real-WS e2e 1/1; engine suite 26/26 unaffected. Full Multiplayer suite 32/32.
-- grep UIKit|GroupActivities|AppKit in RelayProtocol+MultiplayerRelay empty (#4). Both app targets green.
-- REMAINING (#1 + deploy-part of #3): two instances via the DEPLOYED server — requires the human deploy (domain + Cloudflare tundra-mp + Coolify + GHCR secret). CI->GHCR is green.
+- Status: PARTIAL — automated smoke coverage is green; end-to-end acceptance is not demonstrated.
+- In-memory RelayTransport covers host/client manifest sync and committed-command propagation; the complete
+  Multiplayer package remains green. This is not yet a parameterized run of every engine scenario.
+- A real local Hummingbird/WebSocket run passes `/health`, envelope relay, manifest sync, and one committed
+  command. The env-gated tests now report Skipped when no endpoint is supplied instead of silently passing.
+- The full iOS test plan passes on iPhone 17 / iOS 26.5; macOS and iOS app builds pass. Platform plist
+  exclusions fixed the previously invalid iOS signature and restored hosted-test execution.
+- Still required: a full match using real iOS + macOS app instances against the exact stable deployed image,
+  plus proof of Coolify auto-deploy and stable WSS health/connectivity.
