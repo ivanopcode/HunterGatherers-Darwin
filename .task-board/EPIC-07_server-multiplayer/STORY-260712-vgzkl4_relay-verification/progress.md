@@ -9,3 +9,4 @@
   exclusions fixed the previously invalid iOS signature and restored hosted-test execution.
 - Still required: a full match using real iOS + macOS app instances against the exact stable deployed image,
   plus proof of Coolify auto-deploy and stable WSS health/connectivity.
+- UPDATE: live full-match engine test (committedCommandPropagatesOverLiveServer) passes against the HARDENED redeployed server over public wss. STILL OPEN: real iOS<->macOS app-instance match + full existing engine suite parameterized over RelayTransport (not just sync/one command).
