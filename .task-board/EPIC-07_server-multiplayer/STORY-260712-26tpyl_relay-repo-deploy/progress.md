@@ -1,5 +1,7 @@
-# Progress — Repo + CI + Coolify deploy
+# Progress — Repo + CI + deploy
 
-- Status: in_progress (code done; deploy human-gated)
-- DONE: relux-works/tundra-relay public, tagged 0.1.0. RelayProtocol + server/ + Dockerfile + GitHub Actions. CI GREEN: Docker builds on Linux (fixed Data(buffer:)->Data(readableBytesView)) and pushes ghcr.io/relux-works/tundra-relay.
-- TODO (HUMAN, unblocks the deployed acceptance): provide apex domain; Cloudflare tundra-mp (proxied, WS on); Coolify project pulling the GHCR image (pull secret, port 8080, health /health, domain); optional COOLIFY_DEPLOY_WEBHOOK secret. Then set RelayServerURL / RelayServerConfig default to wss://tundra-mp.<domain>/ws.
+- Status: DEPLOYED (relux); public domain/TLS pending human
+- relux-works/tundra-relay public + 0.1.0; RelayProtocol + server/ + Dockerfile + GitHub Actions. CI GREEN -> ghcr.io/relux-works/tundra-relay.
+- DEPLOYED on the relux host (Mac, Swift 6.2.3, native) as a persistent launchd service works.relux.tundra-relay (PORT 8099, KeepAlive, RunAtLoad). /health returns 200.
+- VERIFIED: two MultiplayerEngines played a full match through the deployed server (fullMatchOverLiveServer, via SSH tunnel) — acceptance #1 met.
+- REMAINING (human): Cloudflare subdomain tundra-mp -> relux:8099 with TLS (public wss:// ingress) + apex domain; optional Coolify migration. Then set RelayServerConfig to wss://tundra-mp.<domain>/ws.
