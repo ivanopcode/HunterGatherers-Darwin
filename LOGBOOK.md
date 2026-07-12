@@ -3,6 +3,16 @@
 > Institutional memory. Concise, factual, high-signal.
 > Newest entries first. One block per insight.
 
+## 2026-07-12
+
+### — EPIC-07: server-backed multiplayer relay (SharePlay-compatible), code-complete + published
+- DESIGN: the server is a DUMB relay of OPAQUE payloads + membership (no game logic), so SharePlay and the relay share everything above `MultiplayerTransport`. `RelayFrame{targets, payload=encoded MultiplayerEnvelope}` is routed; the server never decodes envelopes → compat is automatic. All authority stays in `MultiplayerEngine`.
+- CODE (all green): `RelayProtocol` wire lib (zero-dep, Apple-free, 4/4 tests) published to **relux-works/tundra-relay 0.1.0**; app depends via git URL. `MultiplayerRelay` target — `RelayTransport: MultiplayerTransport` (actor) over a `WebSocketClient` abstraction (URLSessionWebSocketTask backend; NIO swappable for Windows), Apple-free (grep UIKit|GroupActivities|AppKit empty), 3/3 in-memory tests + a live-server real-WS e2e. Hummingbird 2 relay server (`server/`, `/ws?room&client`, `/health`) in the same repo. `MultiplayerEffect.startRelaySession(room:)` swaps the saga onto a relay engine; PlayerSetupView gains an "Online" mode + room-code lobby (iOS+macOS). Engine suite 26/26 + both app targets stay green.
+- STRUCTURE: `RelayProtocol` is the repo-root package; the Hummingbird server is a sibling `server/` package — so the iOS app graph never pulls SwiftNIO/Hummingbird.
+- CI: GitHub Actions builds+pushes `ghcr.io/relux-works/tundra-relay` on push to main. FIX: `Data(buffer:)` on a NIO ByteBuffer resolved via NIOFoundationCompat on macOS but was ambiguous on Linux → `Data(buffer.readableBytesView)`; CI now green.
+- BLOCKED (human, for the "two instances play via the DEPLOYED server" acceptance): provide the apex domain; Cloudflare subdomain `tundra-mp` (proxied, WS on); Coolify project pulling the GHCR image (pull secret, port 8080, health `/health`); optional `COOLIFY_DEPLOY_WEBHOOK` secret. Then point `RelayServerConfig` at `wss://tundra-mp.<domain>/ws`.
+- BRANCH: `feature/server-multiplayer` (builds on `feature/macos-target`); TBD merge to main.
+
 ## 2026-07-10
 
 ### — macOS UX pass 2: window chrome, sidebar toggle, keychain-free dev, tests green on macOS
