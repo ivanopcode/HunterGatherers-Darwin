@@ -19,10 +19,15 @@ let package = Package(
         .library(
             name: "MultiplayerSharePlay",
             targets: ["MultiplayerSharePlay"]
+        ),
+        .library(
+            name: "MultiplayerRelay",
+            targets: ["MultiplayerRelay"]
         )
     ],
     dependencies: [
-        .package(name: "HunterGatherersCore", path: "../HunterGatherersCore")
+        .package(name: "HunterGatherersCore", path: "../HunterGatherersCore"),
+        .package(name: "RelayProtocol", path: "../RelayProtocol")
     ],
     targets: [
         .target(
@@ -42,11 +47,27 @@ let package = Package(
             dependencies: ["MultiplayerAPI"],
             path: "Sources/SharePlay"
         ),
+        .target(
+            name: "MultiplayerRelay",
+            dependencies: [
+                "MultiplayerAPI",
+                .product(name: "RelayProtocol", package: "RelayProtocol")
+            ],
+            path: "Sources/Relay"
+        ),
         .testTarget(
             name: "MultiplayerCoreTests",
             dependencies: ["MultiplayerCore"],
             path: "Tests/MultiplayerCoreTests"
+        ),
+        .testTarget(
+            name: "MultiplayerRelayTests",
+            dependencies: [
+                "MultiplayerRelay",
+                "MultiplayerAPI",
+                .product(name: "RelayProtocol", package: "RelayProtocol")
+            ],
+            path: "Tests/MultiplayerRelayTests"
         )
     ]
 )
-
