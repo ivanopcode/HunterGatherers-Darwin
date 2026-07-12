@@ -20,7 +20,10 @@ public actor MultiplayerSaga: Relux.Saga {
         static let stabilizationDebounceSeconds: TimeInterval = 2.0
     }
 
-    private let engine: MultiplayerEngine
+    private var engine: MultiplayerEngine
+    /// Builds a relay-backed engine for a room code, for "Play Online". Optional so existing
+    /// SharePlay-only construction (and tests) need not provide it.
+    private let makeRelayEngine: (@Sendable (String) -> MultiplayerEngine)?
     private let lobbyIdentityStore: LobbyIdentityStore
     private let matchStore: any MultiplayerMatchPersisting
     private let networkMonitor: (any NetworkConnectionMonitoring)?
@@ -46,9 +49,11 @@ public actor MultiplayerSaga: Relux.Saga {
         lobbyIdentityStore: LobbyIdentityStore,
         matchStore: any MultiplayerMatchPersisting,
         networkMonitor: (any NetworkConnectionMonitoring)? = nil,
-        stabilizationDebounceSeconds: TimeInterval = NetworkStabilityConfig.stabilizationDebounceSeconds
+        stabilizationDebounceSeconds: TimeInterval = NetworkStabilityConfig.stabilizationDebounceSeconds,
+        makeRelayEngine: (@Sendable (String) -> MultiplayerEngine)? = nil
     ) {
         self.engine = engine
+        self.makeRelayEngine = makeRelayEngine
         self.lobbyIdentityStore = lobbyIdentityStore
         self.matchStore = matchStore
         self.networkMonitor = networkMonitor
@@ -79,6 +84,8 @@ public actor MultiplayerSaga: Relux.Saga {
         switch effect {
         case .startSharePlayListening:
             await startListening()
+        case let .startRelaySession(room):
+            await startRelaySession(room: room)
         case let .localNetworkStabilityChanged(isStable, reason):
             await handleLocalNetworkStabilityChanged(isStable: isStable, reason: reason)
         case .stop:
@@ -96,6 +103,23 @@ public actor MultiplayerSaga: Relux.Saga {
         case let .hostSharePlayMatch(sessionID):
             await hostSharePlayMatch(sessionID: sessionID)
         }
+    }
+
+    /// Starts (or joins) a server-relay session for a room code: stops any current engine, swaps the
+    /// engine onto the relay transport, and enters the shared lobby/match flow.
+    private func startRelaySession(room: String) async {
+        guard let makeRelayEngine else {
+            await dispatcher.actions { MultiplayerAction.setLastError("Online play is unavailable in this build.") }
+            return
+        }
+        let trimmed = room.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            await dispatcher.actions { MultiplayerAction.setLastError("Enter a room code to play online.") }
+            return
+        }
+        await stop()
+        engine = makeRelayEngine(trimmed)
+        await startListening()
     }
 
     private func startListening() async {

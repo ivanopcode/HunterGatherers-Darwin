@@ -246,11 +246,22 @@ private extension HunterGatherers.Registry {
         }
 
         ioc.register(MultiplayerSaga.self, lifecycle: .container) {
-            MultiplayerSaga(
+            let relayProvider = resolve(RelayTransportProvider.self)
+            let localClientID = resolve(ClientIDProvider.self).clientID
+            let matchStore = resolve(MultiplayerMatchStore.self)
+            return MultiplayerSaga(
                 engine: resolve(MultiplayerEngine.self),
                 lobbyIdentityStore: resolve(LobbyIdentityStore.self),
-                matchStore: resolve(MultiplayerMatchStore.self),
-                networkMonitor: resolve((any NetworkConnectionMonitoring).self)
+                matchStore: matchStore,
+                networkMonitor: resolve((any NetworkConnectionMonitoring).self),
+                makeRelayEngine: { room in
+                    MultiplayerEngine(
+                        transport: relayProvider.makeTransport(room: room),
+                        localClientID: localClientID,
+                        validator: GameCommandValidator(),
+                        matchStore: matchStore
+                    )
+                }
             )
         }
 
