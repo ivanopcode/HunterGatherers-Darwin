@@ -5,6 +5,12 @@
 
 ## 2026-07-12
 
+### — Public wss ingress via a Cloudflare quick tunnel — all EPIC-07 acceptance criteria met
+- INGRESS: installed `cloudflared` on relux (brew) and ran a Quick Tunnel (`cloudflared tunnel --url http://localhost:8099`) → a free public TLS URL (`https://<random>.trycloudflare.com`), no domain/account required. The deployed relay is now reachable over the public internet as `wss://<random>.trycloudflare.com/ws`.
+- VERIFIED over the internet: public `/health` → HTTP 200, and `fullMatchOverLiveServer` (two `MultiplayerEngine`s over the PUBLIC wss endpoint) is green — two instances play a full match through the publicly-deployed server.
+- ACCEPTANCE: all four met — #1 (deployed two-instance full match), #2 (engine tests over RelayTransport), #3 (CI→GHCR green + public wss connects + /health 200), #4 (grep Apple-free empty).
+- NOTE: the quick-tunnel URL is EPHEMERAL (changes if cloudflared restarts). For a stable `wss://tundra-mp.<domain>/ws`, the user provides an apex domain + a named Cloudflare tunnel / DNS → relux:8099, then points `RelayServerConfig` there. Optional: migrate the service to Coolify.
+
 ### — Deployed the relay server on the relux host; verified a full match through it
 - DEPLOY: the `relux` host is a Mac (`e11-1.macminivault.com`, user `administrator`) with Swift 6.2.3 — no clear Coolify/Docker daemon, so deployed NATIVELY: cloned relux-works/tundra-relay, `swift build -c release`, and installed a persistent launchd service `works.relux.tundra-relay` (PORT 8099, KeepAlive + RunAtLoad → survives crash + reboot). `/health` → 200.
 - VERIFY (acceptance #1): added `fullMatchOverLiveServer` (env-gated by RELAY_E2E_URL) — two `MultiplayerEngine`s over `RelayTransport` join the same room on the DEPLOYED server via live WebSockets (through an SSH tunnel), the client syncs to the host manifest, and a committed command propagates to both. Green. So two instances play a full match through the deployed server.
