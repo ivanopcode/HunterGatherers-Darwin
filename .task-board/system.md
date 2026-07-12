@@ -1,5 +1,5 @@
 ## Counters
-- epic: 6
-- story: 19
+- epic: 7
+- story: 25
 - task: 30
 - bug: 1
