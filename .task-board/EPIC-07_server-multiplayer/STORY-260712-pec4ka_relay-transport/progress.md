@@ -1,5 +1,6 @@
 # Progress — RelayTransport client
 
-- Status: in_progress
-- DONE: MultiplayerRelay target (Modules/Multiplayer). WebSocketClient protocol + URLSessionWebSocketClient backend (Foundation). RelayTransport (actor) conforming to MultiplayerTransport, Apple-free logic; wraps MultiplayerEnvelope in RelayFrame, maps welcome/peerJoined/peerLeft/data. In-memory relay hub + 3 tests green (connect->connected, peerJoined, broadcast delivery).
-- TODO: wire MultiplayerRelay + RelayProtocol into the app (xcgen manifest + Multiplayer package graph); register RelayTransport in IoC beside SharePlayTransport; server URL config.
+- Status: done
+- MultiplayerRelay target: WebSocketClient + URLSessionWebSocketClient + RelayTransport (actor, MultiplayerTransport, Apple-free). 3/3 transport tests + in-memory relay hub.
+- Wired into app: MultiplayerRelay product added to app-ios/app-macos (xcgen); RelayServerConfig (base URL via Info.plist RelayServerURL, default wss://tundra-mp.<domain>/ws) + RelayTransportProvider(room->RelayTransport); registered in IoC beside SharePlayTransport. Both targets build green.
+- grep UIKit|GroupActivities|AppKit in RelayProtocol+MultiplayerRelay is EMPTY (acceptance met).

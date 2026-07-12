@@ -217,6 +217,17 @@ private extension HunterGatherers.Registry {
             SharePlayTransport()
         }
 
+        ioc.register(RelayServerConfig.self, lifecycle: .container) {
+            RelayServerConfig.default
+        }
+
+        ioc.register(RelayTransportProvider.self, lifecycle: .container) {
+            RelayTransportProvider(
+                config: resolve(RelayServerConfig.self),
+                clientID: resolve(ClientIDProvider.self).clientID
+            )
+        }
+
         ioc.register(MultiplayerMatchStore.self, lifecycle: .container) {
             MultiplayerMatchStore()
         }

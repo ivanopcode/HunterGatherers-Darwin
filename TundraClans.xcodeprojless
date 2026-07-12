@@ -424,6 +424,10 @@
           "product": "MultiplayerSharePlay"
         },
         {
+          "package": "local-multiplayer",
+          "product": "MultiplayerRelay"
+        },
+        {
           "package": "local-swift-collections",
           "product": "Collections"
         }
@@ -568,6 +572,10 @@
         {
           "package": "local-multiplayer",
           "product": "MultiplayerSharePlay"
+        },
+        {
+          "package": "local-multiplayer",
+          "product": "MultiplayerRelay"
         },
         {
           "package": "local-swift-collections",
