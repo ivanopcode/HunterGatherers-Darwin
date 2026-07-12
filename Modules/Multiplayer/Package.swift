@@ -27,7 +27,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "HunterGatherersCore", path: "../HunterGatherersCore"),
-        .package(name: "RelayProtocol", path: "../RelayProtocol")
+        .package(name: "tundra-relay", path: "../../tundra-relay")
     ],
     targets: [
         .target(
@@ -51,7 +51,7 @@ let package = Package(
             name: "MultiplayerRelay",
             dependencies: [
                 "MultiplayerAPI",
-                .product(name: "RelayProtocol", package: "RelayProtocol")
+                .product(name: "RelayProtocol", package: "tundra-relay")
             ],
             path: "Sources/Relay"
         ),
@@ -65,7 +65,7 @@ let package = Package(
             dependencies: [
                 "MultiplayerRelay",
                 "MultiplayerAPI",
-                .product(name: "RelayProtocol", package: "RelayProtocol")
+                .product(name: "RelayProtocol", package: "tundra-relay")
             ],
             path: "Tests/MultiplayerRelayTests"
         )
