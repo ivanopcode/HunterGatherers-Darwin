@@ -1,6 +1,6 @@
 # Progress — EPIC-07 Server Multiplayer
 
-- Status: code-complete; deploy human-gated
+- Status: DONE — server deployed, public wss live, all 4 acceptance criteria met (stable domain optional)
 - Goal set via /goal (agentic loop). Subdomain: tundra-mp.<domain> (pending apex).
 
 ## Log
