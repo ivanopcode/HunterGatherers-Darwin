@@ -1,5 +1,4 @@
 # Progress — RelayProtocol wire types
 
-- Status: done (local package Modules/RelayProtocol; to be extracted to relux-works/tundra-relay later).
-- RelayFrame{targets:[RelayPeerID]?, payload:Data(opaque)}, RelayUpstream.data, RelayDownstream.{welcome,peerJoined,peerLeft,data}, RelayPeerID/RelayClientID, RelayCoding (JSON). Zero deps, Apple-free.
-- 4/4 round-trip Codable tests pass (swift test).
+- Status: done
+- Lives in relux-works/tundra-relay (root package, product RelayProtocol), tagged 0.1.0. App depends via git URL (from 0.1.0). 4/4 round-trip tests. Zero deps, Apple-free.

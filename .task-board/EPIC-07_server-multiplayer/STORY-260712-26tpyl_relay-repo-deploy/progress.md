@@ -1,5 +1,5 @@
 # Progress — Repo + CI + Coolify deploy
 
 - Status: in_progress
-- DONE (code): tundra-relay/ self-contained layout (RelayProtocol root pkg + server/ subpkg). Dockerfile (multi-stage), GitHub Actions (build+push ghcr.io/relux-works/tundra-relay, optional Coolify webhook), README with one-time human steps.
-- TODO: create relux-works/tundra-relay repo + push tundra-relay/ contents; repoint app dep from local path to git URL (tagged); then HUMAN: Cloudflare tundra-mp, Coolify project, GHCR secret, provide domain.
+- DONE: relux-works/tundra-relay created + pushed (public) + tagged 0.1.0. Contains RelayProtocol (root) + server/ (Hummingbird) + Dockerfile + GitHub Actions (GHCR) + README. App repointed to the git URL.
+- TODO (HUMAN): Cloudflare subdomain tundra-mp (proxied, WS on) + provide apex domain; Coolify project on relux host pulling ghcr.io/relux-works/tundra-relay (GHCR pull secret, port 8080, health /health); optional COOLIFY_DEPLOY_WEBHOOK secret. Then the DEPLOYED acceptance criteria can pass.
