@@ -16,14 +16,22 @@ import UIKit
 /// - routes committed multiplayer commands into `GameLoopSaga` by dispatching `GameEffect`s
 /// - coordinates recovery flows (full resync) when the engine reports a desync
 public actor MultiplayerSaga: Relux.Saga {
+    private enum ActiveEngine {
+        case sharePlay
+        case relay(roomCode: String)
+    }
+
     private enum NetworkStabilityConfig {
         static let stabilizationDebounceSeconds: TimeInterval = 2.0
     }
 
     private var engine: MultiplayerEngine
+    /// Builds a fresh SharePlay engine after Online mode has stopped. A fresh transport is needed
+    /// because a stopped GroupActivities session listener cannot replay its prior connection event.
+    private let makeSharePlayEngine: (@Sendable () -> MultiplayerEngine)?
     /// Builds a relay-backed engine for a room code, for "Play Online". Optional so existing
     /// SharePlay-only construction (and tests) need not provide it.
-    private let makeRelayEngine: (@Sendable (String) -> MultiplayerEngine)?
+    private let makeRelayEngine: (@Sendable (String) throws -> MultiplayerEngine)?
     private let lobbyIdentityStore: LobbyIdentityStore
     private let matchStore: any MultiplayerMatchPersisting
     private let networkMonitor: (any NetworkConnectionMonitoring)?
@@ -43,6 +51,7 @@ public actor MultiplayerSaga: Relux.Saga {
     private var lastNetworkStatus: NetworkConnectionStatus?
     private var isNetworkStable: Bool = true
     private var lastReportedNetworkStabilitySessionID: UUID?
+    private var activeEngine: ActiveEngine = .sharePlay
 
     init(
         engine: MultiplayerEngine,
@@ -50,9 +59,11 @@ public actor MultiplayerSaga: Relux.Saga {
         matchStore: any MultiplayerMatchPersisting,
         networkMonitor: (any NetworkConnectionMonitoring)? = nil,
         stabilizationDebounceSeconds: TimeInterval = NetworkStabilityConfig.stabilizationDebounceSeconds,
-        makeRelayEngine: (@Sendable (String) -> MultiplayerEngine)? = nil
+        makeSharePlayEngine: (@Sendable () -> MultiplayerEngine)? = nil,
+        makeRelayEngine: (@Sendable (String) throws -> MultiplayerEngine)? = nil
     ) {
         self.engine = engine
+        self.makeSharePlayEngine = makeSharePlayEngine
         self.makeRelayEngine = makeRelayEngine
         self.lobbyIdentityStore = lobbyIdentityStore
         self.matchStore = matchStore
@@ -83,13 +94,13 @@ public actor MultiplayerSaga: Relux.Saga {
 
         switch effect {
         case .startSharePlayListening:
-            await startListening()
+            await startSharePlayListening()
         case let .startRelaySession(room):
             await startRelaySession(room: room)
         case let .localNetworkStabilityChanged(isStable, reason):
             await handleLocalNetworkStabilityChanged(isStable: isStable, reason: reason)
         case .stop:
-            await stop()
+            await stopCurrentEngine()
         case .leaveSession:
             await leaveSession()
         case .endMatch:
@@ -100,8 +111,8 @@ public actor MultiplayerSaga: Relux.Saga {
             await forceResync()
         case let .updateLobby(displayName, preferredColor, isReady):
             await updateLobby(displayName: displayName, preferredColor: preferredColor, isReady: isReady)
-        case let .hostSharePlayMatch(sessionID):
-            await hostSharePlayMatch(sessionID: sessionID)
+        case let .hostMultiplayerMatch(sessionID):
+            await hostMultiplayerMatch(sessionID: sessionID)
         }
     }
 
@@ -112,29 +123,65 @@ public actor MultiplayerSaga: Relux.Saga {
             await dispatcher.actions { MultiplayerAction.setLastError("Online play is unavailable in this build.") }
             return
         }
-        let trimmed = room.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+        let normalizedRoom = OnlineRoomCode.normalize(room)
+        guard !normalizedRoom.isEmpty else {
             await dispatcher.actions { MultiplayerAction.setLastError("Enter a room code to play online.") }
             return
         }
-        await stop()
-        engine = makeRelayEngine(trimmed)
-        await startListening()
+        let relayEngine: MultiplayerEngine
+        do {
+            relayEngine = try makeRelayEngine(normalizedRoom)
+        } catch {
+            await reportError(error.localizedDescription)
+            return
+        }
+
+        await stopCurrentEngine()
+        engine = relayEngine
+        activeEngine = .relay(roomCode: normalizedRoom)
+        let initialSnapshot = await relayEngine.currentSnapshot()
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions {
+            MultiplayerAction.setActiveTransport(.online(roomCode: normalizedRoom))
+            MultiplayerAction.setSnapshot(initialSnapshot)
+        }
+        await startListening(failureContext: "online session")
     }
 
-    private func startListening() async {
+    private func startSharePlayListening() async {
+        if case .relay = activeEngine {
+            guard let makeSharePlayEngine else {
+                await reportError("SharePlay is unavailable until the app restarts.")
+                return
+            }
+            let sharePlayEngine = makeSharePlayEngine()
+            await stopCurrentEngine()
+            engine = sharePlayEngine
+            activeEngine = .sharePlay
+            let initialSnapshot = await sharePlayEngine.currentSnapshot()
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions {
+                MultiplayerAction.setActiveTransport(.sharePlay)
+                MultiplayerAction.setSnapshot(initialSnapshot)
+            }
+        }
+        await startListening(failureContext: "SharePlay listener")
+    }
+
+    private func startListening(failureContext: String) async {
         guard engineTask == nil else { return }
 
         do {
             try await engine.startClient()
         } catch {
-            await reportError("Failed to start SharePlay listener: \(error)")
+            await reportError("Failed to start \(failureContext): \(error)")
             return
         }
 
+        let observedEngine = engine
         let dispatcher = await self.dispatcher
         engineTask = Task {
-            for await event in await engine.events {
+            for await event in await observedEngine.events {
                 guard !Task.isCancelled else { break }
                 switch event {
                 case let .snapshot(snapshot):
@@ -144,6 +191,7 @@ public actor MultiplayerSaga: Relux.Saga {
                     await self.maybeClearOptimisticPlacementOnPauseTransition(previous: previous, current: snapshot)
                     await self.maybeSyncNetworkStabilityForMatchStart(previous: previous, current: snapshot)
                     await self.maybeHandleLostMatch(from: snapshot)
+                    await self.maybeReportDisconnect(from: snapshot)
                     await self.maybeSendDefaultLobbyUpdate(from: snapshot)
                     await self.maybeStartGame(from: snapshot)
                 case let .rejected(commandID, reason):
@@ -183,6 +231,12 @@ public actor MultiplayerSaga: Relux.Saga {
         }
     }
 
+    private func maybeReportDisconnect(from snapshot: MultiplayerSnapshot) async {
+        guard case let .disconnected(reason) = snapshot.connection, let reason else { return }
+        let dispatcher = await self.dispatcher
+        await dispatcher.actions { MultiplayerAction.setLastError(reason.message) }
+    }
+
     private func handleNeedsFullResync(reason: String) async {
         let snapshot = await engine.currentSnapshot()
         guard let manifest = snapshot.manifest else { return }
@@ -213,7 +267,7 @@ public actor MultiplayerSaga: Relux.Saga {
         }
     }
 
-    private func stop() async {
+    private func stopCurrentEngine(clearError: Bool = true) async {
         engineTask?.cancel()
         engineTask = nil
         networkMonitorTask?.cancel()
@@ -228,8 +282,10 @@ public actor MultiplayerSaga: Relux.Saga {
         didSendInitialLobbyUpdate = false
         lastSnapshot = nil
 
-        let dispatcher = await self.dispatcher
-        await dispatcher.actions { MultiplayerAction.setLastError(nil) }
+        if clearError {
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions { MultiplayerAction.setLastError(nil) }
+        }
     }
 
     private func handleLocalNetworkStabilityChanged(isStable: Bool, reason: String?) async {
@@ -357,6 +413,13 @@ public actor MultiplayerSaga: Relux.Saga {
     }
 
     private func leaveSession() async {
+        if case .relay = activeEngine {
+            let dispatcher = await self.dispatcher
+            await dispatcher.actions { UI.GameBoard.Action.resetToSetup }
+            await startSharePlayListening()
+            return
+        }
+
         let snapshot = await engine.currentSnapshot()
         if case .connected = snapshot.connection, snapshot.hostClientID == snapshot.localClientID {
             // SharePlay is transport-scoped; if the elected host leaves, end the session for everyone to avoid
@@ -453,7 +516,7 @@ public actor MultiplayerSaga: Relux.Saga {
         }
     }
 
-    private func hostSharePlayMatch(sessionID: UUID) async {
+    private func hostMultiplayerMatch(sessionID: UUID) async {
         let snapshot = await engine.currentSnapshot()
 
         guard case let .connected(_, peers) = snapshot.connection else {

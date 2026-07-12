@@ -507,7 +507,12 @@
         ]
       },
       "sources": [
-        "HunterGatherers-iOS/App",
+        {
+          "excludes": [
+            "Configs/Info-macOS.plist"
+          ],
+          "path": "HunterGatherers-iOS/App"
+        },
         {
           "buildPhase": "resources",
           "group": "Specs",
@@ -636,7 +641,12 @@
         ]
       },
       "sources": [
-        "HunterGatherers-iOS/App",
+        {
+          "excludes": [
+            "Configs/Info.plist"
+          ],
+          "path": "HunterGatherers-iOS/App"
+        },
         {
           "buildPhase": "resources",
           "group": "Specs",
@@ -760,7 +770,8 @@
           "BUNDLE_LOADER": "$(TEST_HOST)",
           "GENERATE_INFOPLIST_FILE": "YES",
           "PRODUCT_MODULE_NAME": "TundraClansUnitTests",
-          "HOST_PRODUCT_MODULE_NAME": "TundraClans"
+          "HOST_PRODUCT_MODULE_NAME": "TundraClans",
+          "TEST_TARGET_NAME": "app-ios"
         },
         "groups": [
           "compilerSettings"

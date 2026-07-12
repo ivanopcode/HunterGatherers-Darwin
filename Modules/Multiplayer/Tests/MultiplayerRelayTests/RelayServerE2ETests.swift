@@ -28,35 +28,39 @@ struct RelayServerE2ETests {
         }
     }
 
-    private func awaitConnected(_ transport: RelayTransport) async {
-        _ = await withTaskGroup(of: Bool.self) { group in
+    private func awaitConnected(_ transport: RelayTransport) async -> PeerID? {
+        await withTaskGroup(of: PeerID?.self) { group in
             group.addTask {
-                for await e in transport.events { if case .connected = e { return true } }
-                return false
+                for await event in transport.events {
+                    if case let .connected(localPeer, _) = event { return localPeer }
+                }
+                return nil
             }
-            group.addTask { try? await Task.sleep(nanoseconds: 4_000_000_000); return false }
-            let r = await group.next() ?? false
+            group.addTask { try? await Task.sleep(nanoseconds: 4_000_000_000); return nil }
+            let result = await group.next() ?? nil
             group.cancelAll()
-            return r
+            return result
         }
     }
 
-    @Test func liveServerRelaysEnvelopeEndToEnd() async throws {
-        guard let raw = ProcessInfo.processInfo.environment["RELAY_E2E_URL"],
-              let base = URL(string: raw) else {
-            return // skipped: no live server configured
-        }
+    @Test(.enabled(
+        if: ProcessInfo.processInfo.environment["RELAY_E2E_URL"] != nil,
+        "Set RELAY_E2E_URL to run against a deployed relay."
+    ))
+    func liveServerRelaysEnvelopeEndToEnd() async throws {
+        let raw = try #require(ProcessInfo.processInfo.environment["RELAY_E2E_URL"])
+        let base = try #require(URL(string: raw))
 
         let alice = RelayTransport(socket: URLSessionWebSocketClient(url: url(base, client: "alice")))
         let bob = RelayTransport(socket: URLSessionWebSocketClient(url: url(base, client: "bob")))
         try await alice.connect()
         try await bob.connect()
-        await awaitConnected(alice)
-        await awaitConnected(bob)
+        let alicePeer = try #require(await awaitConnected(alice))
+        _ = try #require(await awaitConnected(bob))
 
         let envelope = MultiplayerEnvelope(
             sessionID: UUID(),
-            sender: PeerID("alice"),
+            sender: alicePeer,
             payload: .syncRequest(SyncRequestPayload(fromSeq: 42))
         )
         try await alice.broadcast(envelope)

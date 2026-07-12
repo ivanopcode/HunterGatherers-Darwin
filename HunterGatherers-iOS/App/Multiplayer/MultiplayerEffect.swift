@@ -41,6 +41,6 @@ enum MultiplayerEffect: Relux.Effect {
     /// Ends the active match (host broadcasts to all; non-host leaves the session locally).
     case endMatch
 
-    /// Host-only: starts a SharePlay match by generating a session manifest and broadcasting it.
-    case hostSharePlayMatch(sessionID: UUID)
+    /// Host-only: starts a match on whichever multiplayer transport is active.
+    case hostMultiplayerMatch(sessionID: UUID)
 }

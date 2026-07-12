@@ -5,6 +5,16 @@ import MultiplayerCore
 import MultiplayerAPI
 import HunterGatherersCore
 
+enum MultiplayerTransportSelection: Sendable, Equatable {
+    case sharePlay
+    case online(roomCode: String)
+
+    var onlineRoomCode: String? {
+        guard case let .online(roomCode) = self else { return nil }
+        return roomCode
+    }
+}
+
 @MainActor
 final class MultiplayerState: Relux.HybridState, ObservableObject {
     private let localClientID: ClientID
@@ -25,6 +35,7 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
     )
 
     @Published private(set) var lastError: String?
+    @Published private(set) var activeTransport: MultiplayerTransportSelection = .sharePlay
 
     var isInSession: Bool {
         if case .connected = snapshot.connection { return true }
@@ -69,6 +80,8 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
             self.snapshot = snapshot
         case let .setLastError(message):
             lastError = message
+        case let .setActiveTransport(transport):
+            activeTransport = transport
         case .none:
             break
         }
@@ -90,5 +103,6 @@ final class MultiplayerState: Relux.HybridState, ObservableObject {
             lastAppliedSeq: 0
         )
         lastError = nil
+        activeTransport = .sharePlay
     }
 }

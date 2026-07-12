@@ -86,14 +86,15 @@ struct EngineOverRelayTests {
         await client.stop()
     }
 
-    /// Full match over a REAL deployed relay server (env-gated by RELAY_E2E_URL). Two engines join
-    /// the same room over live WebSockets, the client syncs to the host manifest, and a committed
-    /// command propagates to both — i.e. two instances play a match through the deployed server.
-    @Test func fullMatchOverLiveServer() async throws {
-        guard let raw = ProcessInfo.processInfo.environment["RELAY_E2E_URL"],
-              let base = URL(string: raw) else {
-            return // skipped: no live server configured
-        }
+    /// Two real engines join a deployed relay over WebSockets, sync a manifest, and commit a command.
+    /// This is a live engine/transport smoke test; it intentionally does not claim full app-match coverage.
+    @Test(.enabled(
+        if: ProcessInfo.processInfo.environment["RELAY_E2E_URL"] != nil,
+        "Set RELAY_E2E_URL to run against a deployed relay."
+    ))
+    func committedCommandPropagatesOverLiveServer() async throws {
+        let raw = try #require(ProcessInfo.processInfo.environment["RELAY_E2E_URL"])
+        let base = try #require(URL(string: raw))
         func transport(_ clientID: String) -> RelayTransport {
             var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
             var items = components.queryItems ?? []

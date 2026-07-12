@@ -2,6 +2,20 @@ import Foundation
 import MultiplayerAPI
 import MultiplayerRelay
 
+enum RelayServerConfigError: LocalizedError, Equatable {
+    case notConfigured
+    case invalidWebSocketURL
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            return "Online play server is not configured for this build. Set RelayServerURL to a deployed wss endpoint."
+        case .invalidWebSocketURL:
+            return "RelayServerURL must be a valid ws or wss URL."
+        }
+    }
+}
+
 /// Configuration for the WebSocket relay server.
 ///
 /// The base URL defaults to the deployed relay and can be overridden per build/scheme via the
@@ -20,15 +34,29 @@ struct RelayServerConfig {
     }()
 
     /// Builds the per-session socket URL: `wss://…/ws?room=<code>&client=<clientID>`.
-    func socketURL(room: String, clientID: String) -> URL {
-        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
-            return baseURL
+    func socketURL(room: String, clientID: String) throws -> URL {
+        guard let scheme = baseURL.scheme?.lowercased(),
+              scheme == "ws" || scheme == "wss",
+              let host = baseURL.host,
+              !host.isEmpty else {
+            throw RelayServerConfigError.invalidWebSocketURL
         }
-        var items = components.queryItems ?? []
+        guard !host.hasSuffix(".example.com"), host != "example.com" else {
+            throw RelayServerConfigError.notConfigured
+        }
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            throw RelayServerConfigError.invalidWebSocketURL
+        }
+        var items = (components.queryItems ?? []).filter { item in
+            item.name != "room" && item.name != "client"
+        }
         items.append(URLQueryItem(name: "room", value: room))
         items.append(URLQueryItem(name: "client", value: clientID))
         components.queryItems = items
-        return components.url ?? baseURL
+        guard let url = components.url else {
+            throw RelayServerConfigError.invalidWebSocketURL
+        }
+        return url
     }
 }
 
@@ -38,8 +66,8 @@ struct RelayTransportProvider {
     let config: RelayServerConfig
     let clientID: ClientID
 
-    func makeTransport(room: String) -> RelayTransport {
-        let url = config.socketURL(room: room, clientID: clientID.rawValue)
+    func makeTransport(room: String) throws -> RelayTransport {
+        let url = try config.socketURL(room: room, clientID: clientID.rawValue)
         return RelayTransport(socket: URLSessionWebSocketClient(url: url))
     }
 }

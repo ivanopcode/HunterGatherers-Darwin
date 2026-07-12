@@ -26,6 +26,25 @@ struct RelayTransportTests {
         }
     }
 
+    private func awaitEnvelope(
+        _ transport: RelayTransport,
+        timeout: Duration = .milliseconds(300)
+    ) async -> MultiplayerEnvelope? {
+        await withTaskGroup(of: MultiplayerEnvelope?.self) { group in
+            group.addTask {
+                for await envelope in transport.incomingEnvelopes { return envelope }
+                return nil
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let result = await group.next() ?? nil
+            group.cancelAll()
+            return result
+        }
+    }
+
     @Test func connectEmitsConnectedWithLocalPeer() async throws {
         let hub = InMemoryRelayHub()
         let transport = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "alice"))
@@ -36,7 +55,7 @@ struct RelayTransportTests {
             Issue.record("expected .connected event")
             return
         }
-        #expect(localPeer == PeerID("alice"))
+        #expect(localPeer.rawValue.hasPrefix("alice:"))
         #expect(peers.isEmpty)
         await transport.disconnect()
     }
@@ -55,7 +74,7 @@ struct RelayTransportTests {
             Issue.record("expected alice to observe bob joining")
             return
         }
-        #expect(peer == PeerID("bob"))
+        #expect(peer.rawValue.hasPrefix("bob:"))
         await alice.disconnect()
         await bob.disconnect()
     }
@@ -65,31 +84,81 @@ struct RelayTransportTests {
         let alice = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "alice"))
         let bob = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "bob"))
         try await alice.connect()
+        let aliceConnected = await awaitEvent(alice) { if case .connected = $0 { return true }; return false }
+        guard case let .connected(alicePeer, _)? = aliceConnected else {
+            Issue.record("expected alice to connect")
+            return
+        }
         try await bob.connect()
         _ = await awaitEvent(bob) { if case .connected = $0 { return true }; return false }
 
         let envelope = MultiplayerEnvelope(
             sessionID: UUID(),
-            sender: PeerID("alice"),
+            sender: alicePeer,
             payload: .syncRequest(SyncRequestPayload(fromSeq: 7))
         )
         try await alice.broadcast(envelope)
 
-        let received = await withTaskGroup(of: MultiplayerEnvelope?.self) { group in
-            group.addTask {
-                for await incoming in bob.incomingEnvelopes { return incoming }
-                return nil
-            }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                return nil
-            }
-            let result = await group.next() ?? nil
-            group.cancelAll()
-            return result
-        }
+        let received = await awaitEnvelope(bob, timeout: .seconds(2))
         #expect(received == envelope)
         await alice.disconnect()
+        await bob.disconnect()
+    }
+
+    @Test func targetedSendRejectsUnknownPeer() async throws {
+        let hub = InMemoryRelayHub()
+        let alice = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "alice"))
+        try await alice.connect()
+        let connected = await awaitEvent(alice) { if case .connected = $0 { return true }; return false }
+        guard case let .connected(alicePeer, _)? = connected else {
+            Issue.record("expected alice to connect")
+            return
+        }
+
+        let envelope = MultiplayerEnvelope(
+            sessionID: UUID(),
+            sender: alicePeer,
+            payload: .syncRequest(SyncRequestPayload(fromSeq: 1))
+        )
+
+        do {
+            try await alice.send(envelope, to: [PeerID("missing")])
+            Issue.record("expected peerNotFound")
+        } catch let error as MultiplayerTransportError {
+            #expect(error == .peerNotFound(PeerID("missing")))
+        }
+
+        await alice.disconnect()
+    }
+
+    @Test func dropsPayloadWhoseEmbeddedSenderDoesNotMatchRelaySender() async throws {
+        let hub = InMemoryRelayHub()
+        let bob = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "bob"))
+        try await bob.connect()
+        let connected = await awaitEvent(bob) { if case .connected = $0 { return true }; return false }
+        guard case let .connected(bobPeer, _)? = connected else {
+            Issue.record("expected bob to connect")
+            return
+        }
+
+        let attacker = InMemoryWebSocketClient(hub: hub, clientID: "mallory")
+        try await attacker.connect()
+        _ = await awaitEvent(bob) { if case .peerJoined = $0 { return true }; return false }
+
+        let forgedEnvelope = MultiplayerEnvelope(
+            sessionID: UUID(),
+            sender: bobPeer,
+            payload: .matchEnded(MatchEndedPayload(endedByClientID: ClientID("mallory")))
+        )
+        let frame = RelayFrame(
+            targets: [RelayPeerID(bobPeer.rawValue)],
+            payload: try RelayCoding.encode(forgedEnvelope)
+        )
+        try await attacker.send(try RelayCoding.encode(RelayUpstream.data(frame)))
+
+        #expect(await awaitEnvelope(bob) == nil)
+
+        await attacker.close()
         await bob.disconnect()
     }
 }

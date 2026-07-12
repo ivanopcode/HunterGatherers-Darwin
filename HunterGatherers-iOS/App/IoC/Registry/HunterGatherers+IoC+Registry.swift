@@ -254,9 +254,17 @@ private extension HunterGatherers.Registry {
                 lobbyIdentityStore: resolve(LobbyIdentityStore.self),
                 matchStore: matchStore,
                 networkMonitor: resolve((any NetworkConnectionMonitoring).self),
+                makeSharePlayEngine: {
+                    MultiplayerEngine(
+                        transport: SharePlayTransport(),
+                        localClientID: localClientID,
+                        validator: GameCommandValidator(),
+                        matchStore: matchStore
+                    )
+                },
                 makeRelayEngine: { room in
                     MultiplayerEngine(
-                        transport: relayProvider.makeTransport(room: room),
+                        transport: try relayProvider.makeTransport(room: room),
                         localClientID: localClientID,
                         validator: GameCommandValidator(),
                         matchStore: matchStore

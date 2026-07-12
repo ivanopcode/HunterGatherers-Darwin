@@ -1,5 +1,6 @@
 import Foundation
 import RelayProtocol
+import MultiplayerAPI
 import MultiplayerRelay
 
 /// In-memory relay hub mirroring the server's routing semantics (welcome, membership, opaque
@@ -8,7 +9,8 @@ import MultiplayerRelay
 actor InMemoryRelayHub {
     private var clients: [RelayPeerID: @Sendable (Data) -> Void] = [:]
 
-    func join(peer: RelayPeerID, deliver: @escaping @Sendable (Data) -> Void) {
+    func join(clientID: RelayClientID, deliver: @escaping @Sendable (Data) -> Void) -> RelayPeerID {
+        let peer = RelayPeerID("\(clientID.value):\(UUID().uuidString)")
         let existing = Array(clients.keys)
         clients[peer] = deliver
         if let welcome = try? RelayCoding.encode(RelayDownstream.welcome(localPeer: peer, peers: existing)) {
@@ -17,6 +19,7 @@ actor InMemoryRelayHub {
         if let joined = try? RelayCoding.encode(RelayDownstream.peerJoined(peer)) {
             for (id, other) in clients where id != peer { other(joined) }
         }
+        return peer
     }
 
     func leave(peer: RelayPeerID) {
@@ -37,7 +40,8 @@ actor InMemoryRelayHub {
 /// A `WebSocketClient` that talks to an `InMemoryRelayHub` instead of a real socket.
 final class InMemoryWebSocketClient: WebSocketClient, @unchecked Sendable {
     private let hub: InMemoryRelayHub
-    private let peer: RelayPeerID
+    private let clientID: RelayClientID
+    private var peer: RelayPeerID?
     private let incomingStream: AsyncStream<Data>
     private let incomingContinuation: AsyncStream<Data>.Continuation
 
@@ -45,21 +49,25 @@ final class InMemoryWebSocketClient: WebSocketClient, @unchecked Sendable {
 
     init(hub: InMemoryRelayHub, clientID: String) {
         self.hub = hub
-        self.peer = RelayPeerID(clientID)
+        self.clientID = RelayClientID(clientID)
         (incomingStream, incomingContinuation) = AsyncStream<Data>.makeStream()
     }
 
     func connect() async throws {
         let continuation = incomingContinuation
-        await hub.join(peer: peer) { data in continuation.yield(data) }
+        peer = await hub.join(clientID: clientID) { data in continuation.yield(data) }
     }
 
     func send(_ data: Data) async throws {
+        guard let peer else { throw MultiplayerTransportError.notConnected }
         await hub.route(from: peer, upstream: data)
     }
 
     func close() async {
-        await hub.leave(peer: peer)
+        if let peer {
+            await hub.leave(peer: peer)
+            self.peer = nil
+        }
         incomingContinuation.finish()
     }
 }
