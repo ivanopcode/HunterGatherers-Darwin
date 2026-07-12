@@ -105,6 +105,39 @@ struct RelayTransportTests {
         await bob.disconnect()
     }
 
+    @Test func stampedDataInfersMembershipWhenPeerJoinedIsMissed() async throws {
+        let hub = InMemoryRelayHub()
+        await hub.suppressNextPeerJoined(for: RelayClientID("alice"))
+        let alice = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "alice"))
+        let bob = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "bob"))
+
+        try await alice.connect()
+        _ = await awaitEvent(alice) { if case .connected = $0 { return true }; return false }
+        try await bob.connect()
+        let bobConnected = await awaitEvent(bob) { if case .connected = $0 { return true }; return false }
+        guard case let .connected(bobPeer, _)? = bobConnected else {
+            Issue.record("expected bob to connect")
+            return
+        }
+
+        let envelope = MultiplayerEnvelope(
+            sessionID: UUID(),
+            sender: bobPeer,
+            payload: .hello(HelloPayload(clientID: "bob", displayName: "Bob"))
+        )
+        try await bob.broadcast(envelope)
+
+        let inferredJoin = await awaitEvent(alice) {
+            guard case let .peerJoined(peer) = $0 else { return false }
+            return peer == bobPeer
+        }
+        #expect(inferredJoin == .peerJoined(bobPeer))
+        #expect(await awaitEnvelope(alice, timeout: .seconds(2)) == envelope)
+
+        await alice.disconnect()
+        await bob.disconnect()
+    }
+
     @Test func targetedSendRejectsUnknownPeer() async throws {
         let hub = InMemoryRelayHub()
         let alice = RelayTransport(socket: InMemoryWebSocketClient(hub: hub, clientID: "alice"))

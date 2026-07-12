@@ -7,17 +7,30 @@ import MultiplayerRelay
 /// forwarding) so `RelayTransport` can be exercised end-to-end without a real WebSocket server.
 /// This also doubles as the reference behaviour for the Hummingbird server.
 actor InMemoryRelayHub {
-    private var clients: [RelayPeerID: @Sendable (Data) -> Void] = [:]
+    private struct Client {
+        let clientID: RelayClientID
+        let deliver: @Sendable (Data) -> Void
+    }
+
+    private var clients: [RelayPeerID: Client] = [:]
+    private var suppressNextPeerJoinedForClientIDs: Set<RelayClientID> = []
+
+    func suppressNextPeerJoined(for clientID: RelayClientID) {
+        suppressNextPeerJoinedForClientIDs.insert(clientID)
+    }
 
     func join(clientID: RelayClientID, deliver: @escaping @Sendable (Data) -> Void) -> RelayPeerID {
         let peer = RelayPeerID("\(clientID.value):\(UUID().uuidString)")
         let existing = Array(clients.keys)
-        clients[peer] = deliver
+        clients[peer] = Client(clientID: clientID, deliver: deliver)
         if let welcome = try? RelayCoding.encode(RelayDownstream.welcome(localPeer: peer, peers: existing)) {
             deliver(welcome)
         }
         if let joined = try? RelayCoding.encode(RelayDownstream.peerJoined(peer)) {
-            for (id, other) in clients where id != peer { other(joined) }
+            for (id, other) in clients where id != peer {
+                if suppressNextPeerJoinedForClientIDs.remove(other.clientID) != nil { continue }
+                other.deliver(joined)
+            }
         }
         return peer
     }
@@ -25,7 +38,7 @@ actor InMemoryRelayHub {
     func leave(peer: RelayPeerID) {
         clients[peer] = nil
         if let left = try? RelayCoding.encode(RelayDownstream.peerLeft(peer)) {
-            for (_, other) in clients { other(left) }
+            for (_, other) in clients { other.deliver(left) }
         }
     }
 
@@ -33,7 +46,7 @@ actor InMemoryRelayHub {
         guard case let .data(frame)? = try? RelayCoding.decode(RelayUpstream.self, from: data) else { return }
         let targets = frame.targets ?? clients.keys.filter { $0 != sender }
         guard let down = try? RelayCoding.encode(RelayDownstream.data(from: sender, payload: frame.payload)) else { return }
-        for id in targets where id != sender { clients[id]?(down) }
+        for id in targets where id != sender { clients[id]?.deliver(down) }
     }
 }
 

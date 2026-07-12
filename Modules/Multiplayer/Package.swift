@@ -57,7 +57,11 @@ let package = Package(
         ),
         .testTarget(
             name: "MultiplayerCoreTests",
-            dependencies: ["MultiplayerCore"],
+            dependencies: [
+                "MultiplayerCore",
+                "MultiplayerRelay",
+                .product(name: "RelayProtocol", package: "tundra-relay")
+            ],
             path: "Tests/MultiplayerCoreTests"
         ),
         .testTarget(

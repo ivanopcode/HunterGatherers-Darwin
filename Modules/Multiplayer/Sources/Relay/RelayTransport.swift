@@ -133,12 +133,18 @@ public actor RelayTransport: MultiplayerTransport {
 
         case let .data(relaySender, payload):
             let sender = PeerID(relaySender.value)
-            guard connectedPeers.contains(sender) else { return }
+            guard sender != localPeer else { return }
             guard let envelope = try? RelayCoding.decode(MultiplayerEnvelope.self, from: payload) else { return }
             // The payload is opaque to the server, so its embedded sender is untrusted. Authenticate it
             // against the sender stamped by the relay before handing the envelope to the engine; otherwise
             // a peer could impersonate the elected host and forge authority-only payloads.
             guard envelope.sender == sender else { return }
+            // A stamped data frame is also authoritative membership evidence. Inferring a join here
+            // preserves the engine's hello-based recovery path if a membership notification is missed,
+            // while still refusing payloads that forge their embedded sender.
+            if connectedPeers.insert(sender).inserted {
+                eventContinuation.yield(.peerJoined(sender))
+            }
             incomingContinuation.yield(envelope)
         }
     }
