@@ -123,7 +123,9 @@ extension UI.GameBoard {
                 onLeaveSharePlay: leaveSharePlay,
                 onUpdateLobbyName: { submitLobbyUpdate(displayName: $0) },
                 onUpdateLobbyColor: { submitLobbyUpdate(preferredColor: $0) },
-                onUpdateLobbyReady: { submitLobbyUpdate(isReady: $0) }
+                onUpdateLobbyReady: { submitLobbyUpdate(isReady: $0) },
+                onStartOnline: startOnline,
+                isInOnlineSession: multiplayerState.isInSession
             )
             .task(id: isSharePlayConnected) {
                 hasSavedHotseatGame = await EntryPoint.hasSavedHotseatGame()
@@ -176,6 +178,10 @@ extension UI.GameBoard {
                 await EntryPoint.discardSavedHotseatGame()
                 hasSavedHotseatGame = await EntryPoint.hasSavedHotseatGame()
             }
+        }
+
+        private func startOnline(_ room: String) {
+            Task { await actions { MultiplayerEffect.startRelaySession(room: room) } }
         }
 
         private func startSharePlay() {
@@ -271,6 +277,7 @@ extension UI.GameBoard {
     enum SetupRoute: Hashable {
         case hotseat
         case sharePlay
+        case online
         case savedGames
     }
 
@@ -314,6 +321,8 @@ extension UI.GameBoard {
         let onUpdateLobbyName: (String) -> Void
         let onUpdateLobbyColor: (PlayerColor) -> Void
         let onUpdateLobbyReady: (Bool) -> Void
+        let onStartOnline: (String) -> Void
+        let isInOnlineSession: Bool
 
         @State private var navigationPath: [SetupRoute] = []
 
@@ -371,6 +380,19 @@ extension UI.GameBoard {
                             onUpdateLobbyColor: onUpdateLobbyColor,
                             onUpdateLobbyReady: onUpdateLobbyReady
                         )
+                    case .online:
+                        OnlineSetupView(
+                            isInSession: isInOnlineSession,
+                            lobbyPlayers: multiplayerLobbyPlayers,
+                            matchPlayers: multiplayerMatchPlayers,
+                            isMatchStarted: isSharePlayMatchStarted,
+                            canStartMatch: canStartSharePlayMatch,
+                            isLocalHost: isLocalSharePlayHost,
+                            errorText: sharePlayErrorText,
+                            onStartOnline: onStartOnline,
+                            onStartMatch: onStartSharePlayMatch,
+                            onLeave: onLeaveSharePlay
+                        )
                     case .savedGames:
                         SavedGamesView(
                             hasSavedHotseatGame: hasSavedHotseatGame,
@@ -412,6 +434,14 @@ extension UI.GameBoard.PlayerSetupView {
                         systemImage: "shareplay",
                         tint: .indigo,
                         route: .sharePlay
+                    )
+
+                    ModeCard(
+                        title: "Online",
+                        subtitle: "Play over the internet with a room code",
+                        systemImage: "network",
+                        tint: .teal,
+                        route: .online
                     )
 
                     SavedGamesEntry(isEnabled: hasSavedHotseatGame)
@@ -612,6 +642,102 @@ extension UI.GameBoard.PlayerSetupView {
                 .background(.bar)
             }
             #endif
+        }
+    }
+
+    struct OnlineSetupView: View {
+        let isInSession: Bool
+        let lobbyPlayers: [LobbyPlayerInfo]
+        let matchPlayers: [PlayerAssignment]
+        let isMatchStarted: Bool
+        let canStartMatch: Bool
+        let isLocalHost: Bool
+        let errorText: String?
+        let onStartOnline: (String) -> Void
+        let onStartMatch: () -> Void
+        let onLeave: () -> Void
+
+        @State private var roomCode: String = ""
+
+        var body: some View {
+            Group {
+                if isInSession {
+                    lobby
+                } else {
+                    joinForm
+                }
+            }
+            .navigationTitle("Online")
+            .platformNavigationBarTitleDisplayMode(.inline)
+        }
+
+        private var joinForm: some View {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Enter a room code. The host and everyone joining type the same code.")
+                        .foregroundColor(.secondary)
+                    TextField("Room code", text: $roomCode)
+                        .textFieldStyle(.roundedBorder)
+                    #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    #endif
+                    Button {
+                        onStartOnline(roomCode)
+                    } label: {
+                        Label("Play Online", systemImage: "network")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(roomCode.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if let errorText {
+                        Text(errorText).foregroundColor(.red).font(.footnote)
+                    }
+                }
+                .padding()
+            }
+        }
+
+        private var lobby: some View {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Lobby").font(.headline)
+                    if lobbyPlayers.isEmpty {
+                        Text("Waiting for players…").foregroundColor(.secondary)
+                    } else {
+                        ForEach(lobbyPlayers) { player in
+                            HStack {
+                                Text(player.displayName)
+                                Spacer()
+                                if player.isReady {
+                                    Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                                }
+                            }
+                        }
+                    }
+                    if let errorText {
+                        Text(errorText).foregroundColor(.red).font(.footnote)
+                    }
+                }
+                .padding()
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    Divider()
+                    HStack {
+                        Button("Leave", role: .destructive, action: onLeave)
+                        Spacer()
+                        if isLocalHost && !isMatchStarted {
+                            Button("Start Match", action: onStartMatch)
+                                .buttonStyle(.borderedProminent)
+                                .disabled(!canStartMatch)
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
+                }
+            }
         }
     }
 
