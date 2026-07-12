@@ -65,7 +65,9 @@ let package = Package(
             dependencies: [
                 "MultiplayerRelay",
                 "MultiplayerAPI",
-                .product(name: "RelayProtocol", package: "tundra-relay")
+                "MultiplayerCore",
+                .product(name: "RelayProtocol", package: "tundra-relay"),
+                .product(name: "HunterGatherersCore", package: "HunterGatherersCore")
             ],
             path: "Tests/MultiplayerRelayTests"
         )
