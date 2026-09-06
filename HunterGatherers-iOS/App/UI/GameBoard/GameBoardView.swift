@@ -163,6 +163,15 @@ extension UI.GameBoard {
                     .pickerStyle(.segmented)
                     .labelsHidden()
 
+                    Picker("Art", selection: $state.tileSkin) {
+                        ForEach(TileSkin.allCases) { skin in
+                            Text(skin.rawValue).tag(skin)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(state.renderMode != .assets)
+
                     Picker("DB", selection: $state.databaseMode) {
                         ForEach(TileDatabaseMode.allCases) { mode in
                             Text(mode.rawValue).tag(mode)
@@ -2599,8 +2608,8 @@ extension UI.GameBoard {
 	                layerContext.translateBy(x: -center.x, y: -center.y)
                 
                 // Draw the image
-                // Assets are namespaced in Xcode (folder: TILES_DEBUG_SVG1)
-                let imageName = "TILES_DEBUG_SVG1/\(tile.definition.id)"
+                // Each skin is its own namespaced asset-catalog group.
+                let imageName = state.tileSkin.imageName(for: tile.definition.id)
                 if let resolved = context.resolveSymbol(id: imageName) {
                     layerContext.draw(resolved, in: rect)
                 } else {

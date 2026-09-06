@@ -62,6 +62,7 @@ enum GameBoardPreferenceKey: String {
     case replicateOccupantsAcrossFeature
     case renderMode
     case tileDatabaseMode
+    case tileSkin
     case lastMoveHighlightMode
     case hideMyLastMoveHighlights
     case autoZoomEnabled

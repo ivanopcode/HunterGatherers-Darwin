@@ -326,6 +326,12 @@ extension UI.GameBoard {
             }
         }
 
+        @Published var tileSkin: TileSkin {
+            didSet {
+                preferences.set(tileSkin.rawValue, for: .tileSkin)
+            }
+        }
+
         // MARK: - Computed Properties
         var isSetupPhase: Bool {
             phase == .setup
@@ -375,6 +381,9 @@ extension UI.GameBoard {
 
             let savedDbMode = preferences.string(for: .tileDatabaseMode)
             self.databaseMode = savedDbMode.flatMap(TileDatabaseMode.init(rawValue:)) ?? .new
+
+            let savedSkin = preferences.string(for: .tileSkin)
+            self.tileSkin = savedSkin.flatMap(TileSkin.init(rawValue:)) ?? .fallback
 
             self.lastMoveHighlightMode = preferences.integer(for: .lastMoveHighlightMode).flatMap(UI.GameBoard.LastMoveHighlightMode.init(rawValue:)) ?? .off
             self.hideMyLastMoveHighlights = preferences.bool(for: .hideMyLastMoveHighlights) ?? false

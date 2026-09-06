@@ -62,6 +62,36 @@ xcodebuild test -scheme app-ios -testPlan TundraClans -destination 'platform=iOS
 
 ---
 
+## 🎨 Tile Skins
+
+Tile artwork ships as interchangeable **skins**. A skin is purely cosmetic — rules, topology, and
+tile definition IDs are identical across skins — so each one is an asset-catalog namespace group
+holding exactly one imageset per tile definition ID in `Specs/tile_db_new.json` (97 today).
+
+| Skin | Namespace | Look |
+| --- | --- | --- |
+| `Illustrated` (default) | `TILES_ILLUSTRATED` | Muted woodcut illustration |
+| `Schematic` | `TILES_DEBUG_SVG1` | Flat diagram with edge-slot labels; useful for topology debugging |
+
+Players switch skins in the in-game debug panel (`Art`); the choice persists via
+`GameBoardPreferenceKey.tileSkin`. `TileSkin` (`HunterGatherers-iOS/App/UI/GameBoard/TileSkin.swift`)
+owns the namespace mapping, and `GameBoardView` is the single render site that consumes it.
+
+### Adding a skin
+
+1. Import the SVG folder as a new namespace group — this strips the trailing `(n)` suffixes that
+   browsers add to duplicate downloads, so imageset names line up with tile definition IDs:
+   ```bash
+   .scripts/assets/import_tile_skin.py \
+     ~/Downloads/<svg-folder> \
+     HunterGatherers-iOS/App/Assets/Assets.xcassets/TILES_<NAME>
+   ```
+2. Add a `TileSkin` case pointing at that namespace.
+3. Run the suite. `TileSkinTests.skinShipsAnImageForEveryTileDefinition` fails with the exact list of
+   missing tiles — a missing imageset otherwise renders as a blank tile with no error at runtime.
+
+---
+
 ## 📂 Project Structure
 
 The codebase is organized into strict modules. External dependencies live in `.packages/` (git-ignored), while internal logic lives in `Modules/` where local spm packages reside (and connected to main project through xcodegen `TundraClans.xcodeprojless` manifest).
