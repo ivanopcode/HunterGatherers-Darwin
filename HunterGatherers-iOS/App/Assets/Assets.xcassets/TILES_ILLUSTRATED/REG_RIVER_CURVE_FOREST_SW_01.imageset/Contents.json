@@ -1,0 +1,16 @@
+{
+  "images" : [
+    {
+      "filename" : "REG_RIVER_CURVE_FOREST_SW_01.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "properties" : {
+    "preserves-vector-representation" : true,
+    "template-rendering-intent" : "original"
+  }
+}
