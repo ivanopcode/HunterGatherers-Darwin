@@ -5,6 +5,31 @@
 
 ## 2026-09-06
 
+### 1720 — Test tile DB has a silent stale fallback that hides 12 tiles of drift
+- ROOT CAUSE: `TileDatabaseLoader.load()` in `Modules/HunterGatherersCore/Tests/CoreTests/LayoutHarness.swift:31` is `let data = (try? Data(contentsOf: specsTileDBURL())) ?? Data(tileDBUTF8.utf8)`. The URL is derived by walking `#filePath` five directories up to the repo root, so outside a full repo checkout the `??` silently swaps in a baked-in string literal. No warning, no failure — the suite just tests different data.
+- FINDING: that baked-in copy has drifted badly. 12 of 95 tiles differ from `Specs/tile_db.json`, and the differences are game rules, not formatting: (a) `MEN_FOREST_CATHEDRAL` and `REG_FOREST_CORNER_01` still have their forest connection covering only `["N","E"]` instead of all four edges — i.e. the copy predates BUG-260707-366jsu; (b) every lake tile duplicates `fish` onto each RIVER_SEGMENT instead of scoping it to the LAKE connection, predating the Asset Locality rule; (c) `MEN_RAFT` and `MEN_LAKE_FISH_BONUS` are missing their LAKE connection entirely (4 connections instead of 5).
+- IMPACT: invisible on macOS in-repo, because the real file always resolves. It fires the moment tests run from a package-only checkout — which is exactly what a Windows CI job is. The first Windows run failed 2/85 purely because of this.
+- STATUS: pending. The fallback should either be refreshed and kept in sync by a generator/test, or deleted so a missing `Specs/tile_db.json` fails loudly instead of quietly testing 2020-era data.
+
+### 1705 — MILESTONE: engine + game loop are Windows-runtime-tested
+- MILESTONE: `Modules/HunterGatherersCore` builds (`swift build`, 14.35s) and passes `swift test` **85/85 in 16 suites** on Windows 10 with Swift 6.3.3 / `x86_64-unknown-windows-msvc` — identical to the macOS result. `HunterGatherersCore` and `HunterGatherersGameLoop` are no longer merely source-audited.
+- SCOPE: toolchain = VS Build Tools 2022 (MSVC 14.44.35207, Windows SDK 10.0.26100 + 10.0.28000) + Swift 6.3.3. A generated hello-world package compiles, links and runs, proving the Swift↔MSVC integration independently of this project.
+- NOTE: the DDD/UDF bet pays off exactly as the spec predicted for Tier 1 — zero source changes were needed in this repo to build and pass the entire engine and game-loop suite on Windows. The only edit was in a dependency.
+
+### 1650 — swift-relux 9.2.0 does not compile on Windows; its WinSDK path was never built
+- ROOT CAUSE: `Sources/Relux/Internal/Utils/timestamp/timestamp.swift:73-74` in `swift-relux` assigns `Int(sec - secBetweenEpochs)` to `ts.tv_sec` and `Int(nsec)` to `ts.tv_nsec`. On `x86_64-unknown-windows-msvc` those fields are `time_t` (`Int64`) and `Int32`, and Swift does not convert implicitly. 36 errors from 2 distinct sites; the entire `Relux` target fails, so every downstream target fails with it.
+- FINDING: the `#if canImport(WinSDK)` branch exists but has demonstrably never been compiled on Windows. 9.2.0 is the newest tag and `main` still carries the same two lines. This corrects the spec audit's "explicit WinSDK clock path" claim — the code is present, not working.
+- FIX (validated locally, NOT published): `ts.tv_sec = .init(sec - secBetweenEpochs)` / `ts.tv_nsec = .init(nsec)`, letting each destination type drive the conversion instead of hardcoding `Int`. Applied to the Windows checkout, after which the core package built and the full suite went green.
+- BLOCKED: needs an upstream fix + release in `relux-works/swift-relux` before a Windows CI job can resolve a clean dependency graph. Patching `.build/checkouts` is evidence, not a delivery mechanism.
+
+### 1435 — Windows test box (`ssh win`) is bare; three traps between SSH and a Swift toolchain
+- FINDING: `ssh win` = DESKTOP-3PBO632, Windows 10 Pro 19045, i5-6267U (2c/4t, 2015), 8 GB RAM, 72 GB free, ru-RU locale. Present: Git, Python 3.14, winget. Absent: Swift, MSVC/`cl`, VS Build Tools, CMake, Ninja. Everything Phase 0 needs must be installed.
+- TRAP 1: Windows OpenSSH kills the whole process tree when the session closes, so a `Start-Process`-launched installer dies the moment the SSH command returns. Use `Invoke-CimMethod Win32_Process Create` — WMI spawns the process outside the SSH job object while keeping the caller's elevated admin token. A SYSTEM scheduled task also detaches but changes the security context.
+- TRAP 2: `powershell -Command -` (script on stdin) silently drops multi-line `try`/`catch` and here-string blocks — it exits 1 or 0 with no output and no error. Upload a `.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File` instead. Long inline `-Command "..."` strings also break on quote nesting.
+- TRAP 3: `winget` cannot update its source on this box ("Сбой при поиске в источнике"), so every package lookup returns nothing while general networking is fine (download.swift.org returns 200). Install from vendor URLs directly, not via winget.
+- ROOT CAUSE (exit 87): `vs_BuildTools.exe --log <path>` is fatal. The bootstrapper forwards `--log` to `setup.exe`, which does not accept it, prints its usage, and returns 87 (ERROR_INVALID_PARAMETER) before writing any log — which is why the failure looked silent. `--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended` installs cleanly. `--nocache` is valid and was not the cause.
+- NOTE: Swift 6.3.3 is the current Windows release; the installer is `https://download.swift.org/swift-6.3.3-release/windows10/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE-windows10.exe`. The `windows10-x86_64` path variant is a 404.
+
 ### 1430 — GHCR relay image is private, so Coolify needs a pull credential
 - FINDING: `relux-works/tundra-relay` on GHCR is `visibility: private` with 2 versions. Anonymous pull returns 403.
 - BLOCKED: Coolify cannot pull it as-is. Either the package goes public, or a `read:packages` credential is added to Coolify / `docker login ghcr.io` on the relux host. Publishing the image is an outward-facing change and needs the owner's decision, so nothing was changed.
