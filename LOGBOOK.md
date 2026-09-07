@@ -3,6 +3,14 @@
 > Institutional memory. Concise, factual, high-signal.
 > Newest entries first. One block per insight.
 
+## 2026-09-07
+
+### — Three whole epics were invisible to the board for two months
+- ROOT CAUSE: `task-board.config.json` is `mode: remote` against `board.relux.works`. Remote mode does **not** read or write `.task-board/` — it is server-only storage. The local directory is a snapshot frozen at the moment of migration: `EPIC-03` has 12 story dirs on disk against 15 on the server, and elements created since (e.g. `STORY-260906-pt5ysg`) exist only on the server.
+- FINDING: `EPIC-06_macos-target`, `EPIC-07_server-multiplayer` and `EPIC-08_windows-port` never made the migration. They were created as plain markdown and have been maintained by hand ever since, with status written as free text (`- Status: IMPLEMENTED LOCALLY`) instead of a real field. So `task-board tree`, `summary()` and `plan()` reported 6 epics while 9 existed, and the macOS, relay and Windows work — most of the active effort — was absent from every board query, including anything an agent used for planning.
+- FIX: recreated all three epics and their 18 stories on the remote board with real statuses, dependency links for the Windows phase chain, and notes carrying the next steps. The Windows Phase 4 story is linked as blocked by the relay deployment story, a cross-epic dependency the file layout could not express at all.
+- PREVENTION: the three legacy `README.md` files now open with a superseded banner naming the new epic ID, because the failure mode is silent — hand-editing them looks like it worked.
+
 ## 2026-09-06
 
 ### 1720 — Test tile DB has a silent stale fallback that hides 12 tiles of drift

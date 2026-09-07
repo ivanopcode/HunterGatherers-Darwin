@@ -1,3 +1,9 @@
+> **Superseded — do not edit.** This epic now lives on the remote board as `EPIC-260907-3fflz8`
+> (`macos-target`). The board runs in remote mode against `board.relux.works`, which does not
+> read or write these files, so edits here are invisible to `task-board` and to everyone
+> else. Read and update it with `task-board q 'get(EPIC-260907-3fflz8)'` and `task-board m`.
+> Kept only as the historical record of how this epic was planned.
+
 # macOS Target
 
 ## Description
