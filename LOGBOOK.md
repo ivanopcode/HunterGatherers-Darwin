@@ -3,6 +3,23 @@
 > Institutional memory. Concise, factual, high-signal.
 > Newest entries first. One block per insight.
 
+## 2026-09-06
+
+### 1430 — GHCR relay image is private, so Coolify needs a pull credential
+- FINDING: `relux-works/tundra-relay` on GHCR is `visibility: private` with 2 versions. Anonymous pull returns 403.
+- BLOCKED: Coolify cannot pull it as-is. Either the package goes public, or a `read:packages` credential is added to Coolify / `docker login ghcr.io` on the relux host. Publishing the image is an outward-facing change and needs the owner's decision, so nothing was changed.
+
+### 1425 — relux.works ingress: direct A records into Traefik, no wildcard DNS
+- FINDING: `relux.works` is on Cloudflare NS (nicole/mitchell). `barycenter.relux.works` and `board.relux.works` are plain A records to `198.206.134.106` — the relux host's public IP. There is NO wildcard record: a probe of a random subdomain returns nothing.
+- FINDING: the ingress path is proven end to end — HTTPS to those names terminates on 198.206.134.106 with a valid cert (`ssl_verify_result=0`) via the `coolify-proxy` Traefik v3.6 container. A 404 at `/` is just the app's root, not a routing failure.
+- BLOCKED: `tundra-mp.relux.works` does not resolve. One A record → `198.206.134.106` is the only missing DNS piece for the relay's stable endpoint. No Cloudflare API token exists locally and `cloudflared` on relux has no `cert.pem`, so this needs the owner's Cloudflare access.
+
+### 1420 — Coolify API access minted for the relay deployment
+- FINDING: Coolify 4.0.0 runs in the `coolify` Colima profile on `ssh relux` (Mac mini, `e11-1.macminivault.com`), reachable as docker context `colima-coolify`, API on `127.0.0.1:8000`. Single team (id 0, "Root Team"), single server `localhost` (uuid `hj909ahxkhrxjvm9gz7a9t8y`, `is_reachable`/`is_usable` true). It already hosts 8 applications; no Tundra relay resource exists yet.
+- ROOT CAUSE: Coolify overrides `User::createToken` to read `team_id` from the web session, so minting a token from `php artisan tinker` fails with a NOT NULL violation on `personal_access_tokens.team_id`. Insert a `Laravel\Sanctum\PersonalAccessToken` directly with an explicit `team_id` instead.
+- FIX: token `tundra-relay-agent` (id 16, ability `root`) minted and stored in the macOS login keychain — service `coolify-api-token`, account `coolify-relux`. Read it with `security find-generic-password -a coolify-relux -s coolify-api-token -w`. Verified against `/api/v1/version`, `/teams`, `/servers`.
+- NOTE: pass the token to remote `curl` via a mode-600 `-K` config file, never on the command line, so it never lands in argv or shell history.
+
 ## 2026-07-13
 
 ### — Windows port spec audit: portability boundary is wider than the UI
