@@ -155,26 +155,26 @@ extension UI.GameBoard {
                             .truncationMode(.tail)
                     }
 
-                    Picker("Mode", selection: $state.renderMode) {
+                    Picker("Landscape", selection: $state.renderMode) {
                         ForEach(RenderMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
+                            Text(mode.displayName).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
 
-                    Picker("Art", selection: $state.tileSkin) {
+                    Picker("Tile Art", selection: $state.tileSkin) {
                         ForEach(TileSkin.allCases) { skin in
-                            Text(skin.rawValue).tag(skin)
+                            Text(skin.displayName).tag(skin)
                         }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .disabled(state.renderMode != .assets)
 
-                    Picker("DB", selection: $state.databaseMode) {
+                    Picker("Tile Set", selection: $state.databaseMode) {
                         ForEach(TileDatabaseMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
+                            Text(mode.displayName).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -284,6 +284,7 @@ extension UI.GameBoard {
         }
 
 		        @Environment(\.colorScheme) private var colorScheme
+        @Environment(\.displayScale) private var displayScale
 		        @Environment(\.scenePhase) private var scenePhase
 	        @ObservedObject var state: GameBoardState
 	        let isMultiplayerMatchActive: Bool
@@ -2609,7 +2610,10 @@ extension UI.GameBoard {
                 
                 // Draw the image
                 // Each skin is its own namespaced asset-catalog group.
-                let imageName = state.tileSkin.imageName(for: tile.definition.id)
+                let imageName = state.tileSkin.imageName(
+                    for: tile.definition.id,
+                    pixelSize: Double(tileSize * displayScale)
+                )
                 if let resolved = context.resolveSymbol(id: imageName) {
                     layerContext.draw(resolved, in: rect)
                 } else {

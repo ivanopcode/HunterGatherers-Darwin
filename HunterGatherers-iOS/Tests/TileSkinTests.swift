@@ -7,9 +7,9 @@ import UIKit
 /// renders as an empty tile at runtime with no error anywhere.
 struct TileSkinTests {
     @Test
-    func illustratedIsTheDefaultSkin() {
-        #expect(TileSkin.fallback == .illustrated)
-        #expect(TileSkin.allCases.first == .illustrated)
+    func rasterIsTheDefaultSkin() {
+        #expect(TileSkin.fallback == .raster)
+        #expect(TileSkin.allCases.first == .raster)
     }
 
     @Test
@@ -22,6 +22,24 @@ struct TileSkinTests {
     func imageNameIsNamespaced() {
         #expect(TileSkin.illustrated.imageName(for: "START_01") == "TILES_ILLUSTRATED/START_01")
         #expect(TileSkin.schematic.imageName(for: "START_01") == "TILES_DEBUG_SVG1/START_01")
+    }
+
+    @Test
+    func rasterResolutionCoversDisplayedPixels() {
+        for (pixels, resolution) in [(72.0, 384), (384, 384), (385, 768), (768, 768), (769, 1152), (1152, 1152)] {
+            #expect(TileSkin.raster.imageName(for: "START_01", pixelSize: pixels) == "TILES_RASTER/START_01_\(resolution)")
+        }
+    }
+
+    @Test(arguments: [384, 768, 1152])
+    func rasterImagesHaveExpectedPixelDimensions(resolution: Int) throws {
+        for id in try Self.tileDefinitionIDs() {
+            let name = TileSkin.raster.imageName(for: id, pixelSize: Double(resolution))
+            let image = try #require(UIImage(named: name), "Missing raster asset: \(name)")
+            let bitmap = try #require(image.cgImage, "Raster asset must be a bitmap: \(name)")
+            #expect(bitmap.width == resolution)
+            #expect(bitmap.height == resolution)
+        }
     }
 
     @Test(arguments: TileSkin.allCases)

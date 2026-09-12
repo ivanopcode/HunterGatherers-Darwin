@@ -66,16 +66,49 @@ xcodebuild test -scheme app-ios -testPlan TundraClans -destination 'platform=iOS
 
 Tile artwork ships as interchangeable **skins**. A skin is purely cosmetic — rules, topology, and
 tile definition IDs are identical across skins — so each one is an asset-catalog namespace group
-holding exactly one imageset per tile definition ID in `Specs/tile_db_new.json` (97 today).
+covering every tile definition ID in `Specs/tile_db_new.json` (97 today).
 
 | Skin | Namespace | Look |
 | --- | --- | --- |
-| `Illustrated` (default) | `TILES_ILLUSTRATED` | Muted woodcut illustration |
-| `Schematic` | `TILES_DEBUG_SVG1` | Flat diagram with edge-slot labels; useful for topology debugging |
+| `Living Ink` | `TILES_ILLUSTRATED` | Muted woodcut illustration |
+| `Woodcut` (default) | `TILES_RASTER` | The same illustrated art, pre-rendered to PNG at 384/768/1152 pixels |
+| `Scout Marks` | `TILES_DEBUG_SVG1` | Flat diagram with edge-slot labels; useful for topology debugging |
 
-Players switch skins in the in-game debug panel (`Art`); the choice persists via
+Players switch skins in the in-game debug panel (`Tile Art`); the choice persists via
 `GameBoardPreferenceKey.tileSkin`. `TileSkin` (`HunterGatherers-iOS/App/UI/GameBoard/TileSkin.swift`)
 owns the namespace mapping, and `GameBoardView` is the single render site that consumes it.
+
+Rendering modes are `Trail Map` (skeleton) and `Living Lands` (artwork). Tile sets are
+`Ancient Trails` (legacy database) and `New Horizons` (current database). Menu names are
+separate from persisted identifiers, so existing preferences remain readable.
+
+### Raster comparison and asset tools
+
+To compare scrolling on the same board, open the debug panel, select `Living Lands`, and switch
+`Tile Art` between `Living Ink` (SVG) and `Woodcut` (PNG). Woodcut is the default for new or
+missing preferences; an explicitly saved artwork choice is preserved.
+Raster rendering selects a discrete resolution using tile size, zoom, and display scale; the
+maximum 1152-pixel level covers 4x zoom on a 3x screen. SVGs remain the authoring source.
+
+After changing illustrated SVGs, regenerate and include the resulting raster assets:
+
+```bash
+# Requires rsvg-convert; install if missing: brew install librsvg
+python3 .scripts/assets/rasterize_tiles.py
+xcgen TundraClans.xcodeprojless
+```
+
+The generator uses Python 3 and `rsvg-convert` (generated with librsvg 2.62.3). Output goes to
+`HunterGatherers-iOS/App/Assets/Assets.xcassets/TILES_RASTER`; temporary conversion files go to
+`.temp/rasterize-tiles/`. The existing SVG import tool is documented below.
+`TileSkinTests` checks database coverage and the decoded pixel dimensions of all three levels.
+
+This experiment uses the system image cache. Initial PNG decoding/upload and memory pressure
+can still cause hitches; it does not add asynchronous prewarming or a memory-budgeted cache.
+Compare first-use and warmed scrolling on a physical device before drawing performance conclusions.
+All 97 images decoded as RGBA at 384 pixels would occupy about 55 MiB; at 1152 pixels about
+491 MiB, excluding other levels and rendering overhead. High-resolution assets are selected only
+for enlarged tiles, but system cache residency must still be measured after zooming/panning.
 
 ### Adding a skin
 

@@ -272,6 +272,19 @@ struct GameBoardStateTests {
 
     @Test
     @MainActor
+    func defaultsToRasterWithoutOverridingSavedArtwork() {
+        let preferences = InMemoryPreferencesStore()
+        let fresh = UI.GameBoard.GameBoardState(preferences: preferences)
+        #expect(fresh.tileSkin == .raster)
+        #expect(fresh.renderMode == .assets)
+
+        preferences.set("Illustrated", for: .tileSkin)
+        let restored = UI.GameBoard.GameBoardState(preferences: preferences)
+        #expect(restored.tileSkin == .illustrated)
+    }
+
+    @Test
+    @MainActor
     func loadsPersistedTileControlsPriority() {
         let preferences = InMemoryPreferencesStore()
         preferences.set(GameBoardLogic.TileControlsEdgePriority.southLeftRightNorth.rawValue, for: .tileControlsEdgePriority)

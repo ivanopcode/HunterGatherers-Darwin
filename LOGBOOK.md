@@ -3,6 +3,15 @@
 > Institutional memory. Concise, factual, high-signal.
 > Newest entries first. One block per insight.
 
+## 2026-09-12
+
+### — Added a raster comparison path for detailed tile artwork
+- FINDING: illustrated SVGs contain 68,685 paths across 97 tiles; the main Canvas redraws visible artwork and occupant overlays when camera state changes. Vector rasterization cost remains a hypothesis until a device trace confirms it.
+- EXPERIMENT: retain Illustrated and add Raster with offline PNGs at 384/768/1152 pixels, selected by on-screen pixel extent. No game-state or camera behavior changes. Generator: `.scripts/assets/rasterize_tiles.py`; regenerate after SVG edits.
+- LIMIT: system image caching is retained; cold decode/upload and high-resolution residency still need physical-device measurement. This is an A/B experiment, not a proven FPS fix.
+- FOLLOW-UP: Woodcut (raster) is now the default for absent/invalid skin preferences. Thematic menu labels use separate displayName properties; serialized values and explicit saved choices remain compatible.
+- TRACKING: STORY-260912-2cinhs; research and asset statistics attached to the board.
+
 ## 2026-07-08
 
 ### — Migrated the Relux stack off archived ivalx1s onto relux-works remote packages
