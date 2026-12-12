@@ -7,6 +7,10 @@ enum MultiplayerEffect: Relux.Effect {
     /// Starts listening for SharePlay sessions (join automatically when a session arrives).
     case startSharePlayListening
 
+    /// Start (or join) a server-relay "Play Online" session scoped to a room code. Swaps the engine
+    /// onto the WebSocket relay transport and enters the same lobby/match flow as SharePlay.
+    case startRelaySession(room: String)
+
     /// Local device network stability changed.
     ///
     /// This effect is dispatched internally (not by UI) to proactively pause the match during
@@ -37,6 +41,6 @@ enum MultiplayerEffect: Relux.Effect {
     /// Ends the active match (host broadcasts to all; non-host leaves the session locally).
     case endMatch
 
-    /// Host-only: starts a SharePlay match by generating a session manifest and broadcasting it.
-    case hostSharePlayMatch(sessionID: UUID)
+    /// Host-only: starts a match on whichever multiplayer transport is active.
+    case hostMultiplayerMatch(sessionID: UUID)
 }

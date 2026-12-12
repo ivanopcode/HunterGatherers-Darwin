@@ -49,14 +49,14 @@ private actor SeatCapturingValidator: CommandValidating {
 
 @Suite("Multiplayer engine", .serialized)
 struct MultiplayerEngineTests {
-    @Test
-    func hostSendsSyncOnPeerJoin() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func hostSendsSyncOnPeerJoin(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "host")
+        let clientTransport = network.makeTransport(peerID: "client")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
@@ -74,16 +74,16 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func hostSendsSyncOnHelloWhenPeerJoinEventIsMissed() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func hostSendsSyncOnHelloWhenPeerJoinEventIsMissed(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        await hub.suppressPeerJoinedNotifications(to: "aPeer")
+        await network.suppressPeerJoinedNotifications(to: "aPeer")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -101,14 +101,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func clientProposesHostCommitsInOrder() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientProposesHostCommitsInOrder(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "host")
+        let clientTransport = network.makeTransport(peerID: "client")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
@@ -134,14 +134,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func clientProposesRotateAndUndoCommands() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientProposesRotateAndUndoCommands(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "client", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "host")
+        let clientTransport = network.makeTransport(peerID: "client")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
@@ -175,14 +175,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func sharePlayConnectThenBecomeHostSyncsAndAppliesCommands() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func connectThenBecomeHostSyncsAndAppliesCommands(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "a", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "b", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "a")
+        let clientTransport = network.makeTransport(peerID: "b")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -216,14 +216,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func onlyLobbyHostCanBecomeHost() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func onlyLobbyHostCanBecomeHost(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "bClient", clientClient: "aClient")
 
-        let notHostTransport = InMemoryTransport(peerID: "b", hub: hub)
-        let hostTransport = InMemoryTransport(peerID: "a", hub: hub)
+        let notHostTransport = network.makeTransport(peerID: "b")
+        let hostTransport = network.makeTransport(peerID: "a")
 
         let notHost = MultiplayerEngine(transport: notHostTransport, localClientID: "bClient")
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
@@ -250,15 +250,15 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func lobbyUpdateIsDeliveredWhenHostJoinsLate() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func lobbyUpdateIsDeliveredWhenHostJoinsLate(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
 
         // "b" connects first and sends lobby update before "a" is connected.
         // When "a" joins, it becomes the lobby host (lexicographically smallest peerID),
         // and "b" should re-send its lobby info so the host can broadcast a snapshot.
-        let firstTransport = InMemoryTransport(peerID: "b", hub: hub)
-        let lateHostTransport = InMemoryTransport(peerID: "a", hub: hub)
+        let firstTransport = network.makeTransport(peerID: "b")
+        let lateHostTransport = network.makeTransport(peerID: "a")
 
         let first = MultiplayerEngine(transport: firstTransport, localClientID: "bClient")
         let lateHost = MultiplayerEngine(transport: lateHostTransport, localClientID: "aClient")
@@ -286,13 +286,15 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func lobbyColorConflictClearsOnClientAndDoesNotReintroduceDuplicates() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func lobbyColorConflictClearsOnClientAndDoesNotReintroduceDuplicates(
+        _ kind: EngineTestTransportKind
+    ) async throws {
+        let network = EngineTestNetwork(kind: kind)
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let firstTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
-        let secondTransport = InMemoryTransport(peerID: "cPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let firstTransport = network.makeTransport(peerID: "bPeer")
+        let secondTransport = network.makeTransport(peerID: "cPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let first = MultiplayerEngine(transport: firstTransport, localClientID: "bClient")
@@ -347,14 +349,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func matchPausesOnDisconnectAndResumesOnReconnect() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func matchPausesOnDisconnectAndResumesOnReconnect(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer1", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer1")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -406,7 +408,7 @@ struct MultiplayerEngineTests {
             Issue.record("Unexpected error: \(error)")
         }
 
-        let clientTransport2 = InMemoryTransport(peerID: "bPeer2", hub: hub)
+        let clientTransport2 = network.makeTransport(peerID: "bPeer2")
         let client2 = MultiplayerEngine(transport: clientTransport2, localClientID: "bClient")
         defer {
             Task { await client2.stop() }
@@ -426,14 +428,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func matchPausesOnClientNetworkUnstableAndResumesOnStable() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func matchPausesOnClientNetworkUnstableAndResumesOnStable(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -468,14 +470,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func hostIgnoresStaleClientStatusSequence() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func hostIgnoresStaleClientStatusSequence(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -507,8 +509,7 @@ struct MultiplayerEngineTests {
             reason: "stale",
             activeMatchSessionID: sessionID
         )
-        let staleEnvelope = MultiplayerEnvelope(sessionID: sessionID, sender: "bPeer", payload: .clientStatus(staleStable))
-        try await clientTransport.broadcast(staleEnvelope)
+        try await clientTransport.broadcast(sessionID: sessionID, payload: .clientStatus(staleStable))
 
         // Host remains paused.
         try await Task.sleep(nanoseconds: 50_000_000)
@@ -516,17 +517,17 @@ struct MultiplayerEngineTests {
         #expect(hostSnapshot.matchState == .paused(reason: .playerNetworkUnstable(.red)))
     }
 
-    @Test
-    func clientSyncsOnReconnectWhenHostMissesDisconnect() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientSyncsOnReconnectWhenHostMissesDisconnect(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
         // Simulate SharePlay missing the peer-left event for the host.
-        await hub.suppressPeerLeftNotifications(to: "aPeer")
+        await network.suppressPeerLeftNotifications(to: "aPeer")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -559,7 +560,8 @@ struct MultiplayerEngineTests {
             return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
         }
 
-        await clientTransport.disconnect()
+        #expect(await client.currentSnapshot().lastAppliedSeq == 1)
+        await client.stop()
 
         // Host continues committing while the client is disconnected and misses the commit broadcast.
         try await host.submit(.passMeepleAction)
@@ -568,25 +570,30 @@ struct MultiplayerEngineTests {
             let hostSnapshot = await host.currentSnapshot()
             return hostSnapshot.lastAppliedSeq == 2
         }
-        #expect(await client.currentSnapshot().lastAppliedSeq == 1)
 
-        // Reconnect: client should proactively request sync and catch up even if no new commits arrive.
-        try await clientTransport.connect()
+        // Relaunch with the same stable ClientID and a fresh connection-scoped peer. The client should
+        // proactively request sync and catch up even though the host missed the old peer-left event.
+        let relaunchedTransport = network.makeTransport(peerID: "bPeer2")
+        let relaunched = MultiplayerEngine(transport: relaunchedTransport, localClientID: "bClient")
+        defer {
+            Task { await relaunched.stop() }
+        }
+        try await relaunched.startClient()
 
         try await waitUntil(timeout: 2.0) {
-            let clientSnapshot = await client.currentSnapshot()
+            let clientSnapshot = await relaunched.currentSnapshot()
             return clientSnapshot.lastAppliedSeq == 2
         }
     }
 
-    @Test
-    func clientRetriesSyncRequestWhenFirstRequestIsDropped() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientRetriesSyncRequestWhenFirstRequestIsDropped(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -611,8 +618,8 @@ struct MultiplayerEngineTests {
             return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
         }
 
-        await hub.dropNextCommandCommitted(seq: 1, forPeer: "bPeer")
-        await hub.dropNextSyncRequest(from: "bPeer", to: "aPeer")
+        await network.dropNextCommandCommitted(seq: 1, forPeer: "bPeer")
+        await network.dropNextSyncRequest(from: "bPeer", to: "aPeer")
 
         try await host.submit(.passMeepleAction)
         try await host.submit(.passMeepleAction)
@@ -625,14 +632,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func hostCanEndMatchForAllPeers() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func hostCanEndMatchForAllPeers(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -666,14 +673,16 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func clientRecoversToLobbyAfterMissingMatchEndedWhileDisconnected() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientRecoversToLobbyAfterMissingMatchEndedWhileDisconnected(
+        _ kind: EngineTestTransportKind
+    ) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -714,23 +723,29 @@ struct MultiplayerEngineTests {
             return hostSnapshot.manifest == nil
         }
 
-        // Client reconnects. It should recover to lobby via out-of-band host heartbeats.
-        try await clientTransport.connect()
+        // Relaunch with the same stable ClientID. It should recover to lobby via the host's
+        // out-of-band heartbeat even though it missed the match-ended broadcast.
+        let relaunchedTransport = network.makeTransport(peerID: "bPeer2")
+        let relaunched = MultiplayerEngine(transport: relaunchedTransport, localClientID: "bClient")
+        defer {
+            Task { await relaunched.stop() }
+        }
+        try await relaunched.startClient()
 
         try await waitUntil(timeout: 4.0) {
-            let clientSnapshot = await client.currentSnapshot()
+            let clientSnapshot = await relaunched.currentSnapshot()
             return clientSnapshot.manifest == nil && clientSnapshot.matchState == .lobby
         }
     }
 
-    @Test
-    func clientDetectsDesyncViaHostHeartbeatHash() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientDetectsDesyncViaHostHeartbeatHash(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -763,7 +778,7 @@ struct MultiplayerEngineTests {
             return hostSnapshot.lastAppliedSeq == 1 && clientSnapshot.lastAppliedSeq == 1
         }
 
-        await hub.tamperNextPingHash(forPeer: "bPeer")
+        await network.tamperNextPingHash(forPeer: "bPeer")
 
         try await waitUntil(timeout: 4.0) {
             let clientSnapshot = await client.currentSnapshot()
@@ -771,13 +786,13 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func hostReplaysCommittedCommandsFromStart() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func hostReplaysCommittedCommandsFromStart(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "host", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "host")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         defer {
@@ -838,14 +853,14 @@ struct MultiplayerEngineTests {
         func didObserveResyncPause() -> Bool { didObserveResyncPauseFlag }
     }
 
-    @Test
-    func manifestlessLobbyHostPingDoesNotTearDownActiveMatch() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func manifestlessLobbyHostPingDoesNotTearDownActiveMatch(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "hostPeer")
+        let clientTransport = network.makeTransport(peerID: "clientPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -864,11 +879,10 @@ struct MultiplayerEngineTests {
 
         // A manifest-less late joiner that elected itself lobby host broadcasts a lobby
         // heartbeat (`activeMatchSessionID: nil`). It must not end the match on anyone.
-        let intruderTransport = InMemoryTransport(peerID: "aaaPeer", hub: hub)
+        let intruderTransport = network.makeTransport(peerID: "aaaPeer")
         try await intruderTransport.connect()
         let lobbyPing = PingPayload(clientID: "intruderClient", activeMatchSessionID: nil, lastAppliedSeq: 0)
-        let pingEnvelope = MultiplayerEnvelope(sessionID: sessionID, sender: "aaaPeer", payload: .ping(lobbyPing))
-        try await intruderTransport.broadcast(pingEnvelope)
+        try await intruderTransport.broadcast(sessionID: sessionID, payload: .ping(lobbyPing))
 
         try await Task.sleep(nanoseconds: 200_000_000)
 
@@ -878,14 +892,14 @@ struct MultiplayerEngineTests {
         #expect(clientSnapshot.manifest?.sessionID == sessionID)
     }
 
-    @Test
-    func clientStatusStableAfterRestartUnpausesMatch() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func clientStatusStableAfterRestartUnpausesMatch(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "aClient", clientClient: "bClient")
 
-        let hostTransport = InMemoryTransport(peerID: "aPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "bPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "aPeer")
+        let clientTransport = network.makeTransport(peerID: "bPeer")
 
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "aClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "bClient")
@@ -913,7 +927,7 @@ struct MultiplayerEngineTests {
         await client.stop()
 
         // Relaunch: fresh engine, same ClientID, status seq restarts at 1.
-        let relaunchedTransport = InMemoryTransport(peerID: "bPeer2", hub: hub)
+        let relaunchedTransport = network.makeTransport(peerID: "bPeer2")
         let relaunched = MultiplayerEngine(transport: relaunchedTransport, localClientID: "bClient")
         defer {
             Task { await relaunched.stop() }
@@ -934,14 +948,14 @@ struct MultiplayerEngineTests {
         }
     }
 
-    @Test
-    func forgedMatchEndedFromNonHostPeerIsIgnored() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func forgedMatchEndedFromNonHostPeerIsIgnored(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "hostPeer")
+        let clientTransport = network.makeTransport(peerID: "clientPeer")
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
         defer {
@@ -959,18 +973,16 @@ struct MultiplayerEngineTests {
         // A malicious peer joins, identifies itself (hello), then forges a match-ended
         // broadcast. hello is processed first (FIFO), mapping the peer as a non-host client,
         // so the forged match-ended must be rejected.
-        let attacker = InMemoryTransport(peerID: "attackerPeer", hub: hub)
+        let attacker = network.makeTransport(peerID: "attackerPeer")
         try await attacker.connect()
-        try await attacker.broadcast(MultiplayerEnvelope(
+        try await attacker.broadcast(
             sessionID: sessionID,
-            sender: "attackerPeer",
             payload: .hello(HelloPayload(clientID: "attacker", displayName: "Attacker"))
-        ))
-        try await attacker.broadcast(MultiplayerEnvelope(
+        )
+        try await attacker.broadcast(
             sessionID: sessionID,
-            sender: "attackerPeer",
             payload: .matchEnded(MatchEndedPayload(endedByClientID: "attacker", message: "boom"))
-        ))
+        )
 
         try await Task.sleep(nanoseconds: 200_000_000)
 
@@ -980,14 +992,14 @@ struct MultiplayerEngineTests {
         #expect(clientSnapshot.manifest?.sessionID == sessionID)
     }
 
-    @Test
-    func forgedCommandCommittedFromNonHostPeerIsRejected() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func forgedCommandCommittedFromNonHostPeerIsRejected(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "hostPeer")
+        let clientTransport = network.makeTransport(peerID: "clientPeer")
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
         defer {
@@ -1002,18 +1014,20 @@ struct MultiplayerEngineTests {
             return snapshot.sync == .synced && snapshot.manifest?.sessionID == sessionID
         }
 
-        let attacker = InMemoryTransport(peerID: "attackerPeer", hub: hub)
+        let attacker = network.makeTransport(peerID: "attackerPeer")
         try await attacker.connect()
-        try await attacker.broadcast(MultiplayerEnvelope(
+        try await attacker.broadcast(
             sessionID: sessionID,
-            sender: "attackerPeer",
             payload: .hello(HelloPayload(clientID: "attacker", displayName: "Attacker"))
-        ))
-        try await attacker.broadcast(MultiplayerEnvelope(
+        )
+        try await attacker.broadcast(
             sessionID: sessionID,
-            sender: "attackerPeer",
-            payload: .commandCommitted(CommandCommittedPayload(seq: 1, commandID: UUID(), command: .passMeepleAction))
-        ))
+            payload: .commandCommitted(CommandCommittedPayload(
+                seq: 1,
+                commandID: UUID(),
+                command: .passMeepleAction
+            ))
+        )
 
         try await Task.sleep(nanoseconds: 200_000_000)
 
@@ -1025,14 +1039,14 @@ struct MultiplayerEngineTests {
         #expect(clientSnapshot.lastAppliedSeq == 0)
     }
 
-    @Test
-    func desyncResyncClearsTaintedPersistenceAndReplaysFullLog() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func desyncResyncClearsTaintedPersistenceAndReplaysFullLog(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
-        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "hostPeer")
+        let clientTransport = network.makeTransport(peerID: "clientPeer")
         let store = InMemoryMatchStore()
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient")
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient", matchStore: store)
@@ -1075,16 +1089,16 @@ struct MultiplayerEngineTests {
         #expect(seqs == [1, 2, 1, 2])
     }
 
-    @Test
-    func engineResolvesProposerSeatForValidator() async throws {
-        let hub = InMemoryTransportHub()
+    @Test(arguments: EngineTestTransportKind.allCases)
+    func engineResolvesProposerSeatForValidator(_ kind: EngineTestTransportKind) async throws {
+        let network = EngineTestNetwork(kind: kind)
         let sessionID = UUID()
         // makeManifest seats hostClient → .yellow and clientClient → .red.
         let manifest = makeManifest(sessionID: sessionID, hostClient: "hostClient", clientClient: "clientClient")
 
         let spy = SeatCapturingValidator()
-        let hostTransport = InMemoryTransport(peerID: "hostPeer", hub: hub)
-        let clientTransport = InMemoryTransport(peerID: "clientPeer", hub: hub)
+        let hostTransport = network.makeTransport(peerID: "hostPeer")
+        let clientTransport = network.makeTransport(peerID: "clientPeer")
         let host = MultiplayerEngine(transport: hostTransport, localClientID: "hostClient", validator: spy)
         let client = MultiplayerEngine(transport: clientTransport, localClientID: "clientClient")
         defer {

@@ -34,7 +34,7 @@ struct GameBoardSkeletonRenderer {
 
         // Center fill
         let centerRect = rect.insetBy(dx: rect.width * 0.3, dy: rect.height * 0.3)
-        context.fill(Path(centerRect), with: .color(Color(.systemBackground).opacity(0.9)))
+        context.fill(Path(centerRect), with: .color(Color.appSystemBackground.opacity(0.9)))
 
         drawSlotOverlays(for: tile, in: rect, scale: scale, context: &context, colorForPalette: colorForPalette)
         drawConnections(for: tile, in: rect, scale: scale, context: &context, colorForPalette: colorForPalette)

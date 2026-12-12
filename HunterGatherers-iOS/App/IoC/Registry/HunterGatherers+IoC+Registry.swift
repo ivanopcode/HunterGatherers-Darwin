@@ -217,6 +217,17 @@ private extension HunterGatherers.Registry {
             SharePlayTransport()
         }
 
+        ioc.register(RelayServerConfig.self, lifecycle: .container) {
+            RelayServerConfig.default
+        }
+
+        ioc.register(RelayTransportProvider.self, lifecycle: .container) {
+            RelayTransportProvider(
+                config: resolve(RelayServerConfig.self),
+                clientID: resolve(ClientIDProvider.self).clientID
+            )
+        }
+
         ioc.register(MultiplayerMatchStore.self, lifecycle: .container) {
             MultiplayerMatchStore()
         }
@@ -235,11 +246,30 @@ private extension HunterGatherers.Registry {
         }
 
         ioc.register(MultiplayerSaga.self, lifecycle: .container) {
-            MultiplayerSaga(
+            let relayProvider = resolve(RelayTransportProvider.self)
+            let localClientID = resolve(ClientIDProvider.self).clientID
+            let matchStore = resolve(MultiplayerMatchStore.self)
+            return MultiplayerSaga(
                 engine: resolve(MultiplayerEngine.self),
                 lobbyIdentityStore: resolve(LobbyIdentityStore.self),
-                matchStore: resolve(MultiplayerMatchStore.self),
-                networkMonitor: resolve((any NetworkConnectionMonitoring).self)
+                matchStore: matchStore,
+                networkMonitor: resolve((any NetworkConnectionMonitoring).self),
+                makeSharePlayEngine: {
+                    MultiplayerEngine(
+                        transport: SharePlayTransport(),
+                        localClientID: localClientID,
+                        validator: GameCommandValidator(),
+                        matchStore: matchStore
+                    )
+                },
+                makeRelayEngine: { room in
+                    MultiplayerEngine(
+                        transport: try relayProvider.makeTransport(room: room),
+                        localClientID: localClientID,
+                        validator: GameCommandValidator(),
+                        matchStore: matchStore
+                    )
+                }
             )
         }
 

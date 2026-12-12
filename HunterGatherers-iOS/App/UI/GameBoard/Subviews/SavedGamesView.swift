@@ -23,7 +23,7 @@ extension UI.GameBoard.PlayerSetupView {
                 .padding()
             }
             .navigationTitle("Saved Games")
-            .navigationBarTitleDisplayMode(.inline)
+            .platformNavigationBarTitleDisplayMode(.inline)
             .confirmationDialog(
                 "Discard saved hot-seat game?",
                 isPresented: $discardHotseatConfirmationPresented,
@@ -79,7 +79,7 @@ extension UI.GameBoard.PlayerSetupView.SavedGamesView {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground))
+            .background(Color.appSecondarySystemBackground)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
@@ -100,7 +100,7 @@ extension UI.GameBoard.PlayerSetupView.SavedGamesView {
             }
             .frame(maxWidth: .infinity)
             .padding(24)
-            .background(Color(.secondarySystemBackground))
+            .background(Color.appSecondarySystemBackground)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }

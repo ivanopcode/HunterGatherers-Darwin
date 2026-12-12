@@ -119,7 +119,7 @@
         "postActions": [
           {
             "name": "export_ipa",
-            "script": "# Do all of the work in a subdirectory of /tmp, and use a\n# unique ID so that there's no collision with previous builds.\n\n#EXPORT_UUID=`uuidgen`\n#EXPORT_PATH=\"/tmp/$PRODUCT_NAME-$EXPORT_UUID/\"\n\n#mkdir -p \"$EXPORT_PATH\"\n\n# Xcode doesn't show run script errors in build log.\n#exec > \"$EXPORT_PATH/Xcode run script.log\" 2>&1\n\n# Use osascript(1) to present notification banners; otherwise\n# there's no progress indication until the script finishes.\n#/usr/bin/osascript -e 'display notification \"...\" with title \"Exporting application archive\u2026\"'\n\n# Ask xcodebuild(1) to export the app. Use the export options\n# from a previous manual export that used a Developer ID.\n#/usr/bin/xcodebuild -exportArchive -archivePath \"$ARCHIVE_PATH\" -exportOptionsPlist \"$SRCROOT/exportOptionsDev.plist\" -exportPath \"$EXPORT_PATH\"\n\n# Open the folder that was created, which also signals completion.\n#open \"$EXPORT_PATH\"",
+            "script": "# Do all of the work in a subdirectory of /tmp, and use a\n# unique ID so that there's no collision with previous builds.\n\n#EXPORT_UUID=`uuidgen`\n#EXPORT_PATH=\"/tmp/$PRODUCT_NAME-$EXPORT_UUID/\"\n\n#mkdir -p \"$EXPORT_PATH\"\n\n# Xcode doesn't show run script errors in build log.\n#exec > \"$EXPORT_PATH/Xcode run script.log\" 2>&1\n\n# Use osascript(1) to present notification banners; otherwise\n# there's no progress indication until the script finishes.\n#/usr/bin/osascript -e 'display notification \"...\" with title \"Exporting application archive…\"'\n\n# Ask xcodebuild(1) to export the app. Use the export options\n# from a previous manual export that used a Developer ID.\n#/usr/bin/xcodebuild -exportArchive -archivePath \"$ARCHIVE_PATH\" -exportOptionsPlist \"$SRCROOT/exportOptionsDev.plist\" -exportPath \"$EXPORT_PATH\"\n\n# Open the folder that was created, which also signals completion.\n#open \"$EXPORT_PATH\"",
             "settingsTarget": "app-ios"
           }
         ],
@@ -259,6 +259,38 @@
         "gatherCoverageData": true,
         "targets": []
       }
+    },
+    "app-macos": {
+      "analyze": {
+        "config": "Debug"
+      },
+      "archive": {
+        "config": "Release",
+        "customArchiveName": "HunterGatherers-macOS",
+        "revealArchiveInOrganizer": true
+      },
+      "build": {
+        "targets": {
+          "app-macos": "all"
+        }
+      },
+      "management": {
+        "isShown": true,
+        "orderHint": 2,
+        "shared": true
+      },
+      "profile": {
+        "config": "Release"
+      },
+      "run": {
+        "config": "Debug",
+        "debugEnabled": true,
+        "disableMainThreadChecker": false
+      },
+      "test": {
+        "config": "Debug",
+        "commandLineArguments": {}
+      }
     }
   },
   "settingGroups": {
@@ -392,6 +424,10 @@
           "product": "MultiplayerSharePlay"
         },
         {
+          "package": "local-multiplayer",
+          "product": "MultiplayerRelay"
+        },
+        {
           "package": "local-swift-collections",
           "product": "Collections"
         }
@@ -445,7 +481,7 @@
       "platform": "iOS",
       "settings": {
         "base": {
-                    "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
+          "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
           "CODE_SIGN_ENTITLEMENTS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Configs/HunterGatherers.entitlements",
           "CODE_SIGN_IDENTITY": "Apple Development",
           "DEVELOPMENT_ASSET_PATHS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Assets/Assets.xcassets",
@@ -471,7 +507,146 @@
         ]
       },
       "sources": [
-        "HunterGatherers-iOS/App",
+        {
+          "excludes": [
+            "Configs/Info-macOS.plist"
+          ],
+          "path": "HunterGatherers-iOS/App"
+        },
+        {
+          "buildPhase": "resources",
+          "group": "Specs",
+          "path": "Specs/tile_db.json",
+          "type": "file"
+        },
+        {
+          "buildPhase": "resources",
+          "group": "Specs",
+          "path": "Specs/tile_db_new.json",
+          "type": "file"
+        }
+      ],
+      "type": "application"
+    },
+    "app-macos": {
+      "dependencies": [
+        {
+          "package": "local-action-log",
+          "product": "ActionLog"
+        },
+        {
+          "package": "remote-swiftui-relux",
+          "product": "SwiftUIRelux"
+        },
+        {
+          "package": "remote-darwin-foundationplus",
+          "product": "FoundationPlus"
+        },
+        {
+          "package": "remote-swift-ioc",
+          "product": "SwiftIoC"
+        },
+        {
+          "package": "remote-relux-connectionmonitor",
+          "product": "ConnectionMonitor"
+        },
+        {
+          "package": "remote-darwin-logger",
+          "product": "Logger"
+        },
+        {
+          "package": "local-swift-orderedidset",
+          "product": "OrderedIDSet"
+        },
+        {
+          "package": "local-huntergatherers-core",
+          "product": "HunterGatherersCore"
+        },
+        {
+          "package": "local-huntergatherers-core",
+          "product": "HunterGatherersGameLoop"
+        },
+        {
+          "package": "local-device-orientation",
+          "product": "DeviceOrientation"
+        },
+        {
+          "package": "local-multiplayer",
+          "product": "MultiplayerCore"
+        },
+        {
+          "package": "local-multiplayer",
+          "product": "MultiplayerSharePlay"
+        },
+        {
+          "package": "local-multiplayer",
+          "product": "MultiplayerRelay"
+        },
+        {
+          "package": "local-swift-collections",
+          "product": "Collections"
+        }
+      ],
+      "deploymentTarget": "14.0",
+      "info": {
+        "path": "HunterGatherers-iOS/App/Configs/Info-macOS.plist",
+        "properties": {
+          "BundleBaseDisplayName": "$(PRODUCT_NAME_BASE)",
+          "CFBundleDevelopmentRegion": "$(DEVELOPMENT_LANGUAGE)",
+          "CFBundleDisplayName": "$(CFBundleDisplayName)",
+          "CFBundleInfoDictionaryVersion": "6.0",
+          "CFBundlePackageType": "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
+          "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+          "CFBundleURLTypes": [],
+          "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+          "ITSAppUsesNonExemptEncryption": "NO",
+          "LSApplicationCategoryType": "public.app-category.board-games",
+          "LSMinimumSystemVersion": "$(MACOSX_DEPLOYMENT_TARGET)",
+          "NSHighResolutionCapable": true,
+          "NSHumanReadableCopyright": "Copyright © Waio Ltd.",
+          "NSSupportsAutomaticGraphicsSwitching": true
+        }
+      },
+      "platform": "macOS",
+      "settings": {
+        "base": {
+          "CFBundleDisplayName": "$(PRODUCT_DISPLAY_NAME)",
+          "CODE_SIGN_ENTITLEMENTS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Configs/HunterGatherers-macOS.entitlements",
+          "CODE_SIGN_IDENTITY": "Apple Development",
+          "DEVELOPMENT_ASSET_PATHS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Assets/Assets.xcassets",
+          "HEADER_SEARCH_PATHS": "\"$(TARGET_TEMP_DIR)/../$(PROJECT_NAME).build/DerivedSources\"",
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(PROJECT_BUNDLE_ID_BASE).$(TARGET_BUNDLE_IDENTIFIER_SUFFIX)",
+          "PRODUCT_DISPLAY_NAME": "Tundra Clans",
+          "PRODUCT_MODULE_NAME": "TundraClans",
+          "PRODUCT_NAME": "$(PRODUCT_NAME_BASE)",
+          "PRODUCT_NAME_BASE": "TundraClans",
+          "TARGET_BUNDLE_IDENTIFIER_SUFFIX": "app-macos"
+        },
+        "configs": {
+          "Debug": {
+            "CODE_SIGN_ENTITLEMENTS": "${PROJECT_DIR}/HunterGatherers-iOS/App/Configs/HunterGatherers-macOS-Local.entitlements",
+            "CODE_SIGN_IDENTITY": "-",
+            "CODE_SIGN_STYLE": "Manual",
+            "DEVELOPMENT_TEAM": "",
+            "PROVISIONING_PROFILE_SPECIFIER": ""
+          },
+          "Release": {}
+        },
+        "groups": [
+          "compilerSettings",
+          "linkerSettings",
+          "localizationSettings",
+          "versioningSettings",
+          "baseSettings"
+        ]
+      },
+      "sources": [
+        {
+          "excludes": [
+            "Configs/Info.plist"
+          ],
+          "path": "HunterGatherers-iOS/App"
+        },
         {
           "buildPhase": "resources",
           "group": "Specs",
@@ -594,8 +769,9 @@
           "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/$(HOST_PRODUCT_MODULE_NAME).app/$(HOST_PRODUCT_MODULE_NAME)",
           "BUNDLE_LOADER": "$(TEST_HOST)",
           "GENERATE_INFOPLIST_FILE": "YES",
-                    "PRODUCT_MODULE_NAME": "TundraClansUnitTests",
-                    "HOST_PRODUCT_MODULE_NAME": "TundraClans"
+          "PRODUCT_MODULE_NAME": "TundraClansUnitTests",
+          "HOST_PRODUCT_MODULE_NAME": "TundraClans",
+          "TEST_TARGET_NAME": "app-ios"
         },
         "groups": [
           "compilerSettings"
